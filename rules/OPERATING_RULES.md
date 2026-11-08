@@ -67,7 +67,7 @@ Una tarea no esta cerrada si falta cualquiera de estas piezas:
 ## 9. El espejo publico se sincroniza A MANO tras cada commit
 
 Este repo privado es la **fuente unica de verdad**. Existe un espejo publico de
-solo lectura en `Synesis-Corp/roundtable` (AGPL-3.0). La sincronizacion **NO es
+solo lectura en `wonder-red/roundtable` (AGPL-3.0). La sincronizacion **NO es
 automatica** — decision tomada: control manual para revisar que sale antes de
 exponer.
 

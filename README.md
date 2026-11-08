@@ -32,6 +32,10 @@ Stop: `docker compose down` (add `-v` to drop the DB volume).
 
 ### Native dev (no Docker)
 
+Requires **Node 24 LTS** (pinned in `.nvmrc`; `nvm use`) and pnpm 9. Prisma Client
+is generated automatically by the `generate` turbo task before `build`/`dev`,
+so a fresh clone needs no manual `pnpm db:generate`.
+
 ```bash
 pnpm install
 cp .env.example .env  # edit with real secrets

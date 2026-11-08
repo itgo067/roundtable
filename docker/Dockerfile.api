@@ -9,7 +9,7 @@
 # ----------------------------------------------------------------------------
 # Stage 1: Builder
 # ----------------------------------------------------------------------------
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 
 # Install pnpm globally (matches packageManager field in root package.json)
 RUN npm install -g pnpm@9.0.0
@@ -58,7 +58,7 @@ RUN cd apps/api && pnpm fetch:python-wasm
 # ----------------------------------------------------------------------------
 # Stage 2: Production
 # ----------------------------------------------------------------------------
-FROM node:20-slim AS production
+FROM node:24-slim AS production
 
 # Install pnpm (needed for running prisma via npx in entrypoint)
 RUN npm install -g pnpm@9.0.0

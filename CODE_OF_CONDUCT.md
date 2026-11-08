@@ -28,8 +28,8 @@ the project in public.
 ## Reporting and enforcement
 
 If you experience or witness unacceptable behavior, report it privately to the
-project maintainers. You can reach the Synesis Corp team through the
-organization profile at https://github.com/Synesis-Corp. All reports will be
+project maintainers. You can reach the wonder.red team through the
+organization profile at https://github.com/wonder-red. All reports will be
 reviewed and investigated promptly and fairly, and the privacy and security of
 the reporter will be respected.
 

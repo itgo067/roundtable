@@ -1,7 +1,7 @@
 # Trademark Policy
 
 **"Roundtable"**, **"r8e"**, the r8e logo, and related names and marks are
-trademarks of **Synesis Corp** (the "Marks").
+trademarks of **WONDERRED S.A.S.** (wonder.red) (the "Marks").
 
 This project's source code is licensed under the **GNU Affero General Public
 License v3.0** (see [LICENSE](LICENSE)). That license covers the *code*. It does
@@ -21,7 +21,7 @@ use our name or branding to identify your fork or any derivative product.
 - Use the Marks (or confusingly similar names/logos) as the **name or branding
   of your own product, service, distribution, or hosted offering**.
 - Use the Marks in a way that **implies endorsement, affiliation, or
-  sponsorship** by Synesis Corp when none exists.
+  sponsorship** by wonder.red when none exists.
 - Register domain names, social handles, or app-store listings that use the
   Marks in a way likely to cause confusion.
 - Alter the logo or use it in a misleading context.
@@ -36,9 +36,9 @@ and in addition to, this branding requirement.
 
 ## Questions / permission requests
 
-To request permission to use the Marks, contact Synesis Corp through the
-organization profile at https://github.com/Synesis-Corp (open an issue or reach
+To request permission to use the Marks, contact wonder.red through the
+organization profile at https://github.com/wonder-red (open an issue or reach
 the maintainers there).
 
 > This policy is a summary, not legal advice, and does not limit any rights
-> Synesis Corp holds under applicable trademark law.
+> WONDERRED S.A.S. holds under applicable trademark law.

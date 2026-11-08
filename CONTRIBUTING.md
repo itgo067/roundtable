@@ -153,5 +153,5 @@ Esto agrega `Signed-off-by: Tu Nombre <vos@example.com>` usando tu `user.name` /
 
 Roundtable está licenciado bajo la **GNU Affero General Public License v3.0**
 (ver [LICENSE](LICENSE)). Al contribuir, aceptás que tu aporte se licencia bajo
-los mismos términos AGPL-3.0. "Roundtable" y "r8e" son marcas de Synesis Corp
+los mismos términos AGPL-3.0. "Roundtable" y "r8e" son marcas de WONDERRED S.A.S. (wonder.red)
 (ver [TRADEMARKS.md](TRADEMARKS.md)).
