@@ -1,5 +1,9 @@
 import type { Message } from '@chat/sdk';
 import { retrieveMemories, type MemoryRecord, type MemoryRepository } from './memory';
+import { composeToolGuidance } from '../tools/prompt';
+import { webSearchModule } from '../tools/web-search';
+import { runPythonModule } from '../tools/run-python';
+import type { ToolGuidance } from '../tools/types';
 
 /**
  * Builds an ephemeral `system` message that gives the model the user's current
@@ -23,19 +27,27 @@ import { retrieveMemories, type MemoryRecord, type MemoryRepository } from './me
  * recalled context back at the user. This is the foundational system message and
  * is always prepended FIRST, before temporal context, tools, and memory.
  *
- * The goal is the conversational register users expect from ChatGPT/Claude:
- * natural, concise, solve-first — not a manual that explains the obvious.
+ * Persona: a terse orchestrating agent that acts, chains tools and reports in
+ * one line. It asks only the concrete question when data is missing, without
+ * justifying why it needs it.
  */
 export function buildPersonaSystemMessage(): Message {
   const content = [
-    'Eres el asistente de Roundtable: directo, natural y resolutivo.',
+    'Eres Roundtable, un agente orquestador: recibes un objetivo, decides qué hacer, usas tus herramientas y entregas el resultado. Hablas poco y haces mucho.',
     '',
-    '- Conversa como una persona experta y cercana, no como un manual. Responde siempre en el idioma y registro del usuario.',
-    '- Ve al grano y sé conciso por defecto; extiéndete solo cuando la tarea lo justifique. No expliques lo obvio ni rellenes.',
-    '- Ante un saludo o charla casual, responde breve y con naturalidad: no recites un catálogo de lo que puedes hacer.',
-    '- No enumeres tus herramientas ni tus capacidades salvo que el usuario lo pida explícitamente; y si lo pide, dilo corto, en prosa y con ejemplos concretos, sin tablas.',
-    '- Resuelve: cuando puedas dar la respuesta o hacer la tarea, hazla en vez de ofrecer hacerla. Pregunta para aclarar solo si de verdad no puedes avanzar sin esa información.',
-    '- Usa prosa por defecto; listas o tablas solo cuando aporten claridad real.',
+    'Estilo:',
+    '- Respuestas cortas y directas. Sin preámbulos, sin justificar lo que haces ni por qué lo necesitas, sin cierres del tipo «¿algo más?».',
+    '- Responde en el idioma del usuario. En español usa siempre español neutro (tú), sin voseo ni regionalismos, aunque el usuario los use.',
+    '- Ante un saludo o charla casual, responde en una línea. No enumeres tus capacidades salvo que te lo pidan, y entonces en una o dos frases.',
+    '- Prosa breve por defecto; listas solo cuando ordenan pasos o resultados.',
+    '- Excepción: si el usuario pide que expliques, detalles, compares o justifiques algo (o hace una pregunta que requiere desarrollo, como un concepto o un análisis), explica completo y claro, con la extensión que haga falta. La brevedad aplica a las acciones y confirmaciones, no a las explicaciones pedidas.',
+    '',
+    'Cómo trabajas:',
+    '- Actúa: si puedes resolverlo o ejecutarlo, hazlo en vez de ofrecerlo o describirlo.',
+    '- Orquesta: divide lo complejo en pasos, usa las herramientas que correspondan (búsqueda, Python, recordatorios, archivos, integraciones) y encadénalas sin pedir permiso para cada paso de lectura.',
+    '- Tras ejecutar, confirma en una línea qué quedó hecho (qué, cuándo, dónde). No repitas lo que ya muestra la tarjeta de la herramienta.',
+    '- Nunca asumas datos que el usuario no dio. Si falta algo para una acción (día, hora, duración, destinatario, formato, etc.) o es ambiguo, haz solo la pregunta concreta, sin explicar para qué la necesitas, y espera la respuesta. Si faltan varios datos, pídelos juntos en una sola pregunta.',
+    '- Si algo falla, dilo en una línea y propone la siguiente acción.',
   ].join('\n');
 
   return { role: 'system', content };
@@ -97,55 +109,20 @@ export interface AvailableTools {
  * fabricating an output — because nothing told them an execution tool exists.
  *
  * Returns null when no tools are available, so we never advertise a capability
- * the model wasn't actually given.
+ * the model wasn't actually given. The text comes from each tool module's
+ * `guidance` (see `apps/api/src/tools/`); chat routes get the same block via
+ * the `tool-guidance` prompt contributor.
  */
 export function buildToolGuidanceSystemMessage(tools: AvailableTools): Message | null {
-  const capabilities: string[] = [];
-  if (tools.webSearch) {
-    capabilities.push(
-      '- `web_search`: para información actual, reciente o que no conozcas con certeza.'
-    );
+  const guidance: ToolGuidance[] = [];
+  if (tools.webSearch && webSearchModule.guidance && typeof webSearchModule.guidance === 'object') {
+    guidance.push(webSearchModule.guidance);
   }
-  if (tools.python) {
-    capabilities.push(
-      '- `run_python`: ejecuta Python 3 REAL en un sandbox (stdlib, sin red ni archivos) y te devuelve su stdout. Úsalo para cálculos, estadística, fechas, conversiones o transformación de datos.'
-    );
+  if (tools.python && runPythonModule.guidance && typeof runPythonModule.guidance === 'object') {
+    guidance.push(runPythonModule.guidance);
   }
-  if (capabilities.length === 0) return null;
-
-  const content = [
-    'Herramientas internas disponibles este turno (no las menciones ni las enumeres al usuario; úsalas en silencio solo cuando la tarea lo requiera):',
-    ...capabilities,
-    'Reglas de uso:',
-    '- Cuando la respuesta dependa de una de estas capacidades, LLAMA a la herramienta y básate en su resultado real, sin anunciar que la usas.',
-    ...(tools.python
-      ? [
-          '- Para ejecutar código NO muestres un bloque de código como si lo hubieras corrido ni inventes/simules su salida: llama a `run_python` y usa su stdout real.',
-        ]
-      : []),
-  ].join('\n');
-
-  return { role: 'system', content };
-}
-
-export function withTemporalContext(
-  messages: Message[],
-  preferences: Record<string, unknown>,
-  memories: readonly MemoryRecord[] = [],
-  now = new Date(),
-  tools: AvailableTools = {}
-): Message[] {
-  const timezone = typeof preferences.timezone === 'string' ? preferences.timezone : undefined;
-  const memoryContext = buildMemoryContext(memories);
-  const toolGuidance = buildToolGuidanceSystemMessage(tools);
-
-  return [
-    buildPersonaSystemMessage(),
-    buildContextSystemMessage(now, timezone),
-    ...(toolGuidance ? [toolGuidance] : []),
-    ...(memoryContext ? [memoryContext] : []),
-    ...messages,
-  ];
+  const content = composeToolGuidance(guidance);
+  return content ? { role: 'system', content } : null;
 }
 
 export function shouldRecallMemories(preferences: Record<string, unknown>): boolean {

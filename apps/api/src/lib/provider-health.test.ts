@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createHealthCache, type HealthChecker } from './provider-health';
+import { createHealthCache, pickProbeModel, type HealthChecker } from './provider-health';
 
 describe('createHealthCache', () => {
   it('calls the checker on a cold miss and returns the result with checkedAt', async () => {
@@ -80,5 +80,17 @@ describe('createHealthCache', () => {
     await cache.check('u1', 'openai', 1_000);
 
     expect(checker).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('pickProbeModel', () => {
+  it('probes the cheapest model the user can use, never the catalogue head', () => {
+    const cost: Record<string, number> = { big: 15, small: 0.1 };
+    expect(pickProbeModel(['big', 'small', 'unknown'], (id) => cost[id])).toBe('small');
+  });
+
+  it('falls back to the first usable model without prices, and null without any', () => {
+    expect(pickProbeModel(['a', 'b'], () => undefined)).toBe('a');
+    expect(pickProbeModel([], () => 1)).toBeNull();
   });
 });

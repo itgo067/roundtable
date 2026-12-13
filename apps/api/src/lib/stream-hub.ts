@@ -84,6 +84,21 @@ export class StreamHub {
   }
 
   /**
+   * An SSE comment to every live subscriber, never buffered or replayed:
+   * keeps proxies from closing a stream that is quiet for a while (a long
+   * model call, an Imagine question waiting for its answer).
+   */
+  ping(session: StreamSession): void {
+    for (const res of session.subscribers) {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        session.subscribers.delete(res);
+      }
+    }
+  }
+
+  /**
    * Attach a connection: replay everything buffered so far, then keep it live.
    * If the session is already finished, the replay is the whole story — close it.
    */
@@ -132,6 +147,52 @@ export class StreamHub {
     if (typeof session.evictTimer === 'object' && 'unref' in session.evictTimer) {
       (session.evictTimer as { unref: () => void }).unref();
     }
+  }
+
+  /**
+   * Guarantees a terminal event: a generation that ends (or throws) while its
+   * session is still running gets an error event and is finished, so no
+   * client ever waits on a stream that will never end.
+   */
+  settle(session: StreamSession, message = 'The answer stopped unexpectedly.'): void {
+    if (session.status !== 'running') return;
+    this.publish(session, { error: message, errorKind: 'other', attemptsTried: 1 });
+    this.finish(session, 'error', message);
+  }
+
+  /** Runs a generation and settles its session whatever happens. */
+  async guard(session: StreamSession, run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (err) {
+      this.settle(session, err instanceof Error ? err.message : 'The answer failed.');
+      return;
+    }
+    this.settle(session);
+  }
+
+  /** Generations running right now (all users). Counts only, never content. */
+  runningCount(): number {
+    let n = 0;
+    for (const s of this.sessions.values()) if (s.status === 'running') n++;
+    return n;
+  }
+
+  /**
+   * Stops every running generation of one user (the operator suspended the
+   * account): each is aborted, gets its terminal event and closes. Returns
+   * how many were stopped.
+   */
+  abortUser(userId: string, message = 'Stopped.'): number {
+    let n = 0;
+    for (const s of [...this.sessions.values()]) {
+      if (s.userId !== userId || s.status !== 'running') continue;
+      s.abort.abort();
+      this.publish(s, { error: message, errorKind: 'other', attemptsTried: 1 });
+      this.finish(s, 'error', message);
+      n++;
+    }
+    return n;
   }
 
   /** Abort + drop a session immediately (and clear any pending eviction). */

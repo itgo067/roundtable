@@ -8,7 +8,14 @@ import { logger } from '../lib/logger';
 import { getProvider } from '../lib/provider-registry';
 import { resolveProviderCredential } from '../lib/provider-credentials';
 import { providerHealthCache } from '../lib/provider-health';
-import { filterActiveModels, validateActiveModelIds } from '../lib/active-models';
+import { validateActiveModelIds } from '../lib/active-models';
+import {
+  autoSeats,
+  availableModels,
+  loadUserModelScope,
+  providerChatModels,
+  providerSummaries,
+} from '../lib/model-availability';
 import { ProviderOptionsSchema } from '@chat/sdk';
 import { generateOAuthState, generatePKCE, buildCodexAuthorizeUrl } from '../lib/codex-auth';
 import { ensureCodexOAuthServer, pendingCodexOAuth } from '../lib/codex-oauth-server';
@@ -16,7 +23,6 @@ import {
   initCapabilityRegistry,
   getAvailableProviders,
   getModelEffortSpec,
-  extractTopModels,
   type ModelInfo,
 } from '../services/model-registry';
 
@@ -103,34 +109,17 @@ router.get('/connected', authMiddleware, async (req: AuthenticatedRequest, res) 
       return;
     }
 
-    const connectedProviders = await prisma.providerConfig.findMany({
-      where: { userId: req.userId, isActive: true },
-      select: { providerId: true },
+    // The single source of truth (lib/model-availability): every active chat
+    // model of every connected AND enabled provider, no top-N cap.
+    const scope = await loadUserModelScope(req.userId!);
+
+    res.json({
+      models: availableModels(scope),
+      // «N de M activos» per connected provider (inactive ones included).
+      providers: providerSummaries(scope),
+      // Who Consejo / Mezcla seat on their own: the composer previews these.
+      auto: autoSeats(scope),
     });
-
-    const connectedProviderIds = new Set(connectedProviders.map((p) => p.providerId));
-
-    const modelsDevCache = getModelsDevCache();
-    const models: ModelInfo[] = [];
-    for (const providerId of connectedProviderIds) {
-      const provider = modelsDevCache?.get(providerId);
-      if (provider) {
-        const topModels = extractTopModels(provider, 10);
-        for (const model of topModels) {
-          models.push(model);
-        }
-      }
-    }
-
-    // #1 — honor the per-provider "active models" allow-list so hidden models
-    // disappear from every selector in the UI that reads /connected.
-    const activeConfigs = await prisma.activeModelsConfig.findMany({
-      where: { userId: req.userId },
-      select: { providerId: true, modelIds: true },
-    });
-    const activeByProvider = new Map(activeConfigs.map((c) => [c.providerId, c.modelIds]));
-
-    res.json({ models: filterActiveModels(models, activeByProvider) });
   } catch (err) {
     req.log.error({ err }, 'providers: failed to fetch connected providers');
     res.status(500).json({ error: 'Failed to fetch connected providers' });
@@ -156,30 +145,45 @@ router.get('/active-models', authMiddleware, async (req: AuthenticatedRequest, r
   }
 });
 
-// Everything the modal needs for one provider: all of its selectable models
-// (the same top-N /connected would surface) plus the currently active ids.
-// `activeIds: []` means "all shown" (no saved allow-list).
+// Everything the modal needs for one provider: ALL of its chat models (the
+// same list /connected draws from) plus the currently active ids.
+// `activeIds: []` means "all shown" (no saved allow-list). An active id the
+// catalogue no longer lists is still returned, flagged `missing`, so the
+// dialog never hides a saved choice.
 router.get('/active-models/:providerId', authMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
     const { providerId } = req.params;
     const connected = await prisma.providerConfig.findUnique({
       where: { userId_providerId: { userId: req.userId!, providerId } },
-      select: { isActive: true },
+      select: { isActive: true, enabled: true },
     });
     if (!connected?.isActive) {
       res.status(404).json({ error: 'Provider not connected' });
       return;
     }
 
-    const provider = getModelsDevCache()?.get(providerId);
-    const models = provider ? extractTopModels(provider, 10) : [];
+    const models: Array<ModelInfo & { missing?: boolean }> = providerChatModels(providerId);
 
     const config = await prisma.activeModelsConfig.findUnique({
       where: { userId_providerId: { userId: req.userId!, providerId } },
       select: { modelIds: true },
     });
+    const activeIds = config?.modelIds ?? [];
+    const listed = new Set(models.map((m) => m.id));
+    for (const id of activeIds) {
+      if (listed.has(id)) continue;
+      models.push({
+        id,
+        name: id,
+        provider: providerId,
+        description: '',
+        contextWindow: 0,
+        capabilities: [],
+        missing: true,
+      });
+    }
 
-    res.json({ models, activeIds: config?.modelIds ?? [] });
+    res.json({ models, activeIds, enabled: connected.enabled !== false });
   } catch (err) {
     req.log.error({ err }, 'providers: failed to fetch provider active models');
     res.status(500).json({ error: 'Failed to fetch provider active models' });
@@ -221,8 +225,9 @@ router.put('/active-models/:providerId', authMiddleware, async (req: Authenticat
 // hitting this on every Settings-tab open never re-bills inside the window.
 router.get('/health', authMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
+    // An inactive provider is not probed: it runs nothing, so it costs nothing.
     const connected = await prisma.providerConfig.findMany({
-      where: { userId: req.userId, isActive: true },
+      where: { userId: req.userId, isActive: true, enabled: true },
       select: { providerId: true },
     });
     const providerIds = connected.map((p) => p.providerId);
@@ -264,6 +269,7 @@ router.get('/', authMiddleware, async (req: AuthenticatedRequest, res) => {
         providerId: true,
         maskedKey: true,
         isActive: true,
+        enabled: true,
         options: true,
         createdAt: true,
       },
@@ -272,6 +278,31 @@ router.get('/', authMiddleware, async (req: AuthenticatedRequest, res) => {
   } catch (err) {
     req.log.error({ err }, 'providers: failed to fetch providers');
     res.status(500).json({ error: 'Failed to fetch providers' });
+  }
+});
+
+// «Activo / Inactivo»: switch a connected provider off without disconnecting.
+// The key, the «Modelos activos» selection and the Council's manual seats are
+// kept untouched, so switching it back on restores exactly what was there.
+router.patch('/:providerId', authMiddleware, async (req: AuthenticatedRequest, res) => {
+  try {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'enabled must be a boolean' });
+      return;
+    }
+    const { count } = await prisma.providerConfig.updateMany({
+      where: { userId: req.userId!, providerId: req.params.providerId },
+      data: { enabled },
+    });
+    if (count === 0) {
+      res.status(404).json({ error: 'Provider not connected' });
+      return;
+    }
+    res.json({ providerId: req.params.providerId, enabled });
+  } catch (err) {
+    req.log.error({ err }, 'providers: failed to switch provider');
+    res.status(500).json({ error: 'Failed to update provider' });
   }
 });
 

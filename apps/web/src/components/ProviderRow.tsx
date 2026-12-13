@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getInitials } from '../lib/initials';
 import { CODEX_ENABLED } from '../lib/features';
+import { getProviderGuide } from '../lib/provider-guides';
+import { keyTestError } from '../lib/settings-errors';
 import type { ProviderHealth } from '../hooks/useProvidersHealth';
+import { Icon } from './ui/Icon';
 
 const DEFAULT_ENDPOINTS: Record<string, string> = {
   groq: 'https://api.groq.com/openai/v1',
@@ -58,8 +61,19 @@ export interface ProviderRowProps {
   onToggleAdvanced: () => void;
   options: { baseURL?: string; headers?: string; endpoint?: string };
   onOptionsChange: (opts: { baseURL?: string; headers?: string; endpoint?: string }) => void;
-  /** Opens the "Modelos activos" modal for this connected provider (#1). */
+  /** Opens the "Modelos activos" dialog for this connected provider. */
   onManageModels?: () => void;
+  /** «Activo / Inactivo» (connected only). Undefined/true = active. */
+  enabled?: boolean;
+  /** Switches the provider on or off without disconnecting it. */
+  onToggleEnabled?: (enabled: boolean) => void;
+  /** «N de M modelos activos» for a connected provider (from /providers/connected). */
+  modelSummary?: { total: number; active: number };
+  /**
+   * Whether the key form starts open. Long lists keep rows collapsed (one
+   * «Añadir clave» button each); a single highlighted provider opens.
+   */
+  defaultOpen?: boolean;
 }
 
 function providerLogoUrl(providerId: string): string {
@@ -78,34 +92,20 @@ function parseProviderOptions(options?: string): Record<string, unknown> {
 
 function ProviderLogo({ id, name }: { id: string; name: string }) {
   const [failed, setFailed] = useState(false);
-
   return (
-    <div
-      className="relative flex shrink-0 items-center justify-center overflow-hidden"
-      style={{
-        width: 42,
-        height: 42,
-        borderRadius: 'var(--r-sm)',
-        background: 'linear-gradient(150deg, #5b91d6, #7c6cf0 70%)',
-      }}
-    >
-      {!failed && (
-        <img
-          src={providerLogoUrl(id)}
-          alt=""
-          className="h-6 w-6 object-contain"
-          onError={() => setFailed(true)}
-        />
+    <span className="provider__logo" aria-hidden>
+      {failed ? (
+        <span>{getInitials(name)}</span>
+      ) : (
+        <img src={providerLogoUrl(id)} alt="" onError={() => setFailed(true)} />
       )}
-      {failed && <span className="text-[13px] font-bold text-white">{getInitials(name)}</span>}
-    </div>
+    </span>
   );
 }
 
 /**
- * Small status dot shown on a connected provider's "Conectado" badge.
- * Green = reachable, red = last probe failed (tooltip carries the error),
- * pulsing grey = still checking. Renders nothing until we have a signal.
+ * Health of a connected provider: reachable, failing (the label carries the
+ * error) or still checking. Renders nothing until there is a signal.
  */
 function HealthDot({ health, loading }: { health?: ProviderHealth; loading?: boolean }) {
   const { t } = useTranslation();
@@ -116,24 +116,23 @@ function HealthDot({ health, loading }: { health?: ProviderHealth; loading?: boo
         role="img"
         aria-label={t('settings.providerRow.health.checking')}
         title={t('settings.providerRow.health.checkingTitle')}
-        className="inline-block rounded-full animate-pulse"
-        style={{ width: 7, height: 7, backgroundColor: 'var(--text-4)' }}
+        className="health-dot"
+        data-tone="checking"
       />
     );
   }
-  const ok = health.ok;
-  const label = ok
+  const label = health.ok
     ? t('settings.providerRow.health.operational')
     : t('settings.providerRow.health.unavailable', {
-        error: health.error ?? t('settings.providerRow.health.unknownError'),
+        error: keyTestError(health.error),
       });
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
-      className="inline-block rounded-full"
-      style={{ width: 7, height: 7, backgroundColor: ok ? 'var(--m-green)' : 'var(--m-rose)' }}
+      className="health-dot"
+      data-tone={health.ok ? 'ok' : 'error'}
     />
   );
 }
@@ -162,501 +161,321 @@ export function ProviderRow({
   options,
   onOptionsChange,
   onManageModels,
+  enabled = true,
+  onToggleEnabled,
+  modelSummary,
+  defaultOpen = false,
 }: ProviderRowProps) {
   const { t } = useTranslation();
+  const ids = useId();
+  const [open, setOpen] = useState(defaultOpen);
   const connectedOptions = parseProviderOptions(userOptions);
   const usesCodex = connectedOptions.authType === 'codex';
-  const topModels = provider.models?.slice(0, 4) ?? [];
   const primaryEnv = provider.env[0];
+  const guide = getProviderGuide(provider.id);
+  // A typed key or a pending message keeps the form visible.
+  const formOpen = !isConnected && (open || Boolean(apiKey) || Boolean(message));
+  const titleId = `${ids}-title`;
+  const formId = `${ids}-form`;
 
   return (
-    <article
-      className="group transition-colors"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border)',
-        borderLeft: isConnected ? '2px solid var(--m-green)' : '1px solid var(--border)',
-        borderRadius: 'var(--r-md)',
-        padding: 16,
-      }}
-      onMouseEnter={(e) => {
-        if (!isConnected)
-          (e.currentTarget as HTMLElement).style.borderColor = 'var(--border-strong)';
-      }}
-      onMouseLeave={(e) => {
-        if (!isConnected) (e.currentTarget as HTMLElement).style.borderColor = 'var(--border)';
-      }}
+    <li
+      className="provider"
+      aria-labelledby={titleId}
+      data-connected={isConnected}
+      data-enabled={isConnected ? enabled : undefined}
     >
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <ProviderLogo id={provider.id} name={provider.name} />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                className="truncate"
-                style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)' }}
-              >
-                {provider.name}
-              </h2>
-              <span
-                className="font-mono-ui"
-                style={{
-                  fontSize: 12,
-                  color: 'var(--text-3)',
-                }}
-              >
-                {provider.id}
+      <div className="provider__head">
+        <ProviderLogo id={provider.id} name={provider.name} />
+        <div className="row__main">
+          <div className="connector__name">
+            <h3 id={titleId} className="row__title">
+              {provider.name}
+            </h3>
+            {isConnected && enabled && (
+              // «Conectado» is always the success green; only a failing key
+              // says so in danger, with its own words (never a red «Conectado»).
+              <span className="provider__state" data-tone={health && !health.ok ? 'error' : 'ok'}>
+                <HealthDot health={health} loading={healthLoading} />
+                {health && !health.ok
+                  ? t('settings.providerRow.connectionError')
+                  : t('settings.providerRow.connected')}
               </span>
-              {isConnected && (
-                <span
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 font-medium"
-                  style={{
-                    fontSize: 11,
-                    borderRadius: 'var(--r-pill)',
-                    backgroundColor: 'rgba(92,176,139,0.14)',
-                    color: '#5cb08b',
-                  }}
-                >
-                  <HealthDot health={health} loading={healthLoading} />
-                  {t('settings.providerRow.connected')}
-                </span>
-              )}
-              {usesCodex && (
-                <span
-                  className="inline-flex items-center px-2 py-0.5 font-medium"
-                  style={{
-                    fontSize: 11,
-                    borderRadius: 'var(--r-pill)',
-                    backgroundColor: 'rgba(91,145,214,0.14)',
-                    color: 'var(--m-blue)',
-                  }}
-                >
-                  {t('settings.providerRow.chatGptOAuth')}
-                </span>
-              )}
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                {t(
+            )}
+            {isConnected && !enabled && (
+              <span className="provider__state" data-tone="off">
+                {t('settings.providerRow.inactive')}
+              </span>
+            )}
+            {usesCodex && <span className="chip">{t('settings.providerRow.chatGptOAuth')}</span>}
+            {!isConnected && guide?.freeTier && (
+              <span className="chip">{t('settings.providerRow.freeTierChip')}</span>
+            )}
+          </div>
+          <p className="row__meta">
+            {isConnected && modelSummary
+              ? t('settings.providerRow.activeOfTotal', {
+                  active: modelSummary.active,
+                  count: modelSummary.total,
+                })
+              : t(
                   `settings.providerRow.modelCount_${provider.modelCount === 1 ? 'one' : 'other'}`,
                   {
                     count: provider.modelCount,
                   }
                 )}
-              </span>
-              <span style={{ color: 'var(--text-4)' }}>·</span>
-              <span className="font-mono-ui" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                {provider.npm}
-              </span>
-              {provider.doc && (
-                <>
-                  <span style={{ color: 'var(--text-4)' }}>·</span>
-                  <a
-                    href={provider.doc}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs underline underline-offset-2 transition-colors hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                    style={{ color: 'var(--accent)' }}
-                  >
-                    {t('settings.providerRow.docs')}
-                  </a>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {isConnected && (
-          <button
-            onClick={onRequestDisconnect}
-            disabled={saving}
-            className="shrink-0 rounded-lg px-3 py-1.5 text-xs transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-            style={{ color: 'var(--text-3)' }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-              (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--hover)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-3)';
-              (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent';
-            }}
-            aria-label={t('settings.providerRow.disconnectAria')}
-          >
-            {saving ? '...' : t('settings.providerRow.disconnect')}
-          </button>
-        )}
-      </div>
-
-      {/* Model chips */}
-      {topModels.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {topModels.map((model) => (
-            <span
-              key={model.id}
-              title={model.description}
-              className="inline-flex items-center px-2.5 py-1 font-medium"
-              style={{
-                fontSize: 11,
-                borderRadius: 'var(--r-pill)',
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-2)',
-              }}
-            >
-              {model.name}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {isConnected ? (
-        <div
-          className="mt-3"
-          style={{
-            borderRadius: 'var(--r-sm)',
-            backgroundColor: 'var(--bg-app)',
-            border: '1px solid var(--border)',
-            padding: '10px 12px',
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.credential')}
-            </span>
-            <span className="font-mono-ui" style={{ fontSize: 12, color: 'var(--text-2)' }}>
-              {maskedKey}
-            </span>
-            {userOptions && !usesCodex && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium"
-                style={{
-                  borderRadius: 'var(--r-pill)',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-3)',
-                }}
-              >
-                {t('settings.providerRow.customConfig')}
-              </span>
+            {isConnected && (
+              <>
+                {' · '}
+                <span className="provider__key">{maskedKey}</span>
+                {userOptions && !usesCodex && ` · ${t('settings.providerRow.customConfig')}`}
+              </>
             )}
-            {onManageModels && (
+            {provider.doc && (
+              <>
+                {' · '}
+                <a href={provider.doc} target="_blank" rel="noopener noreferrer" className="link">
+                  {t('settings.providerRow.docs')}
+                  <span className="sr-only"> {t('onboarding.wizard.opensNewTab')}</span>
+                </a>
+              </>
+            )}
+          </p>
+          {/* A failing key says why and what to do, in words (not only in the dot's tooltip). */}
+          {isConnected && enabled && health && !health.ok && (
+            <p className="row__meta provider__health-error">{keyTestError(health.error)}</p>
+          )}
+        </div>
+        <div className="row__actions">
+          {isConnected ? (
+            <>
+              {onToggleEnabled && (
+                <span className="provider__switch">
+                  <span className="provider__switch-label" aria-hidden>
+                    {enabled
+                      ? t('settings.providerRow.active')
+                      : t('settings.providerRow.inactive')}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    className="switch"
+                    aria-checked={enabled}
+                    aria-label={t('settings.providerRow.enabledAria', { name: provider.name })}
+                    title={
+                      enabled
+                        ? t('settings.providerRow.disableHint')
+                        : t('settings.providerRow.enableHint')
+                    }
+                    disabled={saving}
+                    onClick={() => onToggleEnabled(!enabled)}
+                  />
+                </span>
+              )}
+              {onManageModels && (
+                <button type="button" className="btn-secondary btn-sm" onClick={onManageModels}>
+                  {t('settings.providerRow.activeModels')}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onManageModels}
-                className="ml-auto shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-2)',
-                  border: '1px solid var(--border)',
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    'var(--hover-strong)';
-                  (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    'var(--bg-elevated)';
-                  (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-2)';
-                }}
+                onClick={onRequestDisconnect}
+                disabled={saving}
+                className="btn-ghost btn-sm"
+                aria-label={t('settings.providerRow.disconnectAria')}
               >
-                {t('settings.providerRow.activeModels')}
+                {saving ? '…' : t('settings.providerRow.disconnect')}
               </button>
-            )}
-          </div>
+            </>
+          ) : (
+            !formOpen && (
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                aria-expanded={false}
+                aria-controls={formId}
+                onClick={() => setOpen(true)}
+              >
+                {t('settings.providerRow.addKey')}
+              </button>
+            )
+          )}
         </div>
-      ) : (
-        <div className="mt-4 space-y-4">
+      </div>
+
+      {formOpen && (
+        <div id={formId} className="provider__body">
           {provider.id === 'openai' && CODEX_ENABLED && (
-            <div
-              style={{
-                borderRadius: 'var(--r-sm)',
-                border: '1px solid var(--accent-line)',
-                backgroundColor: 'var(--accent-quiet)',
-                padding: 12,
-              }}
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-medium" style={{ fontSize: 13, color: 'var(--accent-text)' }}>
-                    {t('settings.providerRow.codexTitle')}
-                  </p>
-                  <p className="mt-1" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                    {t('settings.providerRow.codexBody')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onCodexConnect}
-                  disabled={codexConnecting}
-                  className="shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: '#fff',
-                  }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                      'var(--accent-hover)';
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--accent)';
-                  }}
-                >
-                  {codexConnecting
-                    ? t('settings.providerRow.codexConnecting')
-                    : t('settings.providerRow.codexConnect')}
-                </button>
+            <div className="notice" data-tone="info">
+              <div>
+                <p className="row__title">{t('settings.providerRow.codexTitle')}</p>
+                <p className="row__meta">{t('settings.providerRow.codexBody')}</p>
               </div>
+              <button
+                type="button"
+                onClick={onCodexConnect}
+                disabled={codexConnecting}
+                className="btn-primary btn-sm"
+              >
+                {codexConnecting
+                  ? t('settings.providerRow.codexConnecting')
+                  : t('settings.providerRow.codexConnect')}
+              </button>
             </div>
           )}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative min-w-0 flex-1">
+          {guide?.keyUrl && (
+            <p data-testid={`provider-get-key-${provider.id}`} className="provider__guide">
+              <a href={guide.keyUrl} target="_blank" rel="noopener noreferrer" className="link">
+                {t('settings.providerRow.getKey', { name: provider.name })}
+                <span className="sr-only"> {t('onboarding.wizard.opensNewTab')}</span>
+                <Icon name="arrow-right" size={13} className="provider__out" />
+              </a>
+              {' · '}
+              {t('settings.providerRow.billedByProvider', { name: provider.name })}
+              {guide.freeTier && ` ${t('settings.providerRow.freeTier')}`}
+            </p>
+          )}
+
+          <form
+            className="provider__form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (apiKey.trim() && !saving) onConnect();
+            }}
+          >
+            <div className="provider__key-field">
               <input
                 type={showKey ? 'text' : 'password'}
                 value={apiKey}
+                autoComplete="off"
+                spellCheck={false}
                 onChange={(e) => onApiKeyChange(e.target.value)}
+                aria-label={t('settings.providerRow.apiKeyAria', { name: provider.name })}
+                aria-invalid={message?.type === 'error' ? true : undefined}
                 placeholder={
                   primaryEnv
                     ? t('settings.providerRow.apiKeyPlaceholder', { env: primaryEnv })
                     : t('settings.providerRow.apiKeyPlaceholderGeneric')
                 }
-                className="w-full text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                style={{
-                  backgroundColor: 'var(--bg-input)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--r-sm)',
-                  color: 'var(--text-1)',
-                  padding: '10px 36px 10px 12px',
-                  fontSize: 13,
-                }}
+                className="input"
               />
               {apiKey && (
                 <button
                   type="button"
                   onClick={onToggleShowKey}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                  style={{ color: 'var(--text-3)', borderRadius: 'var(--r-xs)' }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-3)';
-                  }}
+                  className="provider__reveal"
                   title={
                     showKey ? t('settings.providerRow.hideKey') : t('settings.providerRow.showKey')
                   }
                   aria-label={
                     showKey ? t('settings.providerRow.hideKey') : t('settings.providerRow.showKey')
                   }
+                  aria-pressed={showKey}
                 >
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    {showKey ? (
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 4.2A10.5 10.5 0 0121 12c-.5 1.5-1.4 2.9-2.5 4M6.2 6.2A10.7 10.7 0 003 12c1.7 4.4 5 7 9 7 1.4 0 2.7-.3 3.9-.9"
-                      />
-                    ) : (
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M2.5 12C4.2 7.6 7.5 5 12 5s7.8 2.6 9.5 7c-1.7 4.4-5 7-9.5 7s-7.8-2.6-9.5-7zm9.5 3a3 3 0 100-6 3 3 0 000 6z"
-                      />
-                    )}
-                  </svg>
+                  <Icon name={showKey ? 'eye-off' : 'eye'} size={16} />
                 </button>
               )}
             </div>
-            <button
-              onClick={onConnect}
-              disabled={!apiKey.trim() || saving}
-              className="shrink-0 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: '#fff',
-              }}
-              onMouseEnter={(e) => {
-                if (apiKey.trim() && !saving) {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    'var(--accent-hover)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'var(--accent)';
-              }}
-            >
+            <button type="submit" disabled={!apiKey.trim() || saving} className="btn-primary">
               {saving ? t('settings.providerRow.connecting') : t('settings.providerRow.connect')}
             </button>
             {apiKey.trim() && !saving && (
               <button
+                type="button"
                 onClick={onTestConnection}
                 disabled={testing}
-                className="shrink-0 rounded-lg px-4 py-2.5 text-xs font-medium transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-2)',
-                  border: '1px solid var(--border)',
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    'var(--hover-strong)';
-                  (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    'var(--bg-elevated)';
-                  (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-2)';
-                }}
+                className="btn-secondary"
               >
                 {testing ? t('settings.providerRow.testing') : t('settings.providerRow.test')}
               </button>
             )}
-          </div>
-        </div>
-      )}
+          </form>
 
-      {message && (
-        <div
-          className="mt-3 text-xs font-medium"
-          style={{
-            color: message.type === 'success' ? 'var(--m-green)' : 'var(--m-rose)',
-          }}
-        >
-          {message.text}
-        </div>
-      )}
+          {message && (
+            <p
+              role={message.type === 'error' ? 'alert' : 'status'}
+              className="status"
+              data-tone={message.type === 'success' ? 'ok' : 'error'}
+            >
+              {message.text}
+            </p>
+          )}
 
-      {!isConnected && (
-        <button
-          onClick={onToggleAdvanced}
-          className="mt-3 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-          style={{ color: 'var(--text-3)', borderRadius: 'var(--r-xs)' }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-3)';
-          }}
-        >
-          {advancedOpen
-            ? t('settings.providerRow.advancedHide')
-            : t('settings.providerRow.advancedShow')}
-        </button>
-      )}
-
-      {advancedOpen && !isConnected && (
-        <div
-          className="mt-3 space-y-3"
-          style={{
-            borderRadius: 'var(--r-sm)',
-            backgroundColor: 'var(--bg-app)',
-            border: '1px solid var(--border)',
-            padding: 16,
-          }}
-        >
-          <div
-            className="uppercase font-medium"
-            style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--text-3)' }}
+          <button
+            type="button"
+            onClick={onToggleAdvanced}
+            className="link-btn"
+            data-tone="quiet"
+            aria-expanded={advancedOpen}
           >
-            {t('settings.providerRow.advancedSection')}
-          </div>
-          <div>
-            <label className="mb-1 block" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.package')}
-            </label>
-            <code
-              className="font-mono-ui inline-block"
-              style={{
-                fontSize: 12,
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-2)',
-                padding: '4px 8px',
-                borderRadius: 'var(--r-xs)',
-              }}
-            >
-              {provider.npm}
-            </code>
-          </div>
-          <div>
-            <label className="mb-1 block" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.defaultEndpoint')}
-            </label>
-            <code
-              className="font-mono-ui block truncate"
-              style={{
-                fontSize: 12,
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-2)',
-                padding: '4px 8px',
-                borderRadius: 'var(--r-xs)',
-              }}
-            >
-              {DEFAULT_ENDPOINTS[provider.id] ?? t('settings.providerRow.standardEndpoint')}
-            </code>
-          </div>
-          <div>
-            <label className="mb-1 block" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.customBaseUrl')}
-            </label>
-            <input
-              type="text"
-              value={options.baseURL ?? ''}
-              onChange={(e) => onOptionsChange({ ...options, baseURL: e.target.value })}
-              placeholder="https://api.example.com/v1"
-              className="w-full text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-              style={{
-                backgroundColor: 'var(--bg-input)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-sm)',
-                color: 'var(--text-1)',
-                padding: '8px 12px',
-                fontSize: 13,
-              }}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.customEndpointPath')}
-            </label>
-            <input
-              type="text"
-              value={options.endpoint ?? ''}
-              onChange={(e) => onOptionsChange({ ...options, endpoint: e.target.value })}
-              placeholder="/v1/chat/completions"
-              className="w-full text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-              style={{
-                backgroundColor: 'var(--bg-input)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-sm)',
-                color: 'var(--text-1)',
-                padding: '8px 12px',
-                fontSize: 13,
-              }}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              {t('settings.providerRow.customHeadersJson')}
-            </label>
-            <textarea
-              value={options.headers ?? ''}
-              onChange={(e) => onOptionsChange({ ...options, headers: e.target.value })}
-              placeholder='{"X-Custom-Header": "value"}'
-              rows={3}
-              className="w-full font-mono-ui text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-              style={{
-                backgroundColor: 'var(--bg-input)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-sm)',
-                color: 'var(--text-1)',
-                padding: '8px 12px',
-              }}
-            />
-          </div>
+            <Icon name={advancedOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+            {advancedOpen
+              ? t('settings.providerRow.advancedHide')
+              : t('settings.providerRow.advancedShow')}
+          </button>
+
+          {advancedOpen && (
+            <div className="provider__advanced">
+              <dl className="provider__facts">
+                <div>
+                  <dt>{t('settings.providerRow.package')}</dt>
+                  <dd>
+                    <code>{provider.npm}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('settings.providerRow.defaultEndpoint')}</dt>
+                  <dd>
+                    <code>
+                      {DEFAULT_ENDPOINTS[provider.id] ?? t('settings.providerRow.standardEndpoint')}
+                    </code>
+                  </dd>
+                </div>
+              </dl>
+              <div className="field">
+                <label htmlFor={`${ids}-base`} className="field__label">
+                  {t('settings.providerRow.customBaseUrl')}
+                </label>
+                <input
+                  id={`${ids}-base`}
+                  type="text"
+                  value={options.baseURL ?? ''}
+                  onChange={(e) => onOptionsChange({ ...options, baseURL: e.target.value })}
+                  placeholder="https://api.example.com/v1"
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${ids}-endpoint`} className="field__label">
+                  {t('settings.providerRow.customEndpointPath')}
+                </label>
+                <input
+                  id={`${ids}-endpoint`}
+                  type="text"
+                  value={options.endpoint ?? ''}
+                  onChange={(e) => onOptionsChange({ ...options, endpoint: e.target.value })}
+                  placeholder="/v1/chat/completions"
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${ids}-headers`} className="field__label">
+                  {t('settings.providerRow.customHeadersJson')}
+                </label>
+                <textarea
+                  id={`${ids}-headers`}
+                  value={options.headers ?? ''}
+                  onChange={(e) => onOptionsChange({ ...options, headers: e.target.value })}
+                  placeholder='{"X-Custom-Header": "value"}'
+                  rows={3}
+                  className="input provider__code"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
-    </article>
+    </li>
   );
 }

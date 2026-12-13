@@ -9,7 +9,9 @@ interface CacheEntry<T> {
 const getCache = new Map<string, CacheEntry<unknown>>();
 const DEFAULT_GET_TTL_MS = 3000;
 
+/** A non-2xx response: the server's message, status, parsed body and its `code`. */
 class ApiError extends Error {
+  public code?: string;
   constructor(
     message: string,
     public status: number,
@@ -17,6 +19,8 @@ class ApiError extends Error {
   ) {
     super(message);
     this.name = 'ApiError';
+    const code = (body as { code?: unknown } | null)?.code;
+    if (typeof code === 'string') this.code = code;
   }
 }
 
@@ -32,13 +36,31 @@ function buildHeaders(includeJson = true): Record<string, string> {
   return headers;
 }
 
-async function parseError(res: Response): Promise<string> {
-  try {
-    const data = await res.json();
-    return data.error || `HTTP ${res.status}`;
-  } catch {
-    return `HTTP ${res.status}`;
+/** Code the API sends for an account the operator suspended (hosted cloud). */
+export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
+
+/** A suspended account is signed out and sent to the login page, which explains why. */
+function handleSuspended(): void {
+  storage.remove('token');
+  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+    window.location.href = '/login?suspended=1';
   }
+}
+
+/** The ApiError of a non-2xx response (parses the JSON body once). */
+async function apiErrorOf(res: Response): Promise<ApiError> {
+  let body: unknown = null;
+  let message = `HTTP ${res.status}`;
+  try {
+    body = await res.json();
+    const text = (body as { error?: unknown } | null)?.error;
+    if (typeof text === 'string' && text) message = text;
+  } catch {
+    /* not JSON */
+  }
+  const error = new ApiError(message, res.status, body);
+  if (res.status === 403 && error.code === ACCOUNT_SUSPENDED) handleSuspended();
+  return error;
 }
 
 // Single-flight refresh: when the access token expires, many in-flight requests
@@ -98,9 +120,22 @@ function writeCache<T>(url: string, data: T, ttlMs = DEFAULT_GET_TTL_MS): void {
   getCache.set(cacheKey(url), { data, expiresAt: Date.now() + ttlMs });
 }
 
+/**
+ * What a mutation makes stale: its whole resource (the first path segment),
+ * not only its own path. `PATCH /providers/deepseek` or
+ * `PUT /providers/active-models/x` change `GET /providers/connected` too; a
+ * same-path invalidation left that list stale for the TTL, so a refetch
+ * right after a save showed the old models and counts.
+ */
+export function cacheScopeOf(path: string): string {
+  if (path.startsWith('http')) return path;
+  const segment = path.split('?')[0]!.split('/').filter(Boolean)[0];
+  return segment ? `/${segment}` : path;
+}
+
 function invalidateCacheForPath(path: string): void {
   if (isTest) return;
-  const prefix = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const prefix = path.startsWith('http') ? path : `${API_BASE}${cacheScopeOf(path)}`;
   for (const key of getCache.keys()) {
     if (key.startsWith(prefix)) {
       getCache.delete(key);
@@ -157,8 +192,7 @@ export async function api<T = unknown>(
   }
 
   if (!res.ok) {
-    const message = await parseError(res);
-    throw new ApiError(message, res.status, null);
+    throw await apiErrorOf(res);
   }
 
   // DELETE 204 or empty body
@@ -222,6 +256,21 @@ export function apiDelete(path: string): Promise<void> {
   return api<void>(path, { method: 'DELETE' });
 }
 
+/**
+ * Authenticated binary GET (file downloads). Same 401 → refresh → replay logic
+ * as `api`; never cached. Resolves with the response body as a Blob.
+ */
+export async function apiBlob(path: string, retry = true): Promise<Blob> {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, { headers: buildHeaders(false), credentials: 'include' });
+  if (res.status === 401 && retry && !path.startsWith('/auth/')) {
+    if (await tryRefresh()) return apiBlob(path, false);
+    redirectToLogin();
+  }
+  if (!res.ok) throw await apiErrorOf(res);
+  return res.blob();
+}
+
 export interface ConversationSearchResult {
   id: string;
   title: string;
@@ -282,8 +331,7 @@ export async function apiStream(
   }
 
   if (!res.ok) {
-    const message = await parseError(res);
-    throw new ApiError(message, res.status, null);
+    throw await apiErrorOf(res);
   }
 
   return res;

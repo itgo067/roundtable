@@ -98,4 +98,56 @@ describe('StreamHub', () => {
     expect(first.abort.signal.aborted).toBe(true);
     expect(hub.get('conv-1')).toBe(second);
   });
+
+  describe('every generation ends with a terminal event', () => {
+    const terminal = (res: ReturnType<typeof fakeRes>) =>
+      res.written.map((w) => JSON.parse(w.replace(/^data: /, '').trim()));
+
+    it('a generation that throws (provider error, throwing tool) is settled with an error', async () => {
+      const session = hub.create('c1', 'u');
+      const res = fakeRes();
+      hub.subscribe(session, res as never);
+      await hub.guard(session, async () => {
+        throw new Error('AI_InvalidToolInputError: invalid JSON for create_file');
+      });
+      expect(session.status).toBe('error');
+      expect(res.ended).toBe(true);
+      expect(terminal(res).at(-1)).toEqual(
+        expect.objectContaining({ error: expect.stringMatching(/InvalidToolInput/) })
+      );
+    });
+
+    it('a generation that returns without finishing is settled', async () => {
+      const session = hub.create('c2', 'u');
+      const res = fakeRes();
+      hub.subscribe(session, res as never);
+      await hub.guard(session, async () => {
+        hub.publish(session, { token: 'hola' });
+      });
+      expect(session.status).toBe('error');
+      expect(res.ended).toBe(true);
+    });
+
+    it('a generation that finished normally is left alone', async () => {
+      const session = hub.create('c3', 'u');
+      const res = fakeRes();
+      hub.subscribe(session, res as never);
+      await hub.guard(session, async () => {
+        hub.publish(session, { isFinished: true });
+        hub.finish(session, 'done');
+      });
+      expect(session.status).toBe('done');
+      expect(terminal(res)).toEqual([{ isFinished: true }]);
+    });
+
+    it('a client re-attaching after the end gets the whole story and is closed', () => {
+      const session = hub.create('c4', 'u');
+      hub.publish(session, { token: 'x' });
+      hub.settle(session);
+      const late = fakeRes();
+      hub.subscribe(session, late as never);
+      expect(late.ended).toBe(true);
+      expect(terminal(late).at(-1)).toEqual(expect.objectContaining({ error: expect.any(String) }));
+    });
+  });
 });

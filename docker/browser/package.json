@@ -1,0 +1,15 @@
+{
+  "name": "roundtable-browser",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Headless Chromium for the agent's browse tool (docs/browser-agent.md)",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.59.1"
+  }
+}

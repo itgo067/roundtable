@@ -2,6 +2,9 @@
  * Pure helpers, types and constants for the Usage dashboard.
  * No React, no side effects — testable in isolation.
  */
+import { cleanModelName, prettyModelId } from './model-labels';
+import { modeFromProvider } from './modes';
+import { modelVoiceColor } from '../components/brand/voices';
 
 export interface UsageRow {
   providerId: string;
@@ -32,36 +35,42 @@ export interface UsageResponse {
   insights: string[];
 }
 
+/**
+ * Generic series palette (admin charts by user or day, not by model): cobalt
+ * and the muted inks. Model and provider series use `getProviderColor`.
+ */
 export const CHART_COLORS = [
-  '#6366f1', // Indigo
-  '#8b5cf6', // Violet
-  '#06b6d4', // Cyan
-  '#10b981', // Emerald
-  '#f59e0b', // Amber
-  '#ef4444', // Red
-  '#ec4899', // Pink
-  '#14b8a6', // Teal
-];
+  'var(--rt-accent)',
+  'var(--rt-model-1)',
+  'var(--rt-model-2)',
+  'var(--rt-model-3)',
+  'var(--rt-ink-2)',
+  'var(--rt-ink-3)',
+] as const;
 
-export const PROVIDER_COLORS: Record<string, string> = {
-  openai: '#10a37f',
-  anthropic: '#d97757',
-  google: '#4285f4',
-  deepseek: '#4f46e5',
-  mistral: '#ff7000',
-  groq: '#f55036',
-  cohere: '#d4a27f',
-  perplexity: '#22d3ee',
-  xai: '#1d9bf0',
-  openrouter: '#ff692e',
-  fireworks: '#ff4d4d',
-  togetherai: '#8b5cf6',
-  azure: '#0078d4',
-  minimax: '#00d4aa',
-};
-
+/**
+ * Chart series colour of a provider: its family's fixed voice (Anthropic 1,
+ * OpenAI 2, Google 3, Meta 4, DeepSeek 5; others rotate by name), the same
+ * voice its models carry in the Mesa. Cobalt is never a model; Council and
+ * Mixing rows (several models) are a neutral ink.
+ */
 export function getProviderColor(providerId: string): string {
-  return PROVIDER_COLORS[providerId] || CHART_COLORS[0];
+  if (modeFromProvider(providerId) !== 'single') return 'var(--rt-ink-3)';
+  return modelVoiceColor(null, providerId);
+}
+
+/**
+ * The model of a usage row by its human name, never the raw id: the API's
+ * display name when it is a real name, else the id made readable
+ * («claude-sonnet-4-5» → «Claude Sonnet 4.5»). Council and Mixing rows have
+ * no single model: null (the caller says «Varios modelos»).
+ */
+export function usageModelName(
+  row: Pick<UsageRow, 'providerId' | 'modelId' | 'displayName'>
+): string | null {
+  if (modeFromProvider(row.providerId) !== 'single') return null;
+  const shown = row.displayName?.trim();
+  return cleanModelName(shown && shown !== row.modelId ? shown : prettyModelId(row.modelId));
 }
 
 export function formatLatency(ms: number): string {

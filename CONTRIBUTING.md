@@ -1,10 +1,10 @@
 # Contributing to Roundtable
 
-¡Gracias por contribuir! Este documento cubre todo lo que necesitás para
+¡Gracias por contribuir! Este documento cubre todo lo que necesitas para
 levantar el proyecto, hacer cambios y mandar un PR.
 
-Al participar aceptás nuestro [Código de Conducta](CODE_OF_CONDUCT.md). Para
-vulnerabilidades de seguridad, **no** abras un issue público: seguí
+Al participar aceptas nuestro [Código de Conducta](CODE_OF_CONDUCT.md). Para
+vulnerabilidades de seguridad, **no** abras un issue público: sigue
 [SECURITY.md](SECURITY.md).
 
 ## Levantar el proyecto
@@ -20,7 +20,7 @@ docker compose up --build -d
 - **PostgreSQL**: host `:5433` (interno `:5432`)
 
 El `entrypoint.sh` aplica las migraciones automáticamente. Para apagar:
-`docker compose down` (agregá `-v` para tirar el volumen de la DB).
+`docker compose down` (agrega `-v` para tirar el volumen de la DB).
 
 ### Nativo (sin Docker)
 
@@ -35,7 +35,7 @@ pnpm dev
 - API: http://localhost:4000
 
 **Importante**: el `.env` de la raíz usa el host `postgres` (nombre del servicio
-de docker). Para nativo necesitás `localhost` en `DATABASE_URL`. El `.env`
+de docker). Para nativo necesitas `localhost` en `DATABASE_URL`. El `.env`
 nunca se commitea — está en `.gitignore` y bloqueado por hooks.
 
 ## Convenciones
@@ -72,7 +72,7 @@ test(scope): descripción corta
 - **Prettier** (`pnpm format:check`): la config está lista; el reformat masivo
   del repo es decisión del equipo (no se corrió aún).
 - La documentación se actualiza en la misma sesión (regla #1 de
-  `OPERATING_RULES.md`). Si tocás arquitectura, flujo, env o CI, la doc queda
+  `OPERATING_RULES.md`). Si tocas arquitectura, flujo, env o CI, la doc queda
   sincronizada antes de cerrar la tarea.
 
 ## Cómo correr tests
@@ -87,7 +87,7 @@ pnpm build         # typecheck de todo el monorepo
 
 Los tests de API mockean Prisma (`vi.mock("@chat/db")`) — no requieren base de
 datos. Los tests E2E usan Playwright contra el stack completo; en local
-necesitás la API corriendo, en CI lo levanta docker compose.
+necesitas la API corriendo, en CI lo levanta docker compose.
 
 ## Arquitectura
 
@@ -115,7 +115,7 @@ packages/
 
 ## Cómo agregar un nuevo provider
 
-1. Creá un adaptador en `packages/providers/src/` que implemente
+1. Crea un adaptador en `packages/providers/src/` que implemente
    `ProviderPlugin` de `@chat/sdk`:
    ```ts
    export class MyProvider implements ProviderPlugin {
@@ -126,10 +126,10 @@ packages/
    }
    ```
 2. Registralo en `apps/api/src/lib/provider-registry.ts`.
-3. Si usa el SDK de Vercel AI (`ai`), seguí el patrón de los adaptadores
+3. Si usa el SDK de Vercel AI (`ai`), sigue el patrón de los adaptadores
    existentes (`openai.ts`, `anthropic.ts`, etc.).
-4. Agregá tests en `packages/providers/src/providers.test.ts`.
-5. Actualizá el README y este CONTRIBUTING.md si es necesario.
+4. Agrega tests en `packages/providers/src/providers.test.ts`.
+5. Actualiza el README y este CONTRIBUTING.md si es necesario.
 
 ## Documentación
 
@@ -137,21 +137,21 @@ packages/
 - `rules/OPERATING_RULES.md` — reglas operativas del proyecto.
 - `CODE_OF_CONDUCT.md` · `SECURITY.md` · `TRADEMARKS.md` — gobernanza.
 
-## Firmá tus commits (DCO)
+## Firma tus commits (DCO)
 
-Usamos el **Developer Certificate of Origin**. Agregá la línea `Signed-off-by`
-a cada commit (certifica que escribiste el código o tenés derecho a aportarlo):
+Usamos el **Developer Certificate of Origin**. Agrega la línea `Signed-off-by`
+a cada commit (certifica que escribiste el código o tienes derecho a aportarlo):
 
 ```bash
 git commit -s -m "feat: ..."
 ```
 
-Esto agrega `Signed-off-by: Tu Nombre <vos@example.com>` usando tu `user.name` /
+Esto agrega `Signed-off-by: Tu Nombre <tu@example.com>` usando tu `user.name` /
 `user.email` de git.
 
 ## Licencia de las contribuciones
 
 Roundtable está licenciado bajo la **GNU Affero General Public License v3.0**
-(ver [LICENSE](LICENSE)). Al contribuir, aceptás que tu aporte se licencia bajo
+(ver [LICENSE](LICENSE)). Al contribuir, aceptas que tu aporte se licencia bajo
 los mismos términos AGPL-3.0. "Roundtable" y "r8e" son marcas de WONDERRED S.A.S. (wonder.red)
 (ver [TRADEMARKS.md](TRADEMARKS.md)).

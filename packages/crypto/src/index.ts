@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
+/** GCM tags are always written full length; a shorter one is a forgery attempt. */
+const AUTH_TAG_LENGTH = 16;
+
+/** scrypt is deliberately slow: derive once per (secret, salt), not per call. */
+let cachedKey: { secret: string; salt: string; key: Buffer } | null = null;
 
 function getKey(): Buffer {
   const secret = process.env.ENCRYPTION_SECRET;
@@ -16,7 +21,10 @@ function getKey(): Buffer {
   if (!salt || salt.length < 16) {
     throw new Error('ENCRYPTION_SALT must be set and at least 16 characters');
   }
-  return crypto.scryptSync(secret, salt, 32);
+  if (cachedKey && cachedKey.secret === secret && cachedKey.salt === salt) return cachedKey.key;
+  const key = crypto.scryptSync(secret, salt, 32);
+  cachedKey = { secret, salt, key };
+  return key;
 }
 
 export function encrypt(plaintext: string): string {
@@ -39,8 +47,13 @@ export function decrypt(ciphertext: string): string {
 
   const iv = Buffer.from(ivHex, 'hex');
   const authTag = Buffer.from(authTagHex, 'hex');
+  if (authTag.length !== AUTH_TAG_LENGTH) {
+    throw new Error('Invalid ciphertext format');
+  }
 
-  const decipher = crypto.createDecipheriv(ALGORITHM, getKey(), iv);
+  const decipher = crypto.createDecipheriv(ALGORITHM, getKey(), iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
   decipher.setAuthTag(authTag);
 
   let decrypted = decipher.update(encrypted, 'hex', 'utf8');

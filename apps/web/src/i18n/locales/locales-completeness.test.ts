@@ -53,6 +53,21 @@ describe('i18n locales — completeness', () => {
     expect((value as string).length).toBeGreaterThan(0);
   });
 
+  // First-run onboarding is the main barrier for new users (2026-11-08
+  // app-ux): every string there must exist in both languages.
+  it.each(['onboarding', 'settings.providerRow'])(
+    '%s namespace has the same (deep) keys in English and Spanish',
+    (ns) => {
+      const flatten = (obj: unknown, prefix = ''): string[] =>
+        obj && typeof obj === 'object'
+          ? Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
+              flatten(v, prefix ? `${prefix}.${k}` : k)
+            )
+          : [prefix];
+      expect(flatten(read(es, ns)).sort()).toEqual(flatten(read(en, ns)).sort());
+    }
+  );
+
   it('search namespace has the same keys in English and Spanish', () => {
     const enKeys = Object.keys(en.search).sort();
     const esKeys = Object.keys(es.search).sort();

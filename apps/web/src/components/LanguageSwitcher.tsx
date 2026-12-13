@@ -14,20 +14,14 @@ export default function LanguageSwitcher({ className = '' }: { className?: strin
   const current: Language = resolved && SUPPORTED_LANGUAGES.includes(resolved) ? resolved : 'en';
 
   return (
-    <div
-      role="group"
-      aria-label={t('common.language')}
-      className={`inline-flex items-center rounded-lg border border-white/10 bg-white/5 p-0.5 text-xs font-medium ${className}`}
-    >
+    <div role="group" aria-label={t('common.language')} className={`segmented ${className}`}>
       {SUPPORTED_LANGUAGES.map((lng) => (
         <button
           key={lng}
           type="button"
           onClick={() => void i18n.changeLanguage(lng)}
           aria-pressed={current === lng}
-          className={`rounded-md px-2 py-1 transition-colors ${
-            current === lng ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white'
-          }`}
+          className="segmented__option"
         >
           {LABELS[lng]}
         </button>

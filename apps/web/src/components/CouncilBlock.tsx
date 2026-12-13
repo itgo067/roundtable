@@ -1,211 +1,88 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { voiceOf } from '../lib/voices';
 import { MarkdownContent } from './MarkdownContent';
 import type { CouncilInfo, CouncilVote } from '../types/chat';
+import { Clamp } from './ui/Clamp';
+import { Icon } from './ui/Icon';
+import { cleanModelName, prettyModelId, providerName } from '../lib/model-labels';
+import { firstSentence } from '../lib/council-answer';
+import { seatModelId, seatNames, seatNumber } from '../lib/seating';
+import {
+  RONDA_VIEW,
+  SELF_VOTE_RADIUS,
+  allTargetsKnown,
+  rondaPhase,
+  seatPositions,
+  voteCounts,
+  voteTargets,
+  votePath,
+} from '../lib/ronda';
 
-/* ── Inline icons (stroke-based) ── */
+/*
+ * The Council as RESULT CARDS on the Mesa board (the «Columna + tarjetas»
+ * rule: the question is the bubble and the synthesis is the agent's prose in
+ * the spine; the per-model material is cards under it). In the landing's
+ * quiet language (apps/landing Council.astro, `.co`):
+ * - `CouncilRonda`: La Ronda (design system `Ronda`, 2 columns): the
+ *   seats around the ring in their fixed voices, the votes as arcs, the
+ *   proposals with their votes and «Elegida»; live it follows the
+ *   Council's events (deliberan → se sientan → votan → gana);
+ * - `CouncilTallyCard`: «Votación», one bar per proposal that got votes;
+ * - `CouncilDeliberation`: collapsed «Ver cómo deliberó el consejo · paso a
+ *   paso», a one-line stepper and one row per model, the chosen one marked
+ *   with a small accent check and an accent hairline (never a filled row),
+ *   risk / requested improvement as neutral labels clamped to two lines.
+ */
 
-function ChevronRightIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-    >
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
-  );
+/** A member's voice dot: the FIXED voice of its model family (lib/voices). */
+function Dot({ color }: { color: string }) {
+  return <span aria-hidden className="dot" style={{ background: color }} />;
 }
 
-function ChevronDownIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
+type NameOf = (modelId: string) => string | undefined;
+
+/** A display name for a member: the catalogue name, else its stored name
+ *  unless that is only the raw id, else the prettified id; never a build
+ *  suffix. `modelId` may be a SEAT id («gpt-4o#2», a model seated again):
+ *  the name is its model's, numbered from its second seat («GPT-4o 2»). */
+export function memberName(modelId: string, displayName?: string, nameOf?: NameOf): string {
+  const model = seatModelId(modelId);
+  const known = nameOf?.(model) ?? (model !== modelId ? nameOf?.(modelId) : undefined);
+  const stored =
+    displayName && displayName !== modelId && displayName !== model ? displayName : undefined;
+  const name = cleanModelName(known ?? stored ?? prettyModelId(model));
+  const n = seatNumber(modelId);
+  return n > 1 ? `${name} ${n}` : name;
 }
 
-function CheckIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={3}
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-    </svg>
-  );
-}
-
-function LockMiniIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2.4}
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  );
-}
-
-/* ── Helpers ── */
-
-function getInitials(name: string): string {
-  return name.slice(0, 2).toUpperCase();
-}
-
-type AngleKey = 'pragmatic' | 'robust' | 'economic' | 'innovative' | 'secure' | 'user-centric';
-
-function angleLabelKey(angleId: string | undefined): AngleKey | null {
-  const valid: AngleKey[] = [
-    'pragmatic',
-    'robust',
-    'economic',
-    'innovative',
-    'secure',
-    'user-centric',
-  ];
-  if (!angleId) return null;
-  return valid.includes(angleId as AngleKey) ? (angleId as AngleKey) : null;
-}
-
-function confidenceColor(confidence?: string): string {
-  if (confidence === 'high') return 'var(--m-green)';
-  if (confidence === 'medium') return 'var(--m-amber)';
-  if (confidence === 'low') return 'var(--m-red)';
-  return 'var(--text-3)';
-}
-
-function providerLogoUrl(providerId: string): string {
-  return `https://models.dev/logos/${providerId}.svg`;
-}
-
-function ProviderAvatar({
-  provider,
-  name,
-  size,
-  borderColor,
-  title,
-}: {
-  provider: string;
-  name: string;
-  size: number;
-  borderColor?: string;
-  title?: string;
-}) {
-  const [failed, setFailed] = useState(false);
-
-  return (
-    <div
-      className="rounded-full flex items-center justify-center overflow-hidden"
-      style={{
-        width: size,
-        height: size,
-        background: 'linear-gradient(150deg, #5b91d6, #7c6cf0 70%)',
-        border: borderColor ? `2px solid ${borderColor}` : undefined,
-      }}
-      title={title}
-    >
-      {!failed ? (
-        <img
-          src={providerLogoUrl(provider)}
-          alt=""
-          className="object-contain"
-          style={{ width: size * 0.58, height: size * 0.58 }}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className="text-white font-bold" style={{ fontSize: Math.max(10, size * 0.36) }}>
-          {getInitials(name)}
-        </span>
-      )}
-    </div>
-  );
-}
-
-type VoteChipKind = 'winner' | 'pending' | 'for' | 'changed' | 'against';
-
-function voteChipKey(vote: CouncilVote['vote'], isWinner: boolean): VoteChipKind {
-  if (isWinner) return 'winner';
-  if (vote === 'pending') return 'pending';
-  if (vote === 'for') return 'for';
-  if (vote === 'changed') return 'changed';
-  return 'against';
-}
-
-function voteChipStyle(kind: VoteChipKind): { bg: string; color: string; border: string } {
-  switch (kind) {
-    case 'winner':
-      return {
-        bg: 'var(--accent-quiet)',
-        color: 'var(--accent-text)',
-        border: '1px solid var(--accent-line)',
-      };
-    case 'pending':
-      return {
-        bg: 'var(--bg-elevated)',
-        color: 'var(--text-2)',
-        border: '1px solid var(--border)',
-      };
-    case 'for':
-      return {
-        bg: 'rgba(92,176,139,0.14)',
-        color: 'var(--m-green)',
-        border: '1px solid rgba(92,176,139,0.32)',
-      };
-    case 'changed':
-      return {
-        bg: 'var(--hover)',
-        color: 'var(--text-2)',
-        border: '1px solid var(--border)',
-      };
-    case 'against':
-    default:
-      return {
-        bg: 'var(--bg-elevated)',
-        color: 'var(--text-3)',
-        border: '1px solid var(--border)',
-      };
+/**
+ * Names for a Council's seats: a model seated more than once reads with its
+ * angle («Claude Haiku · ángulo Crítico»), so its seats are told apart; any
+ * other seat is its model's name.
+ */
+export function seatLabeler(
+  council: Pick<CouncilInfo, 'members' | 'votes'>,
+  t: (key: string, o?: Record<string, unknown>) => string,
+  nameOf?: NameOf
+): (seatId: string, displayName?: string) => string {
+  const perModel = new Map<string, number>();
+  for (const m of council.members) {
+    const model = seatModelId(m.modelId);
+    perModel.set(model, (perModel.get(model) ?? 0) + 1);
   }
+  return (seatId, displayName) => {
+    const member = council.members.find((m) => m.modelId === seatId);
+    const shown = displayName ?? member?.displayName;
+    const model = seatModelId(seatId);
+    if ((perModel.get(model) ?? 0) < 2) return memberName(seatId, shown, nameOf);
+    const angle = member?.angle ?? council.votes.find((v) => v.modelId === seatId)?.angle;
+    const base = memberName(model, shown, nameOf);
+    return angle
+      ? t('chat.council.seatWithAngle', { name: base, angle: t(`chat.council.angle.${angle}`) })
+      : memberName(seatId, shown, nameOf);
+  };
 }
-
-function AvatarStack({ members }: { members: CouncilInfo['members'] }) {
-  return (
-    <div className="flex items-center">
-      {members.map((m, i) => (
-        <div
-          key={m.modelId}
-          className="rounded-full"
-          style={{ marginLeft: i > 0 ? -8 : 0, zIndex: members.length - i }}
-        >
-          <ProviderAvatar
-            provider={m.provider}
-            name={m.displayName}
-            size={28}
-            borderColor="var(--bg-surface)"
-            title={`${m.displayName} · ${m.provider}`}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ── Step model ── */
 
 type StepKey = 'proposals' | 'debate' | 'vote';
 
@@ -216,585 +93,553 @@ const STEP_INDEX: Record<NonNullable<CouncilInfo['currentRoundKind']>, number> =
   synthesis: 4,
 };
 
-interface StepDef {
-  key: StepKey;
-  n: number;
-  labelKey: 'chat.council.tab.proposals' | 'chat.council.tab.debate' | 'chat.council.tab.vote';
-  hintKey:
-    | 'chat.council.tabHint.proposals'
-    | 'chat.council.tabHint.debate'
-    | 'chat.council.tabHint.vote';
-}
-
-const STEPS: StepDef[] = [
-  {
-    key: 'proposals',
-    n: 1,
-    labelKey: 'chat.council.tab.proposals',
-    hintKey: 'chat.council.tabHint.proposals',
-  },
-  {
-    key: 'debate',
-    n: 2,
-    labelKey: 'chat.council.tab.debate',
-    hintKey: 'chat.council.tabHint.debate',
-  },
-  { key: 'vote', n: 3, labelKey: 'chat.council.tab.vote', hintKey: 'chat.council.tabHint.vote' },
+const STEPS: Array<{ key: StepKey; n: number }> = [
+  { key: 'proposals', n: 1 },
+  { key: 'debate', n: 2 },
+  { key: 'vote', n: 3 },
 ];
 
-/* ── A single model's contribution for the selected step ── */
+/** True when the member backed the chosen proposal. */
+const backsWinner = (v: CouncilVote) => v.isWinner || v.vote === 'for' || v.vote === 'changed';
 
-function DeliberationCard({
+/* ── The cards: one per model and the vote ── */
+
+/** What the Council is doing now (the quiet line in the spine while it runs). */
+export function councilRoundLabel(council: CouncilInfo, t: (k: string) => string): string {
+  return council.currentRoundKind === 'proposals'
+    ? t('chat.council.proposalsCollecting')
+    : council.currentRoundKind === 'debate'
+      ? t('chat.council.debateInProgress')
+      : council.currentRoundKind === 'vote'
+        ? t('chat.council.votingInProgress')
+        : t('chat.council.synthesizing');
+}
+
+/** A member's voice (fixed per model family, never by seat order). */
+export function councilDotOf(council: CouncilInfo): (modelId: string) => string {
+  return (modelId) => {
+    const m = council.members.find((x) => x.modelId === modelId);
+    return voiceOf({ id: modelId, name: m?.displayName, provider: m?.provider });
+  };
+}
+
+/** The DOM event the Ronda's «Ver cómo deliberó el consejo» sends to its
+ *  exchange's deliberation card (it opens and comes into view). */
+export const OPEN_DELIBERATION = 'rt:council-deliberation';
+
+/**
+ * La Ronda (design system `Ronda`, 2 columns): the models seated around the
+ * ring in their fixed voices, each vote an arc from the voter to the
+ * proposal it backed, the chosen proposal marked; the proposals listed
+ * beside it with their votes and «Elegida». Live it follows the Council's
+ * own events: while they deliberate a cobalt arc turns and the seats sit as
+ * their proposals arrive; the arcs draw as the votes are cast; on the
+ * decision the winner's seat pulses and its proposal lights up. When the
+ * turn ends it holds the final state; reduced motion paints it at once.
+ */
+export function CouncilRonda({
+  council,
+  nameOf,
+  exchangeKey,
+}: {
+  council: CouncilInfo;
+  nameOf?: NameOf;
+  /** The exchange it belongs to (its deliberation card listens for it). */
+  exchangeKey?: string;
+}) {
+  const { t } = useTranslation();
+  const phase = rondaPhase(council);
+  const live = phase !== 'done';
+  const voice = councilDotOf(council);
+  const seats = seatPositions(council.members.length);
+  const at = new Map(council.members.map((m, i) => [m.modelId, seats[i]!]));
+  const byId = new Map(council.votes.map((v) => [v.modelId, v]));
+  const label = seatLabeler(council, t, nameOf);
+  const names = council.members.map((m) => label(m.modelId, m.displayName));
+  const nameById = new Map(council.members.map((m, i) => [m.modelId, names[i]!]));
+  const shorts = seatNames(
+    council.members.map((m, i) => ({
+      key: m.modelId,
+      id: m.modelId,
+      name: names[i]!,
+      provider: m.provider,
+      voice: '',
+    }))
+  );
+  const winner = council.winnerModelId || council.votes.find((v) => v.isWinner)?.modelId || '';
+  const targets = voteTargets(council);
+  const counts = voteCounts(council);
+  const known = allTargetsKnown(council);
+  const drawn = new Set<string>();
+  const arcs = [...targets.entries()].flatMap(([from, to], i) => {
+    const a = at.get(from);
+    const b = at.get(to);
+    if (!a || !b) return [];
+    const outward = drawn.has(`${to}>${from}`);
+    drawn.add(`${from}>${to}`);
+    return [{ from, to, d: from === to ? null : votePath(a, b, outward), at: a, i }];
+  });
+  const seated = (id: string) => {
+    const v = byId.get(id);
+    return Boolean(v && (v.proposalText || v.approachLabel));
+  };
+  const deliberating = phase === 'deliberate';
+  const meta = live
+    ? councilRoundLabel(council, t)
+    : council.tally.total > 0
+      ? t('app.council.rondaClosed', { for: council.tally.for, total: council.tally.total })
+      : '';
+  const rows = council.members.filter((m) => seated(m.modelId) || live);
+  return (
+    <article
+      className="bcard ronda"
+      data-phase={phase}
+      aria-label={t('app.council.rondaAria')}
+      aria-busy={live || undefined}
+    >
+      <header className="ronda__head">
+        <p className="tag">
+          <Icon name="council" size={14} />
+          <span>
+            {t('app.mode.council')} · {t('app.frame.models', { count: council.members.length })}
+          </span>
+        </p>
+        {meta && <span className="meta tnum">{meta}</span>}
+      </header>
+      <div className="ronda__body">
+        <svg
+          viewBox={`0 0 ${RONDA_VIEW.w} ${RONDA_VIEW.h}`}
+          className="ronda__scene"
+          aria-hidden
+          focusable="false"
+        >
+          <circle cx={RONDA_VIEW.cx} cy={RONDA_VIEW.cy} r={RONDA_VIEW.r} className="ronda__table" />
+          {deliberating && (
+            <circle
+              cx={RONDA_VIEW.cx}
+              cy={RONDA_VIEW.cy}
+              r={RONDA_VIEW.r}
+              className="ronda__think"
+            />
+          )}
+          {arcs.map((a) =>
+            a.d ? (
+              <path
+                key={`${a.from}>${a.to}`}
+                d={a.d}
+                className="ronda__vote"
+                style={{ stroke: voice(a.from), ['--i' as string]: a.i } as CSSProperties}
+              />
+            ) : (
+              // A vote for its own proposal: a halo in its voice around the seat.
+              <circle
+                key={`${a.from}>${a.to}`}
+                cx={a.at.x}
+                cy={a.at.y}
+                r={SELF_VOTE_RADIUS}
+                className="ronda__vote ronda__vote--self"
+                style={{ stroke: voice(a.from), ['--i' as string]: a.i } as CSSProperties}
+              />
+            )
+          )}
+          {council.members.map((m, i) => {
+            const p = seats[i]!;
+            const isIn = seated(m.modelId);
+            return (
+              <g key={m.modelId}>
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={13}
+                  className="ronda__seat"
+                  data-in={isIn || undefined}
+                  data-win={m.modelId === winner || undefined}
+                  style={
+                    {
+                      fill: isIn ? voice(m.modelId) : undefined,
+                      ['--i' as string]: i,
+                    } as CSSProperties
+                  }
+                />
+                <text x={p.label.x} y={p.label.y} className="ronda__lbl">
+                  {shorts[i]}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        <ol className="ronda__props">
+          {rows.map((m, i) => {
+            const v = byId.get(m.modelId);
+            const failed = v?.vote === 'against' && !v.proposalText;
+            const title = v
+              ? firstSentence(v.approachLabel || v.proposalText || '')
+              : t('app.council.thinking');
+            const n = counts.get(m.modelId) ?? 0;
+            const chosen = m.modelId === winner;
+            const showVotes = (known || chosen) && targets.size > 0;
+            return (
+              <li
+                key={m.modelId}
+                className="ronda__prop"
+                data-chosen={chosen || undefined}
+                data-waiting={!v || undefined}
+                style={{ ['--i' as string]: i } as CSSProperties}
+              >
+                <i aria-hidden className="dot" style={{ background: voice(m.modelId) }} />
+                <div>
+                  <b>{failed ? t('app.council.rondaFailed') : title}</b>
+                  <span className="meta tnum">
+                    {nameById.get(m.modelId)}
+                    {showVotes && <> · {t('app.council.votes', { count: n })}</>}
+                    {chosen && (
+                      <>
+                        {' · '}
+                        <em className="ronda__chosen">{t('app.frame.chosen')}</em>
+                      </>
+                    )}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {arcs.length > 0 && (
+          <ul className="sr-only">
+            {arcs.map((a) => (
+              <li key={`${a.from}>${a.to}`}>
+                {t('app.council.votedForSr', {
+                  voter: nameById.get(a.from) ?? '',
+                  author: nameById.get(a.to) ?? '',
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {council.votes.length > 0 && exchangeKey && (
+        <footer className="ronda__foot">
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent(OPEN_DELIBERATION, { detail: exchangeKey }))
+            }
+          >
+            {t('app.council.seeDeliberation')}
+          </button>
+        </footer>
+      )}
+    </article>
+  );
+}
+
+/**
+ * «Votación»: one bar per proposal that got votes (its author's voice and
+ * name, the winner first and in ink); older turns that only know the votes
+ * for the winner read «Propuesta ganadora» / «Otras propuestas».
+ */
+export function CouncilTallyCard({ council, nameOf }: { council: CouncilInfo; nameOf?: NameOf }) {
+  const { t } = useTranslation();
+  const { for: votesFor, total } = council.tally;
+  if (total <= 0) return null;
+  const voice = councilDotOf(council);
+  const winnerId = council.winnerModelId || council.votes.find((v) => v.isWinner)?.modelId || '';
+  const label = seatLabeler(council, t, nameOf);
+  const nameFor = (id: string) => label(id);
+  const counts = voteCounts(council);
+  const rows: Array<{ key: string; label: string; n: number; win: boolean; dot?: string }> =
+    allTargetsKnown(council) && counts.size > 0
+      ? [...counts.entries()]
+          .map(([id, n]) => ({
+            key: id,
+            label: nameFor(id),
+            n,
+            win: id === winnerId,
+            dot: voice(id),
+          }))
+          .sort((a, b) => Number(b.win) - Number(a.win) || b.n - a.n)
+      : [
+          {
+            key: 'win',
+            label: winnerId ? nameFor(winnerId) : t('app.council.winner'),
+            n: votesFor,
+            win: true,
+            dot: winnerId ? voice(winnerId) : undefined,
+          },
+          ...(total - votesFor > 0
+            ? [{ key: 'rest', label: t('app.council.others'), n: total - votesFor, win: false }]
+            : []),
+        ];
+  const sum = Math.max(
+    1,
+    total,
+    rows.reduce((a, r) => a + r.n, 0)
+  );
+  return (
+    <div className="bcard tally">
+      <p className="meta">{t('app.council.voteLabel')}</p>
+      {rows.map((r) => (
+        <div key={r.key} className={`tally__row${r.win ? ' is-win' : ''}`}>
+          <span className="tally__who">
+            {r.dot && <Dot color={r.dot} />}
+            <span className="truncate">{r.label}</span>
+          </span>
+          <span className="tally__bar">
+            <span style={{ width: `${(r.n / sum) * 100}%` }} />
+          </span>
+          <span className="tnum">{t('app.council.votes', { count: r.n })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── The deliberation, step by step (collapsed, its own card) ── */
+
+function DeliberationRow({
   vote,
   step,
-  expanded,
-  onToggle,
+  name,
+  winnerName,
+  targetName,
+  dotColor,
 }: {
   vote: CouncilVote;
   step: StepKey;
-  expanded: boolean;
-  onToggle: () => void;
+  name: string;
+  winnerName: string | null;
+  /** Whose proposal it voted for, when known. */
+  targetName?: string;
+  dotColor: string;
 }) {
   const { t } = useTranslation();
-  const chipKind = step === 'vote' ? voteChipKey(vote.vote, vote.isWinner) : null;
-  const chipStyle = chipKind ? voteChipStyle(chipKind) : null;
-  const chipLabel = chipKind ? t(`chat.council.chip.${chipKind}`) : null;
-  const longContent =
-    step === 'proposals' ? vote.proposalText : step === 'debate' ? vote.debateText : undefined;
-  const canExpand = Boolean(longContent);
-
-  const summary =
-    step === 'proposals'
-      ? vote.approachLabel
-      : step === 'debate'
-        ? vote.debateText
-          ? t('chat.council.summary.debateEvaluated')
-          : t('chat.council.summary.debateMissing')
-        : vote.voteReason || t('chat.council.summary.voteMissing');
-
-  const angleKey = angleLabelKey(vote.angle);
-
+  const [open, setOpen] = useState(false);
+  const full = step === 'proposals' ? vote.proposalText?.trim() : undefined;
   return (
-    <div
-      style={{
-        borderBottom: '1px solid var(--border)',
-        borderLeft: vote.isWinner ? '2px solid var(--accent)' : '2px solid transparent',
-        paddingLeft: vote.isWinner ? 12 : 0,
-      }}
-    >
-      <button
-        type="button"
-        onClick={onToggle}
-        disabled={!canExpand}
-        aria-expanded={canExpand ? expanded : undefined}
-        className="w-full text-left flex items-start gap-3 py-3 rounded-md transition-colors focus:outline-none focus:ring-1 focus:ring-[var(--accent-line)]"
-        style={{ cursor: canExpand ? 'pointer' : 'default' }}
-      >
-        <div className="shrink-0 mt-0.5">
-          <ProviderAvatar
-            provider={vote.provider}
-            name={vote.displayName}
-            size={30}
-            title={`${vote.displayName} · ${vote.provider}`}
-          />
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[14px] font-semibold" style={{ color: 'var(--text-1)' }}>
-              {vote.displayName}
-            </span>
-            <span className="text-[11px] font-mono-ui" style={{ color: 'var(--text-3)' }}>
-              {vote.provider}
-            </span>
-            {vote.tier && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-full"
-                style={{
-                  backgroundColor:
-                    vote.tier === 'strong' ? 'var(--accent-quiet)' : 'var(--bg-elevated)',
-                  color: vote.tier === 'strong' ? 'var(--accent-text)' : 'var(--text-2)',
-                  border:
-                    vote.tier === 'strong'
-                      ? '1px solid var(--accent-line)'
-                      : '1px solid var(--border)',
-                }}
-              >
-                {t(`chat.council.tier.${vote.tier}`)}
-              </span>
-            )}
-            {step === 'proposals' && angleKey && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-full"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--accent-text)',
-                  border: '1px solid var(--accent-line)',
-                }}
-                title={t('chat.council.angleTitle', { angle: t(`chat.council.angle.${angleKey}`) })}
-              >
-                {t(`chat.council.angle.${angleKey}`)}
-              </span>
-            )}
-            {step === 'vote' && vote.confidence && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-full"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: confidenceColor(vote.confidence),
-                  border: '1px solid var(--border)',
-                }}
-              >
-                {t(`chat.council.confidence.${vote.confidence}`)}
-              </span>
-            )}
-            {chipLabel && chipStyle && (
-              <span
-                className="inline-flex items-center px-2.5 py-1 text-[11px] font-medium rounded-full whitespace-nowrap ml-auto"
-                style={{
-                  backgroundColor: chipStyle.bg,
-                  color: chipStyle.color,
-                  border: chipStyle.border,
-                }}
-              >
-                {chipLabel}
-              </span>
-            )}
-          </div>
-
-          <p className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-            {summary}
-          </p>
-
-          {/* Vote step shows confidence, risk and the requested improvement inline. */}
-          {step === 'vote' && vote.risk && (
-            <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--text-3)' }}>
-              <span style={{ color: 'var(--m-red)', fontWeight: 500 }}>
-                {t('chat.council.riskLabel')}
-              </span>
-              {vote.risk}
-            </p>
-          )}
-          {step === 'vote' && vote.voteImprovement && (
-            <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--text-3)' }}>
-              <span style={{ color: 'var(--accent-text)', fontWeight: 500 }}>
-                {t('chat.council.improvementLabel')}
-              </span>
-              {vote.voteImprovement}
-            </p>
-          )}
-        </div>
-
-        {canExpand && (
-          <span className="shrink-0 mt-1" style={{ color: 'var(--text-3)' }}>
-            {expanded ? (
-              <ChevronDownIcon className="w-4 h-4" />
-            ) : (
-              <ChevronRightIcon className="w-4 h-4" />
-            )}
+    <li className="cx__row" data-winner={vote.isWinner || undefined}>
+      <p className="cx__who">
+        <Dot color={dotColor} />
+        <strong>{name}</strong>
+        <span className="meta">{providerName(vote.provider)}</span>
+        {vote.isWinner && (
+          <span className="cx__chosen">
+            <Icon name="check" size={12} />
+            {t('app.frame.chosen')}
           </span>
         )}
-      </button>
-
-      {/* Expanded body flows directly under the header, indented to align with
-          the name and marked with a left accent rule — no nested box (which is
-          what made the old detail view look stacked/overlapped). */}
-      {canExpand && expanded && longContent && (
-        <div className="pb-3 animate-fade-in-up" style={{ paddingLeft: 42 }}>
-          <div style={{ borderLeft: '2px solid var(--accent-line)', paddingLeft: 14 }}>
-            <MarkdownContent content={longContent} />
-            {step === 'proposals' && vote.sources && vote.sources.length > 0 && (
-              <div className="mt-3 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
-                <p
-                  className="text-[11px] uppercase tracking-[0.12em] font-semibold mb-1"
-                  style={{ color: 'var(--text-3)' }}
-                >
-                  {t('chat.council.sourcesLabel')}
-                </p>
-                <ul className="space-y-1">
-                  {vote.sources.map((source, idx) => (
-                    <li
-                      key={idx}
-                      className="text-[12px] leading-relaxed"
-                      style={{ color: 'var(--text-2)' }}
-                    >
-                      <a
-                        href={source.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline hover:no-underline"
-                        style={{ color: 'var(--accent-text)' }}
-                      >
-                        {source.title}
-                      </a>
-                      {source.snippet ? `: ${source.snippet}` : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </div>
+      </p>
+      {step === 'proposals' && (
+        <>
+          <p className="cx__text">{firstSentence(vote.approachLabel || vote.proposalText || '')}</p>
+          {full && (
+            <button
+              type="button"
+              className="co__more"
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? t('app.frame.hideProposal') : t('app.frame.seeProposal')}
+            </button>
+          )}
+          {open && full && (
+            <div className="co__full rt-resolve">
+              <MarkdownContent content={full} />
+              {vote.sources && vote.sources.length > 0 && (
+                <div className="cx__sources">
+                  <p className="meta">{t('chat.council.sourcesLabel')}</p>
+                  <ol>
+                    {vote.sources.map((s, i) => (
+                      <li key={i}>
+                        <a href={s.url} target="_blank" rel="noreferrer">
+                          {s.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
-    </div>
+      {step === 'debate' && (
+        <Clamp long={(vote.debateText ?? '').length > 160}>
+          <p className="cx__text">
+            {vote.debateText
+              ? vote.debateText.replace(/[#*_`]+/g, '').trim()
+              : t('chat.council.summary.debateMissing')}
+          </p>
+        </Clamp>
+      )}
+      {step === 'vote' && (
+        <>
+          <p className="cx__vote meta">
+            {targetName
+              ? t('app.frame.votedFor', { name: targetName })
+              : winnerName && vote.vote !== 'pending'
+                ? t('app.frame.votedFor', {
+                    name: backsWinner(vote) ? winnerName : t('app.frame.otherProposal'),
+                  })
+                : t('chat.council.summary.voteMissing')}
+            {vote.confidence && (
+              <> · {t(`chat.council.confidence.${vote.confidence}`).toLowerCase()}</>
+            )}
+          </p>
+          {vote.voteReason && <p className="cx__text">{vote.voteReason}</p>}
+          {vote.risk && (
+            <Clamp long={vote.risk.length > 160}>
+              <p className="cx__note">
+                <span className="cx__k">{t('app.frame.risk')}</span> {vote.risk}
+              </p>
+            </Clamp>
+          )}
+          {vote.voteImprovement && (
+            <Clamp long={vote.voteImprovement.length > 160}>
+              <p className="cx__note">
+                <span className="cx__k">{t('app.frame.improvement')}</span> {vote.voteImprovement}
+              </p>
+            </Clamp>
+          )}
+        </>
+      )}
+    </li>
   );
 }
 
-/** A member still working — shown live while the council deliberates. */
-function CouncilThinkingRow({ member }: { member: CouncilInfo['members'][number] }) {
-  const { t } = useTranslation();
-  return (
-    <div
-      className="flex items-center gap-3 py-3 animate-fade-in-up"
-      style={{ borderBottom: '1px solid var(--border)', opacity: 0.9 }}
-    >
-      <div className="shrink-0">
-        <ProviderAvatar
-          provider={member.provider}
-          name={member.displayName}
-          size={30}
-          title={`${member.displayName} · ${member.provider}`}
-        />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold" style={{ color: 'var(--text-1)' }}>
-            {member.displayName}
-          </span>
-          <span className="text-[11px] font-mono-ui" style={{ color: 'var(--text-3)' }}>
-            {member.provider}
-          </span>
-        </div>
-        <p className="mt-0.5 text-[13px]" style={{ color: 'var(--text-3)' }}>
-          {t('chat.council.thinkingRow')}
-        </p>
-      </div>
-      <span className="dot-pulse shrink-0" aria-label={t('chat.council.thinkingAria')}>
-        <span />
-        <span />
-        <span />
-      </span>
-    </div>
-  );
-}
-
-/* ── Main component ── */
-
-interface CouncilBlockProps {
+/** «Ver cómo deliberó el consejo · paso a paso», collapsed, as its own card. */
+export function CouncilDeliberation({
+  council,
+  nameOf,
+  exchangeKey,
+}: {
   council: CouncilInfo;
-}
-
-export function CouncilBlock({ council }: CouncilBlockProps) {
+  nameOf?: NameOf;
+  /** Its exchange: the Ronda's «Ver cómo deliberó el consejo» opens it. */
+  exchangeKey?: string;
+}) {
   const { t } = useTranslation();
+  const rootRef = useRef<HTMLDivElement>(null);
   const isRunning = council.status === 'running';
-  const memberCount = council.members.length;
-  const hasConsensus = council.consensus;
-
-  // Which step is the council currently on (1..4); 4 means everything is done.
-  const currentStepIndex = isRunning ? STEP_INDEX[council.currentRoundKind ?? 'proposals'] : 4;
+  const dotOf = councilDotOf(council);
+  const currentStep = isRunning ? STEP_INDEX[council.currentRoundKind ?? 'proposals'] : 4;
   const liveStep: StepKey =
     council.currentRoundKind === 'debate'
       ? 'debate'
       : council.currentRoundKind === 'vote'
         ? 'vote'
         : 'proposals';
-
-  // The explorer is open by default while live (so progress is visible) and
-  // collapsed once done (answer-first; the user opens it to inspect the journey).
-  const [open, setOpen] = useState(isRunning);
-  const [activeStep, setActiveStep] = useState<StepKey>(isRunning ? liveStep : 'vote');
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<StepKey>(isRunning ? liveStep : 'vote');
   const [touched, setTouched] = useState(false);
-  const [expandedModel, setExpandedModel] = useState<string | null>(null);
-
-  // While the turn is live and the user hasn't taken control, follow the round.
   useEffect(() => {
-    if (isRunning && !touched) setActiveStep(liveStep);
+    if (isRunning && !touched) setStep(liveStep);
   }, [isRunning, touched, liveStep]);
-
-  const selectStep = useCallback((key: StepKey) => {
+  const select = useCallback((key: StepKey) => {
     setTouched(true);
-    setActiveStep(key);
-    setExpandedModel(null);
+    setStep(key);
   }, []);
+  useEffect(() => {
+    if (!exchangeKey) return;
+    const onOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== exchangeKey) return;
+      setOpen(true);
+      const el = rootRef.current;
+      el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      el?.querySelector<HTMLButtonElement>('.cx__toggle')?.focus({ preventScroll: true });
+    };
+    window.addEventListener(OPEN_DELIBERATION, onOpen);
+    return () => window.removeEventListener(OPEN_DELIBERATION, onOpen);
+  }, [exchangeKey]);
 
-  const consensusLabel = !isRunning
-    ? hasConsensus
-      ? t('chat.council.consensusByVote')
-      : t('chat.council.consensusByMajority')
-    : council.currentRoundKind === 'proposals'
-      ? t('chat.council.proposalsCollecting')
-      : council.currentRoundKind === 'debate'
-        ? t('chat.council.debateInProgress')
-        : council.currentRoundKind === 'vote'
-          ? t('chat.council.votingInProgress')
-          : t('chat.council.synthesizing');
-
-  const voteMeta =
-    council.tally.total > 0
-      ? t('chat.council.tally', { for: council.tally.for, total: council.tally.total })
-      : t('chat.council.tallyEmpty', {
-          votes: council.votes.length,
-          total: memberCount,
-        });
-
-  const answerText = council.answer.trim();
-  const isSynthesizing = isRunning && council.currentRoundKind === 'synthesis';
-
-  // Members that haven't contributed to the active step yet (live only).
-  const votedIds = new Set(council.votes.map((v) => v.modelId));
-  const pendingMembers =
-    isRunning && currentStepIndex === STEPS.find((s) => s.key === activeStep)!.n
-      ? council.members.filter((m) => !votedIds.has(m.modelId))
+  const winner = council.votes.find((v) => v.isWinner);
+  const seatName = seatLabeler(council, t, nameOf);
+  const winnerName = winner ? seatName(winner.modelId, winner.displayName) : null;
+  const rows = council.votes.filter((v) =>
+    step === 'proposals'
+      ? Boolean(v.proposalText || v.approachLabel)
+      : step === 'debate'
+        ? true
+        : v.vote !== 'pending' || v.isWinner
+  );
+  const spoken = new Set(council.votes.map((v) => v.modelId));
+  const pending =
+    isRunning && currentStep === STEPS.find((s) => s.key === step)!.n
+      ? council.members.filter((m) => !spoken.has(m.modelId))
       : [];
 
-  // Votes that have data for the active step. Proposals/Debate need the text;
-  // Vote step just needs the model to have voted.
-  const stepVotes = council.votes.filter((v) => {
-    if (activeStep === 'proposals') return Boolean(v.proposalText || v.approachLabel);
-    if (activeStep === 'debate') return true;
-    return v.vote !== 'pending' || v.isWinner;
-  });
-
   return (
-    <div className="mt-1">
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span
-            className="inline-flex items-center px-3 py-1 text-[12px] font-medium"
-            style={{
-              borderRadius: 'var(--r-pill)',
-              backgroundColor:
-                isRunning || hasConsensus ? 'var(--accent-quiet)' : 'rgba(207,154,94,0.14)',
-              color: isRunning || hasConsensus ? 'var(--accent-text)' : 'var(--m-amber)',
-              border:
-                isRunning || hasConsensus
-                  ? '1px solid var(--accent-line)'
-                  : '1px solid rgba(207,154,94,0.32)',
-            }}
-          >
-            {memberCount > 0
-              ? t('chat.council.badge', { count: memberCount })
-              : t('chat.council.badgeBase')}
-          </span>
-
-          <span
-            className="text-[13px] inline-flex items-center gap-2"
-            style={{ color: 'var(--text-2)' }}
-          >
-            {isRunning && (
-              <span className="dot-pulse" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </span>
-            )}
-            {consensusLabel} · {voteMeta}
-            {!isRunning && council.confidence && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-full"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: confidenceColor(council.confidence),
-                  border: '1px solid var(--border)',
-                }}
-              >
-                {t(`chat.council.confidence.${council.confidence}`)}
-              </span>
-            )}
-          </span>
-        </div>
-
-        {memberCount > 0 && <AvatarStack members={council.members} />}
-      </div>
-
-      {/* ── Winner answer / streamed synthesis ── clean, no box (matches the
-          single-mode assistant message). A small eyebrow marks it as the
-          council's consensus, but the answer itself flows as plain content. */}
-      {answerText && (
-        <div className="mt-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{ backgroundColor: 'var(--accent)' }}
-            />
-            <p
-              className="text-[11px] uppercase tracking-[0.16em] font-semibold"
-              style={{ color: 'var(--accent-text)' }}
-            >
-              {t('chat.council.answerEyebrow')}
-            </p>
+    <div className="bcard cx" ref={rootRef}>
+      <button
+        type="button"
+        className="cx__toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="cx__chev" data-open={open || undefined} aria-hidden>
+          <Icon name="chevron-right" size={14} />
+        </span>
+        {t('chat.council.explorerToggle')}
+      </button>
+      {open && (
+        <div className="cx__body rt-resolve">
+          <div className="cx__steps" role="tablist" aria-label={t('chat.council.explorerAria')}>
+            {STEPS.map((s) => {
+              const locked = isRunning && s.n > currentStep;
+              const done = currentStep > s.n;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={step === s.key}
+                  disabled={locked}
+                  title={locked ? t('chat.council.lockedHint') : t(`chat.council.tabHint.${s.key}`)}
+                  onClick={() => select(s.key)}
+                  className="cx__step"
+                >
+                  <span className="tnum cx__n" data-done={done || undefined} aria-hidden>
+                    {done ? <Icon name="check" size={10} /> : s.n}
+                  </span>
+                  {t(`chat.council.tab.${s.key}`)}
+                </button>
+              );
+            })}
           </div>
-          <div style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--text-1)' }}>
-            <MarkdownContent content={answerText} />
-            {isSynthesizing && (
-              <span
-                className="typing-cursor"
-                aria-label={t('chat.council.synthesizingAria')}
-                style={{ color: 'var(--accent-text)' }}
+          <ol className="cx__rows" role="tabpanel">
+            {rows.length === 0 && pending.length === 0 && (
+              <li className="cx__empty meta">
+                {step === 'debate'
+                  ? t('chat.council.empty.debate')
+                  : t('chat.council.empty.generic')}
+              </li>
+            )}
+            {rows.map((v) => (
+              <DeliberationRow
+                key={v.modelId}
+                vote={v}
+                step={step}
+                name={seatName(v.modelId, v.displayName)}
+                winnerName={winnerName}
+                targetName={v.targetModelId ? seatName(v.targetModelId) : undefined}
+                dotColor={dotOf(v.modelId)}
               />
-            )}
-          </div>
-        </div>
-      )}
-
-      {!answerText && isRunning && (
-        <div
-          className="mt-4"
-          style={{
-            borderRadius: 'var(--r-sm)',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-            padding: '12px 16px',
-          }}
-        >
-          <p
-            className="text-sm font-medium inline-flex items-center gap-2"
-            style={{ color: 'var(--text-2)' }}
-          >
-            <span className="dot-pulse" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            {council.currentRoundKind === 'proposals'
-              ? t('chat.council.generatingProposals')
-              : council.currentRoundKind === 'debate'
-                ? t('chat.council.debating')
-                : council.currentRoundKind === 'vote'
-                  ? t('chat.council.voting')
-                  : t('chat.council.synthesizingFull')}
-          </p>
-        </div>
-      )}
-
-      {/* ── Deliberation explorer ── */}
-      <div className="mt-4 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-        <button
-          type="button"
-          onClick={() => setOpen((p) => !p)}
-          className="flex items-center gap-2 w-full text-left transition-colors py-2 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-          style={{ color: 'var(--text-2)', borderRadius: 'var(--r-xs)' }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-1)';
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-2)';
-          }}
-          aria-expanded={open}
-        >
-          {open ? (
-            <ChevronDownIcon className="w-4 h-4 shrink-0" />
-          ) : (
-            <ChevronRightIcon className="w-4 h-4 shrink-0" />
-          )}
-          <span className="text-[13px] font-medium">{t('chat.council.explorerToggle')}</span>
-        </button>
-
-        {open && (
-          <div className="mt-3 animate-fade-in-up">
-            {/* Stepper — selectable rounds */}
-            <div
-              className="flex items-stretch gap-1 p-1 rounded-xl"
-              role="tablist"
-              aria-label={t('chat.council.explorerAria')}
-              style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-            >
-              {STEPS.map((s) => {
-                const isActive = activeStep === s.key;
-                const isDone = currentStepIndex > s.n;
-                const isCurrent = isRunning && currentStepIndex === s.n;
-                // A future step that hasn't started yet can't be inspected.
-                const isLocked = isRunning && s.n > currentStepIndex;
-                return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    disabled={isLocked}
-                    onClick={() => {
-                      if (!isLocked) selectStep(s.key);
-                    }}
-                    title={isLocked ? t('chat.council.lockedHint') : t(s.hintKey)}
-                    className={`flex-1 flex flex-col items-start gap-0.5 px-3 py-2 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)] ${isCurrent ? 'animate-pulse' : ''}`}
-                    style={{
-                      backgroundColor: isActive ? 'var(--accent-quiet)' : 'transparent',
-                      border: isActive ? '1px solid var(--accent-line)' : '1px solid transparent',
-                      cursor: isLocked ? 'not-allowed' : 'pointer',
-                      opacity: isLocked ? 0.45 : 1,
-                    }}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <span
-                        className="inline-flex items-center justify-center rounded-full text-[10px] font-semibold"
-                        style={{
-                          width: 16,
-                          height: 16,
-                          backgroundColor: isActive
-                            ? 'var(--accent)'
-                            : isDone
-                              ? 'rgba(92,176,139,0.18)'
-                              : 'var(--bg-elevated)',
-                          color: isActive ? '#fff' : isDone ? 'var(--m-green)' : 'var(--text-3)',
-                        }}
-                      >
-                        {isDone ? (
-                          <CheckIcon className="w-2.5 h-2.5" />
-                        ) : isLocked ? (
-                          <LockMiniIcon className="w-2.5 h-2.5" />
-                        ) : (
-                          s.n
-                        )}
-                      </span>
-                      <span
-                        className="text-[12px] font-medium"
-                        style={{ color: isActive ? 'var(--accent-text)' : 'var(--text-2)' }}
-                      >
-                        {t(s.labelKey)}
-                      </span>
-                    </span>
-                    <span
-                      className="text-[10px] hidden sm:block text-left"
-                      style={{ color: 'var(--text-4)' }}
-                    >
-                      {t(s.hintKey)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active step content — flat divided list (no floating cards) */}
-            <div className="mt-3" role="tabpanel">
-              {stepVotes.length === 0 && pendingMembers.length === 0 ? (
-                <p className="text-[13px] px-1 py-3" style={{ color: 'var(--text-3)' }}>
-                  {activeStep === 'debate'
-                    ? t('chat.council.empty.debate')
-                    : t('chat.council.empty.generic')}
+            ))}
+            {pending.map((m) => (
+              <li key={m.modelId} className="cx__row" data-thinking>
+                <p className="cx__who">
+                  <Dot color={dotOf(m.modelId)} />
+                  <strong>{seatName(m.modelId, m.displayName)}</strong>
+                  <span className="meta">{providerName(m.provider)}</span>
                 </p>
-              ) : (
-                <>
-                  {stepVotes.map((v) => (
-                    <DeliberationCard
-                      key={v.modelId}
-                      vote={v}
-                      step={activeStep}
-                      expanded={expandedModel === v.modelId}
-                      onToggle={() =>
-                        setExpandedModel((prev) => (prev === v.modelId ? null : v.modelId))
-                      }
-                    />
-                  ))}
-                  {pendingMembers.map((m) => (
-                    <CouncilThinkingRow key={m.modelId} member={m} />
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+                <p className="cx__text meta" role="status">
+                  {t('chat.council.thinkingRow')}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }

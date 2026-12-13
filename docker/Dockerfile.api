@@ -35,6 +35,7 @@ COPY packages/providers/package.json packages/providers/
 COPY packages/router/package.json packages/router/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/tsconfig/package.json packages/tsconfig/
+COPY packages/brand/package.json packages/brand/
 
 # Install dependencies for the entire workspace
 # --frozen-lockfile ensures reproducible builds
@@ -74,6 +75,10 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/package.json ./apps/api/
 # CPython-WASI sandbox runtime fetched in the builder stage.
 COPY --from=builder /app/apps/api/vendor ./apps/api/vendor
+# Built-in skill packs (markdown) read at runtime by load_skill (docs/skills.md).
+COPY --from=builder /app/apps/api/skills ./apps/api/skills
+# Open-licensed (OFL) PDF fonts embedded by create_file for Cyrillic/Greek/CJK text.
+COPY --from=builder /app/apps/api/fonts ./apps/api/fonts
 
 COPY --from=builder /app/packages/crypto/dist ./packages/crypto/dist
 COPY --from=builder /app/packages/crypto/package.json ./packages/crypto/
@@ -115,4 +120,7 @@ WORKDIR /app/apps/api
 
 EXPOSE 4000
 
+# Role argument: "api" (default) or "worker" (assistant worker, see
+# docs/worker.md). docker-compose's worker service sets `command: ["worker"]`.
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["api"]

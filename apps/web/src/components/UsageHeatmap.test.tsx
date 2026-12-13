@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
-import { UsageHeatmap } from './UsageHeatmap';
+import { UsageHeatmap, levelFor, localizedWeekdays } from './UsageHeatmap';
 import type { HeatmapResponse } from '../hooks/useUsageHeatmap';
 
 function withI18n(ui: React.ReactElement) {
@@ -43,6 +43,29 @@ describe('UsageHeatmap', () => {
   it('returns null when there is no data and not loading', () => {
     const { container } = render(withI18n(<UsageHeatmap data={null} />));
     expect(container.firstChild).toBeNull();
+  });
+
+  it('stays hidden while every day is zero (new user)', () => {
+    const allZero: HeatmapResponse = {
+      period: '6m',
+      days: [
+        { date: '2026-06-15', tokens: 0 },
+        { date: '2026-06-16', tokens: 0 },
+      ],
+      totalTokens: 0,
+      peakTokens: 0,
+      activeDays: 0,
+    };
+    const { container } = render(withI18n(<UsageHeatmap data={allZero} />));
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('maps intensity to five steps plus the empty step', () => {
+    expect(levelFor(0, 100)).toBe(0);
+    expect(levelFor(10, 100)).toBe(1);
+    expect(levelFor(50, 100)).toBe(3);
+    expect(levelFor(100, 100)).toBe(5);
+    expect(levelFor(5, 0)).toBe(0);
   });
 
   it('grid stays compact: 7 rows × CELL_HEIGHT + header (regression: vertical overflow)', () => {
@@ -107,5 +130,15 @@ describe('UsageHeatmap', () => {
     // Coords are viewport-relative (no window.scrollX/Y added).
     expect(style).toMatch(/left:\s*208/); // 200 + width/2 = 208
     expect(style).toMatch(/top:\s*92/); // 100 (rect.top) - 8 (gap)
+  });
+});
+
+describe('localizedWeekdays', () => {
+  it('returns Mon..Sun in the requested language', () => {
+    expect(localizedWeekdays('en')).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    const es = localizedWeekdays('es');
+    expect(es).toHaveLength(7);
+    expect(es[0]).toBe('lun');
+    expect(es[6]).toBe('dom');
   });
 });

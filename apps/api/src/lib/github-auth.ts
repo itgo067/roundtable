@@ -152,3 +152,27 @@ export async function fetchPrimaryEmail(
   const primary = emails.find((e) => e.primary && e.verified);
   return primary?.email ?? null;
 }
+
+/**
+ * Every VERIFIED email on the GitHub account, lowercased. Used when a signed-in
+ * user links GitHub from Settings: the link only proves the account email if
+ * GitHub verified that same address (not necessarily the primary one).
+ */
+export async function fetchVerifiedEmails(
+  accessToken: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<string[]> {
+  const res = await fetchImpl(GITHUB_EMAILS_URL, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'roundtable-ai',
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`GitHub /user/emails failed: HTTP ${res.status}`);
+  }
+  const emails = (await res.json()) as GitHubEmail[];
+  return emails.filter((e) => e.verified).map((e) => e.email.toLowerCase());
+}

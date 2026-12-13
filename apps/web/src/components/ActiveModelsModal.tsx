@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useActiveModels } from '../hooks/useActiveModels';
+import { useDialogA11y } from '../hooks/useDialogA11y';
+import { cleanModelName, modelTraitLine, prettyModelId } from '../lib/model-labels';
+import { friendlyError } from '../lib/settings-errors';
+import { Icon } from './ui/Icon';
 
 export interface ActiveModelsModalProps {
   /** Provider whose models we're editing. `null` keeps the modal closed. */
@@ -11,11 +15,17 @@ export interface ActiveModelsModalProps {
   onSaved?: () => void;
 }
 
+/** Lists longer than this get a search box. */
+const SEARCH_FROM = 8;
+
 /**
  * "Modelos activos" — lets the user pick, per connected provider, which models
- * are shown across the app (mejora #1). All selected = config-free default
- * ("show all"); a subset = an allow-list. Unselecting everything also resets to
- * "show all" server-side (we never hide a provider's whole catalog).
+ * are shown across the app (mejora #1). It lists EVERY chat model of the
+ * provider (OpenRouter: hundreds, hence the search), the active ones first.
+ * All selected = config-free default ("show all", which also takes in the
+ * models the provider publishes later); a subset = an allow-list. Saving
+ * with none selected is not allowed: to take a provider out of everything,
+ * switch it «Inactivo» in Proveedores.
  */
 export function ActiveModelsModal({
   providerId,
@@ -24,19 +34,48 @@ export function ActiveModelsModal({
   onSaved,
 }: ActiveModelsModalProps) {
   const { t } = useTranslation();
-  const { models, activeIds, loading, error, save } = useActiveModels(providerId);
+  const { models, enabled, activeIds, loading, error, save } = useActiveModels(providerId);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: Boolean(providerId), dialogRef, onClose, canClose: !saving });
 
   // Empty activeIds means "all shown", so start with every model checked.
   useEffect(() => {
-    setSelected(activeIds.length > 0 ? new Set(activeIds) : new Set(models.map((m) => m.id)));
+    setSelected(
+      activeIds.length > 0
+        ? new Set(activeIds)
+        : new Set(models.filter((m) => !m.missing).map((m) => m.id))
+    );
+    setQuery('');
   }, [models, activeIds]);
+
+  // The active ones first, fixed when the list loads (toggling never makes
+  // a row jump under the pointer).
+  const ordered = useMemo(() => {
+    const active = new Set(activeIds);
+    if (active.size === 0) return models;
+    return [...models].sort((a, b) => Number(active.has(b.id)) - Number(active.has(a.id)));
+  }, [models, activeIds]);
+
+  const catalogue = useMemo(() => models.filter((m) => !m.missing), [models]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return ordered;
+    return ordered.filter(
+      (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
+    );
+  }, [ordered, query]);
 
   if (!providerId) return null;
 
-  const allSelected = models.length > 0 && selected.size === models.length;
+  const activeCount = catalogue.filter((m) => selected.has(m.id)).length;
+  const allSelected = catalogue.length > 0 && activeCount === catalogue.length;
+  const noneSelected = selected.size === 0;
+  const searching = query.trim().length > 0;
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -47,7 +86,20 @@ export function ActiveModelsModal({
     });
   };
 
+  // «Todos / Ninguno» act on what is listed (the search results when searching).
+  const setVisible = (on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const m of visible) {
+        if (on && !m.missing) next.add(m.id);
+        else if (!on) next.delete(m.id);
+      }
+      return next;
+    });
+  };
+
   const handleSave = async () => {
+    if (noneSelected) return;
     setSaving(true);
     setSaveError(null);
     try {
@@ -56,118 +108,148 @@ export function ActiveModelsModal({
       onSaved?.();
       onClose();
     } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : t('settings.activeModels.saveErrorFallback')
-      );
+      setSaveError(friendlyError(err, t('settings.activeModels.saveErrorFallback')));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-      onClick={onClose}
-    >
+    <div className="dialog-scrim" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('settings.activeModels.aria', { provider: providerName })}
-        className="w-full max-w-md overflow-hidden"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)',
-        }}
+        tabIndex={-1}
+        className="dialog dialog--md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ padding: 20, borderBottom: '1px solid var(--border)' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)' }}>
-            {t('settings.activeModels.title', { provider: providerName })}
-          </h2>
-          <p className="mt-1" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-            {t('settings.activeModels.body')}
-          </p>
+        <div className="dialog__head">
+          <div className="min-w-0">
+            <h2 className="dialog__title">
+              {t('settings.activeModels.title', { provider: providerName })}
+            </h2>
+            <p className="dialog__desc">{t('settings.activeModels.body')}</p>
+          </div>
         </div>
 
-        <div style={{ maxHeight: 360, overflowY: 'auto', padding: '8px 12px' }}>
+        <div className="dialog__body models-list">
+          {!enabled && !loading && (
+            <div className="notice settings-block" data-tone="info" role="status">
+              <span>{t('settings.activeModels.inactiveNotice')}</span>
+            </div>
+          )}
           {loading && (
-            <p style={{ fontSize: 13, color: 'var(--text-3)', padding: 12 }}>
-              {t('settings.activeModels.loading')}
-            </p>
+            <div className="space-y-2" aria-busy="true" role="status">
+              <span className="sr-only">{t('settings.activeModels.loading')}</span>
+              {[70, 55, 62].map((w) => (
+                <div key={w} className="h-3.5 rounded animate-shimmer" style={{ width: `${w}%` }} />
+              ))}
+            </div>
           )}
           {error && !loading && (
-            <p style={{ fontSize: 13, color: 'var(--m-rose)', padding: 12 }}>{error}</p>
+            <div className="notice" data-tone="danger" role="alert">
+              <span>{error}</span>
+            </div>
           )}
           {!loading && !error && models.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--text-3)', padding: 12 }}>
-              {t('settings.activeModels.empty')}
-            </p>
+            <p className="field__hint">{t('settings.activeModels.empty')}</p>
           )}
-          {!loading &&
-            models.map((m) => (
-              <label
-                key={m.id}
-                className="flex cursor-pointer items-center gap-3"
-                style={{ padding: '8px 8px', borderRadius: 'var(--r-sm)' }}
-              >
-                <input type="checkbox" checked={selected.has(m.id)} onChange={() => toggle(m.id)} />
-                <span className="min-w-0">
-                  <span className="block truncate" style={{ fontSize: 13, color: 'var(--text-1)' }}>
-                    {m.name}
-                  </span>
-                  <span
-                    className="font-mono-ui block truncate"
-                    style={{ fontSize: 11, color: 'var(--text-3)' }}
-                  >
-                    {m.id}
-                  </span>
+          {!loading && models.length > 0 && (
+            <>
+              {models.length > SEARCH_FROM && (
+                <div className="models-list__search">
+                  <Icon name="search" size={15} />
+                  <input
+                    type="search"
+                    className="input"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t('settings.activeModels.search')}
+                    aria-label={t('settings.activeModels.search')}
+                  />
+                </div>
+              )}
+              <div className="models-list__bar">
+                <span className="tnum" aria-live="polite">
+                  {t('settings.activeModels.count', {
+                    count: activeCount,
+                    total: catalogue.length,
+                  })}
+                  {allSelected && ` · ${t('settings.activeModels.allIncludesNew')}`}
                 </span>
-              </label>
-            ))}
+                <span className="flex gap-3">
+                  <button type="button" className="link-btn" onClick={() => setVisible(true)}>
+                    {searching
+                      ? t('settings.activeModels.allVisible')
+                      : t('settings.activeModels.all')}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    data-tone="quiet"
+                    onClick={() => setVisible(false)}
+                  >
+                    {searching
+                      ? t('settings.activeModels.noneVisible')
+                      : t('settings.activeModels.none')}
+                  </button>
+                </span>
+              </div>
+              {visible.length === 0 ? (
+                <p className="field__hint">{t('settings.activeModels.noMatch')}</p>
+              ) : (
+                <ul className="rows models-list__rows">
+                  {visible.map((m) => (
+                    <li key={m.id}>
+                      <label className="models-list__row" data-missing={m.missing || undefined}>
+                        <span className="min-w-0 flex-1">
+                          <span className="row__title block truncate">
+                            {m.missing ? prettyModelId(m.id) : cleanModelName(m.name)}
+                          </span>
+                          <span className="row__meta block truncate">
+                            {m.missing
+                              ? t('settings.activeModels.missing')
+                              : modelTraitLine(t, m.description, m.capabilities)}
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="check-switch"
+                          aria-label={m.missing ? prettyModelId(m.id) : cleanModelName(m.name)}
+                          checked={selected.has(m.id)}
+                          onChange={() => toggle(m.id)}
+                        />
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
         </div>
 
-        <div
-          className="flex items-center justify-between gap-2"
-          style={{ padding: 16, borderTop: '1px solid var(--border)' }}
-        >
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setSelected(new Set(models.map((m) => m.id)))}
-              style={{ fontSize: 12, color: 'var(--text-3)' }}
+        <div className="dialog__foot">
+          {(saveError || (noneSelected && !loading && models.length > 0)) && (
+            <span
+              role={saveError ? 'alert' : 'status'}
+              className="field__error mr-auto self-center"
             >
-              {t('settings.activeModels.all')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelected(new Set())}
-              style={{ fontSize: 12, color: 'var(--text-3)' }}
-            >
-              {t('settings.activeModels.none')}
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            {saveError && <span style={{ fontSize: 12, color: 'var(--m-rose)' }}>{saveError}</span>}
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg px-3 py-1.5 text-sm"
-              style={{ color: 'var(--text-3)' }}
-            >
-              {t('settings.activeModels.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || loading}
-              className="rounded-lg px-4 py-1.5 text-sm font-medium disabled:opacity-50"
-              style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
-            >
-              {saving ? t('settings.activeModels.saving') : t('settings.activeModels.save')}
-            </button>
-          </div>
+              {saveError ?? t('settings.activeModels.noneHint')}
+            </span>
+          )}
+          <button type="button" onClick={onClose} className="btn-secondary">
+            {t('settings.activeModels.cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || loading || noneSelected}
+            className="btn-primary"
+          >
+            {saving ? t('settings.activeModels.saving') : t('settings.activeModels.save')}
+          </button>
         </div>
       </div>
     </div>

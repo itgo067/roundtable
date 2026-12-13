@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { apiStream } from '../lib/api-client';
+import type { RouteReason, RunReceipt } from '../types/chat';
+import { isImagineEvent } from '../lib/imagine';
 
 export type StartStreamFn = (
   token: string,
@@ -18,9 +20,43 @@ export interface SSEErrorKind {
   kind?: 'quota' | 'rate-limit' | 'not-found' | 'other';
   provider?: string;
   attemptsTried?: number;
+  /** The server's error code (e.g. `IMAGINE_NO_COMPUTER`). */
+  code?: string;
 }
 
 export type ChatStreamError = Error & SSEErrorKind;
+
+/** A receipt as the server sends it (`run.receipt`), or null when it is not one. */
+export function parseReceipt(raw: unknown): RunReceipt | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  if (!Array.isArray(r.models)) return null;
+  const models = r.models.flatMap((m) => {
+    if (!m || typeof m !== 'object') return [];
+    const x = m as Record<string, unknown>;
+    if (typeof x.provider !== 'string' || typeof x.modelId !== 'string') return [];
+    return [
+      {
+        provider: x.provider,
+        modelId: x.modelId,
+        inputTokens: num(x.inputTokens),
+        outputTokens: num(x.outputTokens),
+        costUsd: typeof x.costUsd === 'number' ? x.costUsd : null,
+        ...(x.local === true ? { local: true } : {}),
+        ...(typeof x.seatId === 'string' ? { seatId: x.seatId } : {}),
+        ...(typeof x.angle === 'string' ? { angle: x.angle } : {}),
+      },
+    ];
+  });
+  return {
+    models,
+    inputTokens: num(r.inputTokens),
+    outputTokens: num(r.outputTokens),
+    costUsd: typeof r.costUsd === 'number' ? r.costUsd : null,
+    durationMs: num(r.durationMs),
+  };
+}
 
 export interface SSEOptions {
   onMessage: (token: string, metadata?: { provider?: string; model?: string }) => void;
@@ -34,17 +70,104 @@ export interface SSEOptions {
     contributors?: Array<{ task: string; provider: string; model: string }>;
   }) => void;
   onCouncilEvent?: (event: Record<string, unknown>) => void;
+  /** Mixing progress: `mixin.start` (how many models), `mixin.member` (one
+   *  model's own answer), `mixin.member.error`. */
+  onMixinEvent?: (event: Record<string, unknown>) => void;
+  /** Imagine: every `imagine.*` event (each carries the run's whole state). */
+  onImagineEvent?: (event: Record<string, unknown>) => void;
   /** Fired as soon as the backend persists the conversation (before the answer). */
   onConversationCreated?: (conversationId: string) => void;
   /** Fired when the backend generates a readable title for the conversation. */
   onTitleUpdated?: (conversationId: string, title: string) => void;
   /** Fired when the model invokes a tool (e.g. web_search). The UI uses this
    *  to render the "searched the web" chip on the assistant message. */
-  onToolCall?: (call: { name: string; args: unknown }) => void;
+  onToolCall?: (call: { name: string; args: unknown; id?: string }) => void;
+  /** Fired while the model is still writing a tool call's arguments
+   *  (`tool.preparing`): its id, name and, once readable, filename/format. */
+  onToolPreparing?: (call: ToolPreparingEvent) => void;
+  /** Fired as soon as the server resolved who answers (`model.selected`),
+   *  before the first token; again after a silent fallback swap. */
+  onModelSelected?: (meta: {
+    provider: string;
+    model: string;
+    /** Why Auto picked it (tooltip on the Auto chip). */
+    reason?: RouteReason;
+    /** Persisted assistant message id (thumbs up/down target). */
+    messageId?: string;
+  }) => void;
   /** Fired when a tool's execute function returns a result. Pairs with the
    *  most recent onToolCall by tool name (the AI SDK doesn't echo the
    *  toolCallId back in the SSE event today). */
-  onToolResult?: (result: { name: string; result: unknown }) => void;
+  onToolResult?: (result: { name: string; result: unknown; ms?: number }) => void;
+  /** The run's receipt (`run.receipt`): models, tokens, estimated cost, time. */
+  onReceipt?: (receipt: RunReceipt) => void;
+  /** Fired when a running tool pushes a custom event (`tool.event`). `tool`
+   *  is the tool module id, which equals the tool name for built-in tools. */
+  onToolEvent?: (event: { tool: string; name: string; data?: unknown }) => void;
+  /** Agent-core stream events: tool-loop step progress, context compaction
+   *  marker, and the cleaned final text (fake tool payloads stripped). */
+  onAgentEvent?: (event: AgentStreamEvent) => void;
+  /** Re-attach found no live generation (it finished while the user was away). */
+  onInactive?: () => void;
+  /**
+   * Asks the server whether the conversation still has a live generation.
+   * Used as a watchdog on a re-attached stream that goes silent: when the
+   * answer is no, the stream settles (Stop and spinners go away).
+   */
+  probeActive?: (conversationId: string) => Promise<boolean>;
+  /** Silence before a live stream is probed (ms). Defaults to LIVE_SILENCE_MS. */
+  liveSilenceMs?: number;
+}
+
+/** A re-attached stream silent for this long is probed (and settled if dead). */
+export const RESUME_PROBE_MS = 10_000;
+/** A live stream silent this long is probed; without a conversation, settled. */
+export const LIVE_SILENCE_MS = 45_000;
+
+export interface ToolPreparingEvent {
+  toolCallId: string;
+  name: string;
+  filename?: string;
+  format?: string;
+}
+
+/** Parses a `tool.preparing` payload; null when it is not one. Exported for tests. */
+export function parseToolPreparing(json: Record<string, unknown>): ToolPreparingEvent | null {
+  if (
+    json.type !== 'tool.preparing' ||
+    typeof json.toolCallId !== 'string' ||
+    typeof json.name !== 'string'
+  )
+    return null;
+  return {
+    toolCallId: json.toolCallId,
+    name: json.name,
+    ...(typeof json.filename === 'string' ? { filename: json.filename } : {}),
+    ...(typeof json.format === 'string' ? { format: json.format } : {}),
+  };
+}
+
+export type AgentStreamEvent =
+  | { type: 'agent.step'; step: number; maxSteps: number }
+  | { type: 'context.compacted'; summarizedCount: number }
+  | { type: 'assistant.content'; content: string };
+
+/** Parses an agent-core SSE payload; null when it is not one. Exported for tests. */
+export function parseAgentEvent(json: Record<string, unknown>): AgentStreamEvent | null {
+  if (
+    json.type === 'agent.step' &&
+    typeof json.step === 'number' &&
+    typeof json.maxSteps === 'number'
+  ) {
+    return { type: 'agent.step', step: json.step, maxSteps: json.maxSteps };
+  }
+  if (json.type === 'context.compacted' && typeof json.summarizedCount === 'number') {
+    return { type: 'context.compacted', summarizedCount: json.summarizedCount };
+  }
+  if (json.type === 'assistant.content' && typeof json.content === 'string') {
+    return { type: 'assistant.content', content: json.content };
+  }
+  return null;
 }
 
 export function useSSE({
@@ -54,13 +177,66 @@ export function useSSE({
   onError,
   onMultiStatus,
   onCouncilEvent,
+  onMixinEvent,
+  onImagineEvent,
   onConversationCreated,
+  onInactive,
+  probeActive,
+  liveSilenceMs = LIVE_SILENCE_MS,
   onTitleUpdated,
   onToolCall,
   onToolResult,
+  onReceipt,
+  onToolEvent,
+  onAgentEvent,
+  onToolPreparing,
+  onModelSelected,
 }: SSEOptions) {
   const [streaming, setStreaming] = useState(false);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  // Last time any event arrived (the resume watchdog reads it).
+  const lastEventAt = useRef(0);
+  // The conversation of the live stream (set by conversation.created).
+  const liveConversationId = useRef<string | null>(null);
+
+  /**
+   * Watchdog shared by live and re-attached streams: when nothing arrives
+   * for `silenceMs`, ask the server whether the generation is still running;
+   * when it is not (or there is no conversation to ask about and the silence
+   * doubled), settle: Stop, rings and spinners go away.
+   */
+  const watch = (ctrl: AbortController, getId: () => string | null, silenceMs: number) => {
+    let probing = false;
+    lastEventAt.current = Date.now();
+    const settle = () => {
+      ctrl.abort();
+      setStreaming(false);
+      onInactive?.();
+    };
+    return window.setInterval(
+      () => {
+        if (probing || ctrl.signal.aborted) return;
+        const silent = Date.now() - lastEventAt.current;
+        if (silent < silenceMs) return;
+        const id = getId();
+        if (!id || !probeActive) {
+          if (silent >= silenceMs * 2) settle();
+          return;
+        }
+        probing = true;
+        probeActive(id)
+          .then((active) => {
+            if (!active && !ctrl.signal.aborted) settle();
+          })
+          .catch(() => {})
+          .finally(() => {
+            probing = false;
+            lastEventAt.current = Date.now();
+          });
+      },
+      Math.min(2_000, Math.max(10, silenceMs / 4))
+    );
+  };
 
   // Shared SSE reader: parses the event stream from a Response and routes each
   // event through the callbacks. Used by both a fresh POST stream and a GET
@@ -77,6 +253,7 @@ export function useSSE({
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        lastEventAt.current = Date.now();
         buffer += decoder.decode(value, { stream: true });
 
         const lines = buffer.split('\n');
@@ -98,12 +275,14 @@ export function useSSE({
             // Not an error — the caller just falls back to the persisted messages.
             if (json.type === 'stream.inactive') {
               setStreaming(false);
+              onInactive?.();
               return;
             }
 
             // Early persistence signal — the conversation + user message are
             // already saved; surface it so the sidebar can refresh.
             if (json.type === 'conversation.created' && typeof json.conversationId === 'string') {
+              liveConversationId.current = json.conversationId;
               onConversationCreated?.(json.conversationId);
               continue;
             }
@@ -122,11 +301,57 @@ export function useSSE({
             // (only the tool name + args/result), so the consumer pairs
             // tool.call with the most recent matching tool.result by name.
             if (json.type === 'tool.call' && typeof json.name === 'string') {
-              onToolCall?.({ name: json.name, args: json.args });
+              onToolCall?.({
+                name: json.name,
+                args: json.args,
+                ...(typeof json.toolCallId === 'string' ? { id: json.toolCallId } : {}),
+              });
+              continue;
+            }
+            const preparing = parseToolPreparing(json);
+            if (preparing) {
+              onToolPreparing?.(preparing);
+              continue;
+            }
+            if (
+              json.type === 'model.selected' &&
+              typeof json.model === 'string' &&
+              typeof json.provider === 'string'
+            ) {
+              onModelSelected?.({
+                provider: json.provider,
+                model: json.model,
+                ...(json.reason && typeof json.reason.key === 'string'
+                  ? { reason: json.reason as RouteReason }
+                  : {}),
+                ...(typeof json.messageId === 'string' ? { messageId: json.messageId } : {}),
+              });
               continue;
             }
             if (json.type === 'tool.result' && typeof json.name === 'string') {
-              onToolResult?.({ name: json.name, result: json.result });
+              onToolResult?.({
+                name: json.name,
+                result: json.result,
+                ...(typeof json.ms === 'number' ? { ms: json.ms } : {}),
+              });
+              continue;
+            }
+            if (
+              json.type === 'tool.event' &&
+              typeof json.tool === 'string' &&
+              typeof json.name === 'string'
+            ) {
+              onToolEvent?.({ tool: json.tool, name: json.name, data: json.data });
+              continue;
+            }
+            if (json.type === 'run.receipt') {
+              const receipt = parseReceipt(json.receipt);
+              if (receipt) onReceipt?.(receipt);
+              continue;
+            }
+            const agentEvent = parseAgentEvent(json);
+            if (agentEvent) {
+              onAgentEvent?.(agentEvent);
               continue;
             }
 
@@ -156,12 +381,27 @@ export function useSSE({
                   kind: typeof json.errorKind === 'string' ? json.errorKind : 'other',
                   provider: typeof json.errorProvider === 'string' ? json.errorProvider : undefined,
                   attemptsTried: typeof json.attemptsTried === 'number' ? json.attemptsTried : 1,
+                  ...(typeof json.code === 'string' ? { code: json.code } : {}),
                 });
                 throw err;
               }
               if (json.type === 'council.answer.delta' && json.textDelta) {
                 onMessage(json.textDelta, { provider: 'council', model: 'council' });
               }
+              continue;
+            }
+
+            if (isImagineEvent(json)) {
+              onImagineEvent?.(json);
+              continue;
+            }
+
+            if (
+              json.type === 'mixin.start' ||
+              json.type === 'mixin.member' ||
+              json.type === 'mixin.member.error'
+            ) {
+              onMixinEvent?.(json);
               continue;
             }
 
@@ -269,12 +509,16 @@ export function useSSE({
       extraHeaders['Content-Type'] = 'application/json';
     }
 
-    const url = preferences?.mixinMode
-      ? '/chat/mixin'
-      : preferences?.multiMode
-        ? '/chat/multi'
-        : '/chat/stream';
+    const url = preferences?.imagineMode
+      ? '/chat/imagine'
+      : preferences?.mixinMode
+        ? '/chat/mixin'
+        : preferences?.multiMode
+          ? '/chat/multi'
+          : '/chat/stream';
 
+    liveConversationId.current = conversationId ?? null;
+    const timer = watch(ctrl, () => liveConversationId.current, liveSilenceMs);
     apiStream(url, {
       method: 'POST',
       headers: extraHeaders,
@@ -282,7 +526,8 @@ export function useSSE({
       body,
     })
       .then(consume)
-      .catch((err: unknown) => handleStreamError(err as ChatStreamError));
+      .catch((err: unknown) => handleStreamError(err as ChatStreamError))
+      .finally(() => window.clearInterval(timer));
   };
 
   // Re-attach to a generation that is still running in the background for this
@@ -292,13 +537,17 @@ export function useSSE({
     const ctrl = new AbortController();
     setAbortController(ctrl);
     setStreaming(true);
+    lastEventAt.current = Date.now();
+
+    const timer = watch(ctrl, () => conversationId, RESUME_PROBE_MS);
 
     apiStream(`/chat/stream/${conversationId}/live`, {
       method: 'GET',
       signal: ctrl.signal,
     })
       .then(consume)
-      .catch((err: unknown) => handleStreamError(err as ChatStreamError));
+      .catch((err: unknown) => handleStreamError(err as ChatStreamError))
+      .finally(() => window.clearInterval(timer));
   };
 
   const stopStream = () => {

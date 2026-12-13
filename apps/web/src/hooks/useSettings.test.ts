@@ -209,3 +209,74 @@ describe('useSettings — providers-changed event emission', () => {
     expect(providersChangedCalls()).toHaveLength(1);
   });
 });
+
+describe('useSettings — first-run contract (strict checks, fresh list, failed list)', () => {
+  beforeEach(() => {
+    storeRef.reset();
+    mockApiGet.mockReset();
+    mockApiPost.mockReset();
+    storeRef.set('token', 'test-token');
+    mockApiGet.mockResolvedValue([]);
+  });
+
+  it('testConnection { strict } rejects when the provider refuses the key (502)', async () => {
+    mockApiPost.mockRejectedValueOnce(new Error('401 Incorrect API key provided'));
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    await expect(
+      result.current.testConnection('openai', 'sk-bad', { strict: true })
+    ).rejects.toThrow('Incorrect API key');
+  });
+
+  it('testConnection { strict } rejects on a 200 { success: false } answer too', async () => {
+    mockApiPost.mockResolvedValueOnce({ success: false, error: 'quota exceeded' });
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    await expect(
+      result.current.testConnection('openai', 'sk-x', { strict: true })
+    ).rejects.toThrow('quota exceeded');
+  });
+
+  it('without strict, testConnection keeps recording the result and resolving (Ajustes)', async () => {
+    mockApiPost.mockRejectedValueOnce(new Error('bad key'));
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    await act(async () => {
+      await expect(result.current.testConnection('openai', 'sk-bad')).resolves.toBeUndefined();
+    });
+    expect(result.current.saveMessages.openai).toEqual({ text: 'bad key', type: 'error' });
+  });
+
+  it('handleConnect { strict } rejects when saving the provider fails', async () => {
+    mockApiPost.mockRejectedValueOnce(new Error('Failed to save provider'));
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    await expect(
+      result.current.handleConnect('openai', 'sk-x', undefined, { strict: true })
+    ).rejects.toThrow('Failed to save provider');
+  });
+
+  it('a provider connected elsewhere refreshes this list (the home panel goes away)', async () => {
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    expect(result.current.userProviders).toEqual([]);
+    mockApiGet.mockResolvedValueOnce([{ id: 'p1', providerId: 'google' }]);
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(PROVIDERS_CHANGED_EVENT));
+    });
+    expect(result.current.userProviders).toHaveLength(1);
+  });
+
+  it('a failed list is flagged, so it is never read as «no provider connected»', async () => {
+    mockApiGet.mockReset();
+    mockApiGet.mockRejectedValueOnce(new Error('HTTP 503'));
+    const { result } = renderHook(() => useSettings());
+    await act(async () => {});
+    expect(result.current.userProvidersError).toBe(true);
+    mockApiGet.mockResolvedValueOnce([]);
+    await act(async () => {
+      result.current.fetchUserProviders();
+    });
+    expect(result.current.userProvidersError).toBe(false);
+  });
+});

@@ -1,19 +1,30 @@
 import { storage } from '../lib/storage';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiPost } from '../lib/api-client';
-import GoogleSignInButton from '../components/GoogleSignInButton';
-import GitHubSignInButton from '../components/GitHubSignInButton';
-import LanguageSwitcher from '../components/LanguageSwitcher';
+import { AuthFrame } from '../components/auth/AuthFrame';
+import { PasswordField } from '../components/auth/PasswordField';
+import { useEmailEnabled } from '../lib/email-features';
+import { captureSignupRef } from '../lib/signup-ref';
+import { authErrorMessage } from '../lib/auth-errors';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // The API sent a suspended account here (api-client): say so up front. A
+  // sign-in refused for that reason shows the API's own message instead.
+  const [params] = useSearchParams();
+  const [error, setError] = useState(() =>
+    params.get('suspended') === '1' ? t('auth.login.suspended') : ''
+  );
+  // A sign-up with Google from this page keeps the landing attribution too.
+  useEffect(() => captureSignupRef(), []);
+  // «¿Olvidaste tu contraseña?» only where the instance can send the link.
+  const emailEnabled = useEmailEnabled();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,107 +41,71 @@ export default function LoginPage() {
         setError(t('auth.login.errors.noToken'));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('auth.login.errors.failed'));
+      setError(authErrorMessage(err, t, 'login'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div
-      data-testid="auth-bg"
-      className="auth-bg flex-1 flex items-center justify-center px-4 py-8"
+    <AuthFrame
+      title={t('auth.login.title')}
+      lede={t('auth.login.subtitle')}
+      error={error}
+      onOAuthError={setError}
+      switchLine={
+        <>
+          {t('auth.login.noAccount')} <Link to="/register">{t('auth.login.createAccount')}</Link>
+        </>
+      }
     >
-      <div data-testid="auth-card" className="auth-card w-full max-w-md">
-        <div className="mb-3 flex justify-end">
-          <LanguageSwitcher />
-        </div>
-        <div data-testid="auth-header" className="text-center mb-7">
-          <img
-            src="/logo/app-icon-gradient.svg"
-            alt="Roundtable"
-            className="mx-auto mb-3 h-12 w-12 rounded-3xl shadow-2xl"
+      <form onSubmit={handleSubmit} className="auth__form">
+        <div className="field">
+          <label htmlFor="login-email" className="field__label">
+            {t('common.email')}
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            placeholder={t('common.emailPlaceholder')}
+            className="input"
           />
-          <h1
-            className="font-serif text-[clamp(28px,4vw,36px)] leading-[1.1] tracking-tight"
-            style={{ color: 'var(--text-1)' }}
-          >
-            {t('auth.login.title')}
-          </h1>
-          <p className="text-sm text-gray-500 mt-2">{t('auth.login.subtitle')}</p>
         </div>
 
-        {error && (
-          <div className="card-dark border-red-500/30 bg-red-900/5 mb-6">
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
+        <PasswordField
+          id="login-password"
+          label={t('common.password')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          placeholder={t('auth.login.passwordPlaceholder')}
+        />
+        {emailEnabled && (
+          <p className="auth__forgot">
+            <Link to="/forgot-password">{t('auth.login.forgot')}</Link>
+          </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">
-              {t('common.email')}
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              placeholder={t('common.emailPlaceholder')}
-              className="input-dark w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1.5">
-              {t('common.password')}
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-              placeholder={t('auth.login.passwordPlaceholder')}
-              className="input-dark w-full"
-            />
-          </div>
-
-          <button type="submit" disabled={loading} className="btn-primary w-full text-base py-2.5">
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <span className="dot-pulse">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                {t('auth.login.submitting')}
-              </span>
-            ) : (
-              t('auth.login.submit')
-            )}
-          </button>
-        </form>
-
-        <div className="my-5 flex items-center gap-3 text-xs text-gray-500">
-          <div className="h-px flex-1 bg-gray-700/60" />
-          <span>{t('common.or')}</span>
-          <div className="h-px flex-1 bg-gray-700/60" />
-        </div>
-
-        <GoogleSignInButton onError={setError} />
-        <div className="mt-3">
-          <GitHubSignInButton onError={setError} />
-        </div>
-
-        <p className="mt-5 text-center text-sm text-gray-500">
-          {t('auth.login.noAccount')}{' '}
-          <Link to="/register" className="auth-link">
-            {t('auth.login.createAccount')}
-          </Link>
-        </p>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={loading}
+          aria-busy={loading}
+          className="btn-primary auth__submit"
+        >
+          {loading ? (
+            <>
+              <span className="rt-spinner auth__spinner" aria-hidden="true" />
+              {t('auth.login.submitting')}
+            </>
+          ) : (
+            t('auth.login.submit')
+          )}
+        </button>
+      </form>
+    </AuthFrame>
   );
 }

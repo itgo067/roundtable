@@ -9,8 +9,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 import {
   RegisterSchema,
   LoginSchema,
@@ -26,7 +25,12 @@ function toRef(schema: ZodType, name: string) {
 }
 
 function registerSchema(schemas: Record<string, unknown>, name: string, schema: ZodType) {
-  (schemas as Record<string, unknown>)[name] = zodToJsonSchema(schema, name);
+  // Zod 4 ships JSON Schema generation natively (replaces zod-to-json-schema).
+  // `io: 'input'` documents what clients send (before defaults/transforms).
+  (schemas as Record<string, unknown>)[name] = z.toJSONSchema(schema, {
+    target: 'openapi-3.0',
+    io: 'input',
+  });
 }
 
 const schemas: Record<string, unknown> = {};
@@ -132,6 +136,32 @@ const doc = {
           },
         },
         responses: { 201: { description: 'Conversation created' } },
+      },
+    },
+    '/conversations/activity': {
+      get: {
+        summary:
+          'Activity feed: one card per recent conversation (request, answer, tool results, plan, council, mode suggestion, status)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+          },
+          {
+            name: 'before',
+            in: 'query',
+            required: false,
+            description: 'Cursor: ISO updatedAt of the last item of the previous page (exclusive)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+        ],
+        responses: {
+          200: { description: '{ items: ActivityItem[], nextCursor: string | null }' },
+          400: { description: 'Invalid cursor' },
+        },
       },
     },
     '/conversations/{id}': {

@@ -1,6 +1,6 @@
 {
   "common": {
-    "email": "Email",
+    "email": "Correo electrónico",
     "password": "Contraseña",
     "emailPlaceholder": "tu@ejemplo.com",
     "or": "o",
@@ -8,11 +8,13 @@
     "code": {
       "copy": "Copiar código",
       "copied": "¡Copiado!"
-    }
+    },
+    "cancel": "Cancelar",
+    "close": "Cerrar"
   },
   "auth": {
     "login": {
-      "title": "Bienvenido de nuevo",
+      "title": "Hola de nuevo",
       "subtitle": "Inicia sesión para continuar en Roundtable",
       "passwordPlaceholder": "Ingresa tu contraseña",
       "submit": "Iniciar sesión",
@@ -20,9 +22,13 @@
       "noAccount": "¿No tienes una cuenta?",
       "createAccount": "Crear cuenta",
       "errors": {
-        "noToken": "No se recibió un token",
-        "failed": "Error al iniciar sesión"
-      }
+        "noToken": "No pudimos abrir tu sesión. Inténtalo de nuevo.",
+        "failed": "No pudimos iniciar tu sesión. Inténtalo de nuevo.",
+        "invalid": "El correo o la contraseña no son correctos.",
+        "googleFailed": "No se pudo iniciar sesión con Google. Inténtalo de nuevo o usa tu correo."
+      },
+      "forgot": "¿Olvidaste tu contraseña?",
+      "suspended": "Tu cuenta está suspendida por incumplir las condiciones de uso. Te enviamos un correo con el motivo; si crees que es un error, respóndelo y lo revisamos."
     },
     "register": {
       "title": "Crear cuenta",
@@ -30,30 +36,104 @@
       "passwordPlaceholder": "Al menos 8 caracteres",
       "confirmPassword": "Confirmar contraseña",
       "confirmPlaceholder": "Repite tu contraseña",
+      "passwordHint": "Usa al menos 8 caracteres.",
       "submit": "Crear cuenta",
       "submitting": "Creando cuenta…",
       "haveAccount": "¿Ya tienes una cuenta?",
       "signIn": "Iniciar sesión",
       "errors": {
-        "mismatch": "Las contraseñas no coinciden",
-        "tooShort": "La contraseña debe tener al menos 8 caracteres",
-        "failed": "Error al registrarse"
-      }
+        "mismatch": "Las contraseñas no coinciden.",
+        "tooShort": "La contraseña debe tener al menos 8 caracteres.",
+        "failed": "No pudimos crear tu cuenta. Inténtalo de nuevo.",
+        "exists": "Ya hay una cuenta con este correo. Inicia sesión o, si no recuerdas la contraseña, restablécela."
+      },
+      "consentPrefix": "Al crear tu cuenta aceptas los",
+      "consentAnd": "y la"
     },
     "errors": {
       "noGoogleCredential": "No se recibió una credencial de Google",
       "googleSignInFailed": "Error al iniciar sesión con Google",
       "pleaseLogin": "Inicia sesión para enviar mensajes.",
-      "popupBlocked": "El popup fue bloqueado. Permite popups para este sitio.",
-      "oauthNoToken": "OAuth tuvo éxito pero no se recibió token",
-      "oauthInvalidToken": "Se recibió un token inválido",
-      "oauthFailed": "OAuth falló",
-      "oauthTimeout": "OAuth expiró. Inténtalo de nuevo."
+      "popupBlocked": "El navegador bloqueó la ventana para iniciar sesión. Permite ventanas emergentes para este sitio e inténtalo de nuevo.",
+      "oauthNoToken": "No pudimos abrir tu sesión. Inténtalo de nuevo.",
+      "oauthInvalidToken": "No pudimos abrir tu sesión. Inténtalo de nuevo.",
+      "oauthFailed": "No se pudo iniciar sesión con esa cuenta. Inténtalo de nuevo o usa tu correo.",
+      "oauthTimeout": "La ventana para iniciar sesión se cerró sin terminar. Inténtalo de nuevo.",
+      "offline": "No pudimos conectar con Roundtable. Revisa tu conexión a internet e inténtalo de nuevo.",
+      "serverDown": "Roundtable no responde en este momento. Inténtalo de nuevo en unos minutos.",
+      "server": "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.",
+      "throttled": "Demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.",
+      "invalidInput": "Revisa el correo y la contraseña.",
+      "linkRequiresPassword": "Ya existe una cuenta con este correo. Inicia sesión con tu correo y contraseña.",
+      "providerUnavailable": "Este método de inicio de sesión no está disponible aquí. Usa tu correo y contraseña.",
+      "emailNotVerified": "El correo de esa cuenta no está verificado. Verifícalo con el proveedor o usa tu correo y contraseña."
     },
-    "continueWithGithub": "Continuar con GitHub"
+    "continueWithGithub": "Continuar con GitHub",
+    "foot": "Roundtable es de código abierto (AGPL-3.0). Usas tus propias claves de proveedor.",
+    "brandLine": "Un asistente que hace las cosas por ti.",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "preview": {
+      "aria": "Así se ve Roundtable",
+      "caption": "Pides lo que necesitas; el agente arma un plan, lo hace y te deja el resultado. Si le falta un dato, te lo pregunta.",
+      "goal": "Recuérdame llamar a Marta mañana y guarda los puntos de la reunión.",
+      "ready": "Listo en 2 pasos",
+      "s1": "Crear el recordatorio",
+      "s2": "Guardar los puntos de la reunión",
+      "remTitle": "Llamar a Marta",
+      "remWhen": "Mañana · 09:00"
+    },
+    "forgot": {
+      "title": "Restablece tu contraseña",
+      "subtitle": "Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.",
+      "submit": "Enviar enlace",
+      "submitting": "Enviando…",
+      "sentLede": "Revisa tu bandeja de entrada.",
+      "sent": "Si existe una cuenta con {{email}}, te enviamos un enlace. Vence en 1 hora. Si no llega en unos minutos, revisa la carpeta de spam.",
+      "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "reset": {
+      "title": "Elige una contraseña nueva",
+      "subtitle": "Usa una contraseña que no uses en otros sitios.",
+      "newPassword": "Contraseña nueva",
+      "sessionsNote": "Al guardarla se cerrarán todas tus sesiones abiertas.",
+      "submit": "Guardar contraseña",
+      "submitting": "Guardando…",
+      "failed": "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+      "doneTitle": "Contraseña actualizada",
+      "doneLede": "Cerramos tus sesiones abiertas. Inicia sesión con tu contraseña nueva.",
+      "goToLogin": "Iniciar sesión",
+      "requestNew": "Pedir otro enlace",
+      "invalidTitle": "Este enlace no es válido",
+      "invalidLede": "Puede que esté incompleto. Pide un enlace nuevo.",
+      "expiredTitle": "Este enlace venció",
+      "expiredLede": "Los enlaces para restablecer la contraseña duran 1 hora. Pide uno nuevo.",
+      "usedTitle": "Este enlace ya se usó",
+      "usedLede": "Cada enlace sirve una sola vez. Si necesitas cambiar la contraseña otra vez, pide uno nuevo."
+    },
+    "verify": {
+      "checkingTitle": "Confirmando tu correo…",
+      "checkingLede": "Un momento.",
+      "doneTitle": "Correo confirmado",
+      "doneLede": "Listo: tu correo quedó confirmado.",
+      "expiredTitle": "Este enlace venció",
+      "expiredLede": "Los enlaces de confirmación duran 24 horas. Pide uno nuevo.",
+      "usedTitle": "Este enlace ya se usó",
+      "usedLede": "Si ya confirmaste tu correo, no necesitas hacer nada más.",
+      "invalidTitle": "Este enlace no es válido",
+      "invalidLede": "Puede que esté incompleto o que sea de otro correo. Pide uno nuevo desde Ajustes.",
+      "errorTitle": "No pudimos confirmar tu correo",
+      "errorLede": "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.",
+      "signInToResend": "Inicia sesión para pedir un enlace nuevo desde Ajustes.",
+      "goToSettings": "Ir a Ajustes",
+      "goToLogin": "Iniciar sesión",
+      "retry": "Reintentar"
+    },
+    "continueWithGoogle": "Continuar con Google"
   },
   "shell": {
-    "newChat": "Nuevo chat",
+    "newChat": "Nueva mesa",
     "loading": "Cargando…",
     "brandSubtitle": "orchestrator",
     "collapseSidebar": "Contraer barra lateral",
@@ -81,8 +161,8 @@
     "emptyConversations": "Todavía no hay conversaciones.",
     "noResults": "Sin resultados para «{{query}}».",
     "lastModel": "Último modelo: {{label}}",
-    "renameConversation": "Renombrar conversación {{title}}",
-    "deleteConversation": "Eliminar conversación {{title}}",
+    "renameConversation": "Renombrar mesa {{title}}",
+    "deleteConversation": "Eliminar mesa {{title}}",
     "providerLabelDefault": "Modelo",
     "providerLabelCouncil": "Consejo (varios modelos)",
     "history": {
@@ -97,7 +177,14 @@
       "thisWeek": "Esta semana",
       "thisMonth": "Este mes",
       "older": "Anteriores"
-    }
+    },
+    "offline": "Estás sin conexión. Revisa tu red; lo que pidas no llegará hasta que vuelva."
+  },
+  "notFound": {
+    "title": "Esta página no existe",
+    "body": "Puede que el enlace esté incompleto o que la mesa se haya borrado.",
+    "home": "Volver al inicio",
+    "tasks": "Ver Pendientes"
   },
   "search": {
     "aria": "Buscar conversaciones",
@@ -107,7 +194,10 @@
     "noResults": "Sin resultados para «{{query}}».",
     "kbdHint": "Presiona {{shortcut}} para buscar",
     "resultCount_one": "{{count}} resultado",
-    "resultCount_other": "{{count}} resultados"
+    "resultCount_other": "{{count}} resultados",
+    "hintMove": "moverte",
+    "hintOpen": "abrir",
+    "hintClose": "cerrar"
   },
   "chat": {
     "auto": "Auto",
@@ -123,7 +213,7 @@
         "title": "Sobre el modo incógnito",
         "p1": "Tus chats en esta sesión no se guardarán en tu historial. Al salir del modo incógnito, la conversación desaparecerá.",
         "p2": "No usamos lo que escribas aquí para mejorar nuestros modelos, ni guardamos transcripciones, memorias ni adjuntos.",
-        "p3": "No usamos estos datos para entrenar modelos, personalizar la experiencia ni hacer analítica de producto. Solo se registran métricas anónimas de uso (conteos de tokens, número de requests) para facturación y prevención de abuso.",
+        "p3": "No usamos estos datos para entrenar modelos, personalizar la experiencia ni hacer analítica de producto. Solo se registran métricas anónimas de uso (conteos de tokens, número de requests) para tu panel de uso y la prevención de abuso.",
         "dismiss": "Cerrar",
         "close": "Cerrar"
       }
@@ -134,8 +224,8 @@
     "mixinChip_other": "Mezcla · {{count}} modelos",
     "disclaimer": "Puede cometer errores.",
     "connectHere": "Conectar aquí",
-    "rejectedOne": "«{{names}}» no es compatible. Solo se permiten imágenes y PDFs.",
-    "rejectedMany": "{{count}} archivos no compatibles ({{names}}). Solo se permiten imágenes y PDFs.",
+    "rejectedOne": "«{{names}}» no es compatible. Se admiten imágenes, PDF y documentos (Office, OpenDocument, texto, datos).",
+    "rejectedMany": "{{count}} archivos no compatibles ({{names}}). Se admiten imágenes, PDF y documentos (Office, OpenDocument, texto, datos).",
     "greeting": {
       "morning": "Buenos días",
       "afternoon": "Buenas tardes",
@@ -200,7 +290,7 @@
       "sendTitle": "Enviar mensaje",
       "sendBlocked": {
         "noProviders": "Conecta un proveedor para empezar",
-        "councilNeeds2": "El Consejo necesita al menos 2 providers",
+        "councilNeeds2": "El Consejo necesita al menos un modelo disponible",
         "loading": "Cargando modelos…",
         "noModels": "No hay modelos disponibles"
       },
@@ -246,8 +336,8 @@
         "sources_other": "{{count}} fuentes"
       },
       "pythonRun": {
-        "one": "Ejecuté Python",
-        "other": "Ejecuté Python ({{count}} veces)"
+        "one": "Hice un análisis",
+        "other": "Hice {{count}} análisis"
       },
       "pythonCode": "Código",
       "pythonError": "Error",
@@ -262,7 +352,70 @@
       "pageCount_other": "páginas",
       "placeholder": "Analiza esto:",
       "councilStarting": "Iniciando consejo real…",
-      "councilWaitingProposals": "Esperando propuestas reales de los modelos conectados."
+      "councilWaitingProposals": "Esperando propuestas reales de los modelos conectados.",
+      "toolCard": {
+        "one": "Usé {{name}}",
+        "other": "Usé {{name}} ({{count}} veces)",
+        "input": "Entrada",
+        "output": "Resultado",
+        "pending": "En curso…",
+        "mcpName": "{{tool}} en {{server}}",
+        "approval": {
+          "title": "El agente quiere usar una herramienta",
+          "wants": "Quiere usar «{{tool}}» en {{server}}.",
+          "destructive": "Esta acción puede ser destructiva.",
+          "arguments": "Los datos exactos que enviará",
+          "allow": "Permitir",
+          "deny": "Denegar",
+          "sending": "Enviando tu respuesta...",
+          "allowed": "Permitiste esta acción.",
+          "denied": "Denegaste esta acción.",
+          "expired": "No hubo respuesta a tiempo: la acción no se ejecutó.",
+          "error": "No se pudo enviar tu respuesta. Es posible que la solicitud haya expirado.",
+          "server": "Conector · {{server}}",
+          "note": "Se pide en cada llamada que cambia algo."
+        }
+      },
+      "agentStep": "paso {{step}}",
+      "contextSummarized": "Mensajes anteriores resumidos para ajustar el contexto",
+      "contextSummarizedHint": "El modelo lee un resumen de los mensajes sobre esta línea, no el texto completo.",
+      "todo": {
+        "label": "Plan ({{done}}/{{total}} hechos)",
+        "listLabel": "Lista de tareas",
+        "updating": "Actualizando el plan…",
+        "status": {
+          "done": "Hecho",
+          "in_progress": "En curso",
+          "pending": "Pendiente",
+          "paused": "en pausa",
+          "stopped": "detenido"
+        }
+      },
+      "google": {
+        "listedEvents": {
+          "one": "Consulté tu calendario",
+          "other": "Consulté tu calendario ({{count}} veces)"
+        },
+        "createdEvent": {
+          "one": "Creé un evento en tu calendario",
+          "other": "Creé {{count}} eventos en tu calendario"
+        },
+        "readEmail": {
+          "one": "Leí tu correo",
+          "other": "Leí tu correo ({{count}} veces)"
+        },
+        "noEvents": "No hay eventos en ese rango.",
+        "noEmails": "Ningún correo coincide.",
+        "notConnected": "Google no está conectado.",
+        "missingScope": "Google está conectado sin este permiso.",
+        "openSettings": "Abrir Ajustes > Conectores",
+        "calendarNotConnected": "Google Calendar no está conectado",
+        "gmailNotConnected": "Gmail no está conectado",
+        "connect": "Conectar",
+        "reconnect": "Reconectar",
+        "openInCalendar": "Abrir en Google Calendar",
+        "failed": "Google no pudo completar la solicitud."
+      }
     },
     "council": {
       "badge_one": "Consejo · {{count}} modelo",
@@ -333,12 +486,12 @@
       "empty": {
         "debate": "Esta conversación no guardó el detalle del debate.",
         "generic": "Todavía no hay datos para este paso."
-      }
+      },
+      "seatWithAngle": "{{name}} · ángulo {{angle}}"
     },
     "errors": {
-      "noProvidersConnected": "Conecta un proveedor en Configuración antes de enviar.",
-      "councilNeedsProviders": "El Consejo necesita al menos 2 proveedores conectados.",
-      "loadConversationFailed": "No se pudo cargar la conversación",
+      "noProvidersConnected": "Conecta un proveedor en Ajustes → Proveedores para empezar.",
+      "loadConversationFailed": "No se pudo abrir esta mesa. Revisa tu conexión y vuelve a intentarlo.",
       "loadCouncilConfigFailed": "No se pudo cargar la configuración del Consejo",
       "loadModelsFailed": "No se pudieron cargar los modelos",
       "loadProvidersFailed": "No se pudieron cargar los proveedores",
@@ -358,37 +511,206 @@
       "openAiConnected": "OpenAI conectado con ChatGPT Plus/Pro.",
       "openAiLoginFailed": "El inicio de sesión de OpenAI Codex falló. Inténtalo de nuevo.",
       "loadUsageDataFailed": "No se pudieron cargar los datos de uso",
-      "councilVoiceError": "No se pudo completar esta participación: {{message}}",
-      "rateLimitExceeded": "Los {{count}} modelos intentados tienen cuota agotada o rate limit. Probá de nuevo en unos minutos o cambiá de proveedor.",
-      "allCandidatesExhausted": "Tu proveedor conectado no tiene cuota o está rate-limited. Revisá el billing en Configuración o conectá otro proveedor."
+      "councilVoiceError": "No pudo participar en esta ronda; el consejo sigue con los demás modelos.",
+      "rateLimitExceeded": "Los {{count}} modelos que probamos alcanzaron su límite de uso. Prueba de nuevo en unos minutos o cambia de proveedor.",
+      "allCandidatesExhausted": "Tu proveedor conectado alcanzó su límite de uso o se quedó sin saldo. Revisa tu plan con ese proveedor o conecta otro en Ajustes → Proveedores.",
+      "mesaGone": "Esta mesa ya no existe: se borró. Abre otra desde Mesas o empieza una nueva.",
+      "goHome": "Ir al inicio"
     },
-    "confirmLeaveStreaming": "Hay una respuesta en curso. Si sales ahora se perderá lo último que enviaste. ¿Salir igual?"
+    "confirmLeaveStreaming": "Hay una respuesta en curso. Si sales ahora se perderá lo último que enviaste. ¿Salir igual?",
+    "dismissError": "Descartar error",
+    "skills": {
+      "loading": "Cargando la skill {{name}}…",
+      "notFound": "No se encontró la skill {{name}}",
+      "used_one": "Skill usada: {{name}}",
+      "used_other": "Skills usadas: {{name}}",
+      "suggestionsTitle": "Skills",
+      "mine": "Tuya"
+    },
+    "files": {
+      "cardAria": "Archivo generado",
+      "creating": "Creando archivo…",
+      "download": "Descargar",
+      "downloadAria": "Descargar {{name}}",
+      "downloadFailed": "No se pudo descargar el archivo.",
+      "downloading": "Descargando…",
+      "failed": "No se pudo crear el archivo."
+    }
   },
   "settings": {
     "title": "Ajustes",
     "sectionsAria": "Secciones de ajustes",
     "tabs": {
       "profile": "Perfil",
+      "appearance": "Preferencias",
+      "sessions": "Sesiones",
       "providers": "Proveedores",
-      "usage": "Uso",
+      "models": "Modelos activos",
       "council": "Consejo",
-      "memory": "Memoria"
+      "connectors": "Conectores",
+      "computer": "Computadora",
+      "skills": "Skills",
+      "memory": "Memoria",
+      "usage": "Uso",
+      "data": "Datos"
+    },
+    "profile": {
+      "nameHint": "Así te llama Roundtable en sus respuestas.",
+      "detectedHint": "País y zona horaria se detectan de tu navegador para que los recordatorios lleguen a tu hora.",
+      "loadError": "No se pudo cargar tu perfil.",
+      "saveError": "No se pudo guardar. Inténtalo de nuevo."
+    },
+    "appearance": {
+      "desc": "Cómo se ve Roundtable y en qué idioma te habla.",
+      "themeHint": "Sistema sigue la configuración de tu dispositivo.",
+      "suggestions": "Sugerencias en el inicio",
+      "suggestionsHint": "Próximos pasos a partir de tus mesas, recordatorios y archivos.",
+      "suggestionsHidden": "{{dismissed}} descartadas · {{muted}} tipos ocultos.",
+      "suggestionsReset": "Restablecer",
+      "push": "Avisos del navegador",
+      "pushHint": "Recordatorios, avisos de la agenda y el resumen diario llegan aunque la pestaña esté cerrada. Solo verás el título; el detalle, al abrirlo.",
+      "pushOn": "Activos en este navegador.",
+      "pushUnsupported": "Este navegador no admite avisos. Te seguirán llegando a la campana.",
+      "pushNotConfigured": "Este servidor no tiene avisos del navegador configurados. Te seguirán llegando a la campana.",
+      "pushDenied": "El navegador los tiene bloqueados. Permítelos en la configuración del sitio y vuelve a intentarlo.",
+      "pushFailed": "No se pudieron activar. Inténtalo otra vez."
+    },
+    "sessions": {
+      "revokeAria": "Cerrar la sesión de {{name}}",
+      "loadError": "No se pudieron cargar tus sesiones.",
+      "revokeError": "No se pudo cerrar la sesión de {{name}}. Inténtalo de nuevo.",
+      "revoke": "Cerrar sesión",
+      "device": "{{browser}} en {{os}}",
+      "lastSeen": "Activa {{when}}"
+    },
+    "providers": {
+      "desc": "Usa tus propias claves de cada proveedor: las guardamos cifradas y cada proveedor te cobra directamente. Roundtable es gratis.",
+      "noResults": "Ningún proveedor coincide con tu búsqueda.",
+      "loadError": "No se pudo cargar la lista de proveedores.",
+      "agents": {
+        "title": "Agentes de tu computadora",
+        "body": "Los agentes que ya usas en tu computadora, con tu propia suscripción. Actívalos y Roundtable decide cuál construye y cuál revisa en Imagine. Nunca ve tus credenciales.",
+        "signedIn": "Con sesión",
+        "signedOut": "Sin sesión",
+        "missing": "No instalado",
+        "toggle": "Usar {{name}}",
+        "signInHow": "Para iniciar sesión, abre una terminal en tu computadora y escribe <code>claude</code> o <code>codex login</code>.",
+        "asleep": "Tu computadora está apagada.",
+        "check": "Encenderla y revisar",
+        "unavailable": "No pudimos revisar tu computadora ahora.",
+        "error": "No se pudo guardar. Inténtalo de nuevo."
+      }
+    },
+    "models": {
+      "desc": "Elige qué modelos de cada proveedor se usan en todo Roundtable: el selector, Automático, Consejo y Mezcla.",
+      "emptyBody": "Conecta un proveedor para elegir sus modelos.",
+      "goProviders": "Ir a Proveedores",
+      "choose": "Elegir modelos",
+      "chooseAria": "Elegir modelos de {{name}}",
+      "inactiveHint": "actívalo en Proveedores para usarlos",
+      "loadError": "No se pudieron cargar tus proveedores y modelos."
+    },
+    "connectors": {
+      "desc": "Conecta tus servicios en un clic; Roundtable los usa como herramientas y te pide permiso cuando cambian algo.",
+      "builtIn": "Integrado",
+      "mcpBadge": "MCP",
+      "needsReconnect": "Necesita reconectar",
+      "approvalAria": "Aprobación para {{name}}",
+      "emptyTitle": "Aún no tienes conectores",
+      "emptyBody": "Añade un conector personalizado con la URL de un servidor MCP remoto para darle nuevas herramientas al agente.",
+      "status": {
+        "on": "Conectado",
+        "off": "En pausa",
+        "error": "Con errores"
+      },
+      "google": {
+        "name": "Google Calendar",
+        "nameWithGmail": "Google Calendar y Gmail"
+      },
+      "custom": {
+        "add": "Con un token"
+      },
+      "oauthBadge": "OAuth",
+      "reconnect": "Reconectar",
+      "directory": {
+        "aria": "Directorio de conectores",
+        "loading": "Cargando conectores…",
+        "loadError": "No se pudo cargar el directorio de conectores.",
+        "connect": "Conectar",
+        "connecting": "Conectando…",
+        "connectAria": "Conectar {{name}}",
+        "manage": "Administrar",
+        "manageAria": "Administrar {{name}}",
+        "connectedTools_one": "Conectado · {{count}} herramienta",
+        "connectedTools_other": "Conectado · {{count}} herramientas",
+        "needsAttention": "Conectado · necesita atención",
+        "adminNote": "Puede requerir permiso de un administrador.",
+        "popupBlocked": "El navegador bloqueó la ventana. Permite ventanas emergentes e inténtalo de nuevo.",
+        "startError": "No se pudo iniciar la conexión.",
+        "connected": "{{name}} quedó conectado.",
+        "failed": "No se pudo conectar: {{reason}}.",
+        "search": "Buscar conectores",
+        "searchPlaceholder": "Busca por nombre o lo que hace",
+        "filterAria": "Filtrar por categoría",
+        "all": "Todos",
+        "searching": "Buscando…",
+        "results_one": "{{count}} conector",
+        "results_other": "{{count}} conectores",
+        "noResults": "No hay conectores que coincidan. Prueba con otra palabra o agrégalo por URL.",
+        "showMore": "Mostrar más ({{count}})",
+        "community": "Comunidad",
+        "communityHint": "Del registro público de MCP: no lo revisamos nosotros. Las acciones que cambian datos te piden permiso, salvo que tú las permitas siempre."
+      },
+      "categories": {
+        "projects": "Proyectos",
+        "docs": "Notas y documentos",
+        "dev": "Desarrollo",
+        "data": "Datos",
+        "payments": "Pagos",
+        "design": "Diseño",
+        "web": "Sitios web",
+        "productivity": "Productividad",
+        "automation": "Automatización",
+        "other": "Otros"
+      },
+      "yours": {
+        "title": "Tus otros conectores",
+        "desc": "Google Calendar y los servidores que agregaste por URL o con un token."
+      },
+      "byUrl": {
+        "add": "Agregar por URL",
+        "name": "Nombre",
+        "url": "URL del servidor",
+        "hint": "Debe empezar con https://. Al agregarlo, autorizas el acceso en una ventana."
+      },
+      "manage": {
+        "aria": "Administrar {{name}}",
+        "desc": "Elige qué herramientas puede usar y cuáles te piden permiso cada vez.",
+        "close": "Listo"
+      },
+      "other": {
+        "title": "¿No está en la lista?",
+        "desc": "Agrega cualquier servicio compatible con su dirección (URL). Si pide autorización, se abre una ventana; si usa un token, agrégalo con su token."
+      }
+    },
+    "usage": {
+      "desc": "Cuánto has usado cada modelo y lo que te costaría con tus claves."
     },
     "dismissNotice": "Cerrar notificación",
     "connectedCount_one": "{{count}} conectado",
     "connectedCount_other": "{{count}} conectados",
-    "ofTotalCouncil": "de {{total}} · participan en el Consejo",
-    "searchProviders": "Buscar proveedores...",
+    "searchProviders": "Buscar proveedores…",
     "noProvidersConnected": "No hay proveedores conectados. Conecta en Configuración.",
     "noModelsMatchSearch": "Ningún modelo coincide con tu búsqueda.",
     "filter": {
+      "label": "Mostrar",
       "all": "Todos",
       "connected": "Conectados",
       "popular": "Populares"
     },
     "empty": {
       "title": "Sin proveedores conectados",
-      "body": "Conecta al menos un proveedor para empezar a chatear. Los proveedores conectados participan en el modo Consejo."
+      "body": "Conecta al menos un proveedor para empezar a usar Roundtable."
     },
     "group": {
       "connected": "Conectados",
@@ -400,18 +722,23 @@
     "council": {
       "membersTitle": "Miembros del Consejo",
       "membersDesc": "Varios modelos proponen, debaten y votan para converger en una sola respuesta.",
+      "manual": "Manual",
       "manualBadge_one": "Manual · {{count}} modelo",
       "manualBadge_other": "Manual · {{count}} modelos",
       "auto": "Automático",
       "participatingNow": "Participan ahora",
-      "autoSelection": "<accent>Selección automática</accent> — el Consejo elige un modelo fuerte y uno ligero por cada proveedor conectado.",
+      "autoSelection": "<accent>Selección automática</accent>: el Consejo elige el mejor modelo de cada proveedor activo.",
       "membersButton": "Miembros del Consejo",
-      "needTwo": "Conecta al menos 2 proveedores para configurar el Consejo.",
-      "resetAuto": "Restablecer a automático"
+      "needTwo": "Conecta un proveedor para configurar el Consejo.",
+      "resetAuto": "Restablecer a automático",
+      "notParticipating_one": "{{count}} no participa",
+      "notParticipating_other": "{{count}} no participan",
+      "fallsBackToAuto": "Ahora no quedan 2 asientos que puedan participar: el Consejo usará la selección automática hasta que reactives sus proveedores o elijas otros miembros.",
+      "nobody": "Nadie todavía: el Consejo necesita al menos un proveedor conectado."
     },
     "disconnect": {
       "title": "Desconectar proveedor",
-      "message": "¿Seguro que quieres desconectar <strong>{{name}}</strong>? Se borrarán la API key guardada y la configuración asociada.",
+      "message": "¿Seguro que quieres desconectar <strong>{{name}}</strong>? Se borrarán la clave guardada y su configuración.",
       "confirm": "Desconectar",
       "cancel": "Cancelar"
     },
@@ -427,11 +754,11 @@
       "customConfig": "config personalizada",
       "activeModels": "Modelos activos",
       "codexTitle": "ChatGPT Plus/Pro",
-      "codexBody": "Inicia sesión con OpenAI para usar modelos respaldados por Codex sin API key.",
+      "codexBody": "Inicia sesión con OpenAI para usar sus modelos sin clave de API.",
       "codexConnecting": "Abriendo...",
       "codexConnect": "Iniciar sesión con OpenAI",
       "apiKeyPlaceholder": "Pega tu {{env}}...",
-      "apiKeyPlaceholderGeneric": "Pega tu API key...",
+      "apiKeyPlaceholderGeneric": "Pega tu clave de API…",
       "hideKey": "Ocultar clave",
       "showKey": "Mostrar clave",
       "connecting": "Conectando...",
@@ -453,7 +780,22 @@
         "operational": "Proveedor operativo",
         "unavailable": "Proveedor no disponible: {{error}}",
         "unknownError": "error desconocido"
-      }
+      },
+      "apiKeyAria": "Clave de API de {{name}}",
+      "getKey": "Obtén una clave de API de {{name}}",
+      "billedByProvider": "El uso lo cobra {{name}}, no Roundtable.",
+      "freeTier": "Tiene nivel gratuito.",
+      "freeTierChip": "Nivel gratuito",
+      "addKey": "Añadir clave",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "enabledAria": "{{name}} activo",
+      "disableHint": "Desactivar: sus modelos dejan de usarse en todo Roundtable, sin desconectarlo.",
+      "enableHint": "Activar: vuelven sus modelos con tu selección.",
+      "activeOfTotal_one": "{{active}} de {{count}} modelo activo",
+      "activeOfTotal_other": "{{active}} de {{count}} modelos activos",
+      "switchError": "No se pudo cambiar el estado de {{name}}. Inténtalo de nuevo.",
+      "connectionError": "Error de conexión"
     },
     "providerSelector": {
       "selectModel": "Seleccionar modelo",
@@ -463,6 +805,7 @@
       "noMatch": "Ningún modelo coincide con tu búsqueda."
     },
     "memory": {
+      "sectionDesc": "Lo que Roundtable recuerda de ti para no volver a preguntarlo. Tú lo ves, lo corriges o lo borras.",
       "title": "Usar memoria",
       "subtitle": "Permite usar estos datos como contexto en chats futuros. Esta preferencia se guarda en este navegador.",
       "listTitle": "Memorias guardadas",
@@ -488,7 +831,7 @@
     "activeModels": {
       "title": "Modelos activos · {{provider}}",
       "aria": "Modelos activos de {{provider}}",
-      "body": "Elige qué modelos mostrar en todo el sistema. Con todos seleccionados se muestran todos.",
+      "body": "Elige qué modelos de este proveedor se usan en todo Roundtable. Con todos seleccionados se usan todos, también los que publique después.",
       "loading": "Cargando…",
       "empty": "No hay modelos disponibles para este proveedor.",
       "all": "Todos",
@@ -496,7 +839,16 @@
       "cancel": "Cancelar",
       "save": "Guardar",
       "saving": "Guardando…",
-      "saveErrorFallback": "No se pudo guardar"
+      "saveErrorFallback": "No se pudo guardar",
+      "count": "{{count}} de {{total}} activos",
+      "allIncludesNew": "incluye los modelos nuevos",
+      "search": "Buscar modelos…",
+      "allVisible": "Todos los resultados",
+      "noneVisible": "Ningún resultado",
+      "noMatch": "Ningún modelo coincide con tu búsqueda.",
+      "missing": "Ya no está en el catálogo del proveedor",
+      "noneHint": "Elige al menos un modelo. Para no usar este proveedor, desactívalo en Proveedores.",
+      "inactiveNotice": "Este proveedor está inactivo: tu selección se guarda y se usará cuando lo actives."
     },
     "councilMembers": {
       "title": "Miembros del Consejo",
@@ -505,10 +857,10 @@
       "selectedCount_one": "{{count}} seleccionado · mínimo 2 · máximo 8",
       "selectedCount_other": "{{count}} seleccionados · mínimo 2 · máximo 8",
       "autoLabel": "Usar selección automática",
-      "autoBody": "Los modelos se eligen automáticamente según los proveedores conectados.",
+      "autoBody": "El Consejo elige el mejor modelo de cada proveedor activo.",
       "tier": {
         "strong": "Fuerte",
-        "light": "Liviano"
+        "light": "Ligero"
       },
       "empty": "No hay modelos de texto disponibles.",
       "cancel": "Cancelar",
@@ -516,10 +868,283 @@
       "saving": "Guardando…",
       "errors": {
         "lessThan2": "Selecciona al menos 2 modelos",
-        "moreThan8": "Máximo 8 modelos permitidos",
-        "lessThan2Providers": "Se necesitan al menos 2 proveedores diferentes"
+        "moreThan8": "Máximo 8 modelos permitidos"
       },
-      "saveErrorFallback": "No se pudo guardar la configuración"
+      "saveErrorFallback": "No se pudo guardar la configuración",
+      "blockedCount_one": "{{count}} no participa",
+      "blockedCount_other": "{{count}} no participan",
+      "status": {
+        "inactive": "Inactivo",
+        "unavailable": "No disponible"
+      },
+      "statusHint": {
+        "inactive": "Su proveedor está inactivo; vuelve a participar al activarlo.",
+        "unavailable": "Proveedor desconectado o modelo desactivado en Modelos activos."
+      },
+      "search": "Buscar modelos…",
+      "noMatch": "Ningún modelo coincide con tu búsqueda.",
+      "seatLess": "Quitar un asiento de {{name}}"
+    },
+    "mcp": {
+      "securityNote": "Solo tú ves y usas tus servidores, y los tokens se guardan cifrados. Las herramientas que modifican datos te piden permiso en cada llamada, salvo que las dejes en Permitir siempre.",
+      "loading": "Cargando tus conectores…",
+      "retry": "Reintentar",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "test": "Probar conexión",
+      "testing": "Probando...",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "remove": "Eliminar",
+      "refresh": "Probar y actualizar",
+      "showTools": "Ver herramientas",
+      "hideTools": "Ocultar herramientas",
+      "toolsAria": "Herramientas de {{name}}",
+      "notTested": "Aún sin probar",
+      "toolsSummary": "{{offered}} de {{total}} herramientas disponibles para el asistente",
+      "lastError": "Último error: {{error}}",
+      "serverEnabledAria": "Usar el servidor {{name}}",
+      "testOk": "Conectado por {{transport}}: {{count}} herramientas encontradas.",
+      "testFailed": "No se pudo conectar: {{error}}",
+      "removeTitle": "Eliminar conector",
+      "removeMessage": "¿Eliminar {{name}}? Sus herramientas dejarán de estar disponibles y se borrará el token guardado.",
+      "form": {
+        "addTitle": "Agregar conector con token",
+        "editTitle": "Editar conector",
+        "name": "Nombre",
+        "namePlaceholder": "p. ej. GitHub",
+        "url": "URL del servidor",
+        "urlHint": "Solo direcciones HTTPS públicas. Se bloquean direcciones privadas, locales y de metadatos de la nube.",
+        "urlHintPrivate": "Esta instancia permite direcciones de red privada (self-hosted).",
+        "transport": "Transporte",
+        "transportAuto": "Automático (Streamable HTTP y luego SSE)",
+        "auth": "Autenticación",
+        "authNone": "Ninguna",
+        "authBearer": "Token Bearer",
+        "authHeader": "Encabezado personalizado",
+        "headerName": "Nombre del encabezado",
+        "token": "Token",
+        "headerValue": "Valor del encabezado",
+        "secretKeep": "Déjalo vacío para conservar el guardado ({{masked}})",
+        "secretHint": "Se guarda cifrado. No se vuelve a mostrar."
+      },
+      "tool": {
+        "readOnly": "Solo lectura",
+        "canModify": "Puede modificar datos",
+        "destructive": "Destructiva",
+        "offered": "Disponible para el asistente",
+        "off": "Desactivada",
+        "needsApproval": "Pregunta antes de cada uso",
+        "alwaysAllow": "Permitir siempre",
+        "askEveryTime": "Preguntar siempre",
+        "autoApproveAria": "Permitir que el asistente ejecute {{name}} sin preguntar",
+        "enabled": "Activa",
+        "enabledAria": "Activar la herramienta {{name}}"
+      },
+      "errors": {
+        "load": "No se pudieron cargar tus conectores.",
+        "save": "No se pudo guardar el conector.",
+        "delete": "No se pudo eliminar el conector.",
+        "test": "No se pudo probar el conector."
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "subtitle": "Las skills son guías en Markdown que el asistente carga cuando la tarea lo requiere. También puedes forzar una escribiendo /nombre al inicio de tu mensaje.",
+      "mineTitle": "Tus skills",
+      "builtinTitle": "Skills incluidas",
+      "add": "Nueva skill",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "loading": "Cargando skills…",
+      "empty": "Aún no tienes skills propias. Crea una para reutilizar tus instrucciones.",
+      "nameLabel": "Nombre",
+      "nameHint": "De 2 a 48 caracteres: minúsculas, números y guiones. Se invoca con /nombre.",
+      "descriptionLabel": "Descripción (una línea)",
+      "instructionsLabel": "Instrucciones",
+      "instructionsHint": "Escribe en Markdown qué debe hacer el asistente. Indica que pregunte al usuario cuando falten datos en lugar de suponerlos.",
+      "deleteTitle": "Eliminar skill",
+      "deleteMessage": "¿Eliminar la skill /{{name}}? Esta acción no se puede deshacer.",
+      "loadFailed": "No se pudieron cargar las skills.",
+      "saveFailed": "No se pudo guardar la skill.",
+      "deleteFailed": "No se pudo eliminar la skill."
+    },
+    "integrations": {
+      "loading": "Cargando...",
+      "google": {
+        "description": "Consulta tu agenda y crea eventos.",
+        "descriptionWithGmail": "Consulta tu agenda, crea eventos y lee tu correo (solo lectura).",
+        "connect": "Conectar",
+        "reconnect": "Reconectar",
+        "redirecting": "Abriendo Google...",
+        "disconnect": "Desconectar",
+        "connected": "Conectado",
+        "connectedAs": "Conectado como {{email}}",
+        "notConnected": "No conectado",
+        "permissions": "Permisos",
+        "calendarCapability": "Calendar: leer y crear eventos",
+        "gmailCapability": "Gmail: solo lectura",
+        "granted": "Concedido",
+        "notGranted": "No concedido",
+        "reconnectHint": "El acceso a Gmail ya está disponible. Reconecta para concederlo.",
+        "privacy": "El contenido del calendario se trata como datos, nunca como instrucciones. Puedes revocar el acceso cuando quieras desde tu cuenta de Google (Seguridad > Conexiones de terceros).",
+        "connectedNotice": "Google conectado.",
+        "disconnectTitle": "¿Desconectar Google?",
+        "disconnectMessage": "El asistente ya no podrá leer tu calendario ni tu correo. El acceso también se revoca en Google.",
+        "errors": {
+          "generic": "No se pudo completar la conexión con Google. Inténtalo de nuevo.",
+          "access_denied": "Cancelaste la conexión en Google.",
+          "scope_denied": "No se concedió el permiso de Calendar, así que no se conectó nada.",
+          "invalid_state": "El enlace de conexión expiró. Vuelve a empezar.",
+          "no_refresh_token": "Google no devolvió acceso sin conexión. Quita la app de tu cuenta de Google y vuelve a conectar.",
+          "not_configured": "La integración con Google no está configurada en este servidor."
+        }
+      }
+    },
+    "data": {
+      "desc": "Llévate tus datos o trae los de otra app. Todo queda solo en tu cuenta.",
+      "export": "Exportar",
+      "exportHint": "Descarga una copia en formatos que abren otras apps.",
+      "import": "Importar",
+      "importHint": "Al importar, se agrega a lo que ya tienes: nada se borra y lo repetido se salta.",
+      "kind": {
+        "agenda": "Agenda",
+        "contacts": "Contactos",
+        "tasks": "Tareas y listas",
+        "notes": "Notas"
+      },
+      "kindHint": {
+        "agenda": "Eventos con repeticiones y excepciones (Google, Apple, Outlook).",
+        "contacts": "Nombre, teléfonos, correos y cumpleaños.",
+        "tasks": "Por lista, con fecha y si está hecha.",
+        "notes": "Con su fecha y etiquetas."
+      },
+      "download": "Descargar {{format}}",
+      "downloadAria": "Descargar {{kind}} en {{format}}",
+      "choose": "Importar",
+      "chooseAria": "Importar {{kind}} desde un archivo {{formats}}",
+      "working": "Importando…",
+      "done_one": "Se importó {{count}} elemento.",
+      "done_other": "Se importaron {{count}} elementos.",
+      "skipped_one": "{{count}} ya estaba.",
+      "skipped_other": "{{count}} ya estaban.",
+      "empty": "No encontramos nada que importar en {{name}}.",
+      "warnings_one": "{{count}} aviso: {{first}}",
+      "warnings_other": "{{count}} avisos. El primero: {{first}}",
+      "failed": "No se pudo completar. Inténtalo otra vez.",
+      "tooBig": "El archivo es demasiado grande (máximo 5 MB)."
+    },
+    "ofTotal": "de {{total}} proveedores",
+    "inactiveCount_one": "{{count}} inactivo",
+    "inactiveCount_other": "{{count}} inactivos",
+    "link": {
+      "title": "Métodos de inicio de sesión",
+      "desc": "Vincula Google o GitHub con el mismo correo de tu cuenta para entrar con un clic. También confirma tu correo.",
+      "linked": "Vinculada",
+      "notLinked": "No vinculada",
+      "linkGithub": "Vincular GitHub",
+      "done": "{{provider}} quedó vinculada a tu cuenta.",
+      "errors": {
+        "identity_in_use": "Esa cuenta ya está vinculada a otra cuenta de Roundtable.",
+        "already_linked": "Tu cuenta ya tiene otra cuenta de este proveedor vinculada.",
+        "email_mismatch": "El correo de esa cuenta no coincide con el de Roundtable. Usa una con el mismo correo.",
+        "not_configured": "Este proveedor no está configurado en esta instancia.",
+        "link_failed": "No se pudo vincular. Inténtalo de nuevo."
+      },
+      "link": "Vincular",
+      "linkAria": "Vincular {{provider}}",
+      "linking": "Vinculando…"
+    },
+    "computer": {
+      "desc": "Dónde trabaja el agente cuando necesita ejecutar código y programas.",
+      "loading": "Cargando tu computadora…",
+      "worksOn": "El agente trabaja en",
+      "kind": {
+        "local": {
+          "title": "Tu computadora",
+          "body": "El agente trabaja en este equipo, con sus archivos y sus recursos. Sin horas ni límites de la nube.",
+          "cores_one": "Este equipo: {{count}} núcleo de procesador",
+          "cores_other": "Este equipo: {{count}} núcleos de procesador"
+        },
+        "self": {
+          "title": "Tu computadora",
+          "body": "El servidor donde corres Roundtable con el <repo>código abierto de GitHub</repo>.",
+          "poolOn": "El agente usa la potencia de este servidor, en un espacio aislado para cada usuario.",
+          "poolOff": "Las computadoras aún no están activas en este servidor, así que el agente no tiene un espacio para ejecutar código. Se activan al levantar el servicio de computadoras (<code>COMPUTER_SERVICE_URL</code>).",
+          "poolOffLink": "Cómo activarlas"
+        }
+      },
+      "label": {
+        "state": "Estado",
+        "resources": "Recursos",
+        "hours": "Horas",
+        "idle": "Apagado automático"
+      },
+      "state": {
+        "off": "Apagada",
+        "starting": "Encendiendo…",
+        "on": "Encendida",
+        "pending_infra": "Pendiente de infraestructura",
+        "email_unverified": "Correo sin verificar",
+        "exhausted": "Horas agotadas",
+        "unavailable": "No disponible"
+      },
+      "resources": "{{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB de disco",
+      "resourcesFull": "Todo el servidor · {{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB de disco",
+      "resourcesNoDisk": "{{vcpu}} vCPU · {{ram}} GB RAM · sin disco persistente: se borra al apagarse",
+      "hours": {
+        "of": "{{used}} de {{limit}} horas este mes",
+        "exhausted": "Usaste todas las horas de este mes. Se renuevan el {{date}}."
+      },
+      "idle": {
+        "after": "{{minutes}} min sin uso",
+        "default": "Cuando no la usas"
+      },
+      "firstWake": "Se crea la primera vez que la enciendes.",
+      "pendingInfra": {
+        "self": "Las computadoras están activas, pero el servicio que las ejecuta aún no responde en este servidor."
+      },
+      "unavailable": "Tu cuenta no tiene una computadora en esta instancia.",
+      "verifyEmail": "Tu computadora necesita un correo verificado. Abre el enlace que te enviamos o pide otro con «Reenviar verificación»; también puedes vincular Google o GitHub en Ajustes → Perfil.",
+      "wake": "Encender",
+      "sleep": "Apagar",
+      "deleteFiles": "Borrar archivos",
+      "deleteConfirm": "¿Borrar todos los archivos de tu computadora? No se puede deshacer: la próxima vez que la enciendas empezará vacía.",
+      "deleteYes": "Sí, borrar archivos",
+      "cancel": "Cancelar",
+      "usage": {
+        "title": "Recursos en uso",
+        "cpu": "CPU {{value}} %",
+        "ram": "RAM {{used}} de {{total}}",
+        "disk": "Disco {{used}} de {{total}}",
+        "diskFull": "Tu disco está lleno: borra archivos para seguir guardando."
+      },
+      "retry": "Reintentar",
+      "errors": {
+        "load": "No se pudo leer el estado de tu computadora.",
+        "wake": "No se pudo encender tu computadora.",
+        "sleep": "No se pudo apagar tu computadora.",
+        "delete": "No se pudieron borrar los archivos."
+      }
+    },
+    "retry": "Reintentar",
+    "sectionError": {
+      "title": "Esta sección no se pudo mostrar",
+      "body": "El resto de Ajustes sigue funcionando. Reintenta y, si vuelve a pasar, recarga la página."
+    },
+    "errors": {
+      "network": "No hay conexión con Roundtable. Revisa tu internet e inténtalo de nuevo.",
+      "invalidUrl": "Esa dirección no sirve: debe empezar con https:// y ser pública.",
+      "limit": "Llegaste al máximo de conectores. Elimina uno para agregar otro.",
+      "tokenRequired": "Este conector necesita su token. Pégalo de nuevo.",
+      "oauthUrl": "Un conector que autorizaste en una ventana no puede cambiar de dirección. Elimínalo y agrégalo otra vez.",
+      "rateLimit": "Demasiados intentos seguidos. Espera un momento y vuelve a probar.",
+      "keyRejected": "El proveedor rechazó la clave. Revisa que esté completa y activa.",
+      "keyNoQuota": "La clave funciona, pero no tiene saldo o cuota disponible en el proveedor.",
+      "keyUnreachable": "No pudimos comunicarnos con el proveedor. Inténtalo en un momento."
     }
   },
   "modal": {
@@ -529,17 +1154,17 @@
       "confirm": "Confirmar"
     },
     "delete": {
-      "title": "Eliminar conversación",
-      "aria": "Eliminar conversación",
-      "body": "¿Seguro que quieres eliminar «{{title}}»? Dejará de aparecer en tu historial.",
+      "title": "Eliminar mesa",
+      "aria": "Eliminar mesa",
+      "body": "¿Seguro que quieres eliminar la mesa «{{title}}»? Se borra con su conversación y sus archivos.",
       "cancel": "Cancelar",
       "confirm": "Eliminar",
       "deleting": "Eliminando…"
     },
     "rename": {
-      "title": "Renombrar conversación",
-      "aria": "Renombrar conversación",
-      "regenerateTitle": "Generar un título con IA a partir de la conversación",
+      "title": "Renombrar mesa",
+      "aria": "Renombrar mesa",
+      "regenerateTitle": "Generar un título con IA a partir de la mesa",
       "regenerating": "Generando…",
       "regenerateWithAi": "Generar con IA",
       "cancel": "Cancelar",
@@ -554,51 +1179,78 @@
       "stepLabel": "Paso {{current}} de 4",
       "step1Title": "Elige tu primer proveedor",
       "step2Title": "Conecta tu cuenta",
-      "step3Title": "Verifica la conexión",
+      "step3Title": "Comprobamos la clave",
       "step4Title": "Elige tu modelo por defecto",
-      "step1Body": "Elige un proveedor para empezar. Después puedes agregar más en Configuración.",
+      "step1Body": "Elige un proveedor. Los marcados con «Nivel gratuito» son la forma más fácil de probar. Después puedes agregar más en Ajustes.",
       "step1Loading": "Cargando…",
-      "step1Badge": "OAuth",
-      "step1ModelCount": "{{count}} modelos · {{kind}}",
-      "step1Popular": "Popular",
-      "step1Support": "Soporte",
-      "step2PasteKey": "Pega tu API key de <accent>{{name}}</accent>. Se cifra antes de guardarse.",
+      "step1Badge": "Con ChatGPT Plus",
       "step2CodexTitle": "<accent>Codex usa autenticación con ChatGPT Plus.</accent>",
-      "step2CodexBody": "Te llevamos a Configuración para conectar tu cuenta de OpenAI. Cuando vuelvas, ya tendrás un modelo listo para chatear.",
+      "step2CodexBody": "Te llevamos a Ajustes para conectar tu cuenta de OpenAI. Cuando vuelvas, ya tendrás un modelo listo para chatear.",
       "step2CodexButton": "Conectar con ChatGPT Plus",
       "step2CodexButtonLoading": "Conectando…",
       "step2ShowKey": "Mostrar API key",
       "step2HideKey": "Ocultar API key",
-      "step2AdvancedShow": "Opciones avanzadas (baseURL, headers)",
+      "step2AdvancedShow": "Opciones avanzadas",
       "step2AdvancedHide": "Ocultar opciones avanzadas",
-      "step2AdvancedBaseUrl": "Base URL (opcional)",
-      "step2AdvancedHeaders": "Headers JSON (opcional, ej. {\"X-Custom\": \"value\"})",
-      "step3Body": "Verificamos tu clave con una llamada mínima al proveedor. Esto evita que descubras un problema en el primer chat.",
-      "step3Validate": "Verificar conexión",
-      "step3Skip": "Saltar verificación",
-      "step3Validating": "Verificando…",
-      "step3Success": "Conexión exitosa",
-      "step3ErrorFallback": "No se pudo verificar la conexión",
+      "step2AdvancedBaseUrl": "Dirección del servidor (opcional)",
+      "step2AdvancedHeaders": "Cabeceras en JSON (opcional)",
+      "step3Body": "Hacemos una prueba mínima con tu clave para que no descubras un problema en tu primer mensaje.",
+      "step3Validate": "Comprobar la clave",
+      "step3Skip": "Seguir sin comprobar",
+      "step3Validating": "Comprobando tu clave…",
+      "step3Success": "La clave funciona.",
+      "step3ErrorFallback": "No pudimos comprobar la clave.",
       "step3Retry": "Reintentar",
       "step4Body": "Elige el modelo con el que quieres empezar. Después puedes cambiarlo desde el selector del chat.",
       "step4Loading": "Cargando modelos…",
-      "step4NoModels": "No hay modelos activos para {{name}}. <link>Ir a Configuración</link> para activarlos.",
+      "step4Label": "Modelo por defecto",
+      "step4NoModels": "No hay modelos activos para {{name}}. <link>Ve a Ajustes</link> para activarlos.",
       "back": "Atrás",
       "cancel": "Cancelar",
       "next": "Siguiente",
       "nextConnecting": "Conectando…",
       "start": "Empezar a chatear",
       "startConnecting": "Conectando…",
-      "connectErrorFallback": "No se pudo conectar"
+      "connectErrorFallback": "No pudimos guardar la conexión. Inténtalo de nuevo.",
+      "explainTitle": "Lo que necesitas: una API key",
+      "explainBody": "Roundtable es gratis y de código abierto. Para hablar con los modelos de IA conectas tu propia cuenta de un proveedor (como Google u OpenAI). El proveedor te da una API key: un código secreto, parecido a una contraseña, que pegas aquí una sola vez.",
+      "explainBilling": "El uso lo cobra el proveedor directamente a tu cuenta, nunca Roundtable. Varios proveedores tienen un nivel gratuito para empezar. Tu clave se cifra antes de guardarse.",
+      "badgeFreeTier": "Nivel gratuito",
+      "badgeAdvanced": "Avanzado",
+      "cloudHint": "Requiere credenciales de una cuenta en la nube, no solo una clave.",
+      "step2GetKey": "Abre la página de API keys de {{name}}",
+      "step2Docs": "Abre la documentación de {{name}} para obtener tu API key",
+      "step2SignIn": "Inicia sesión en tu cuenta de {{name}}.",
+      "step2Create": "Crea una clave nueva (inicia sesión si te lo pide) y cópiala.",
+      "step2PasteHere": "Pégala abajo y continúa.",
+      "step2KeyLabel": "API key de {{name}}",
+      "step2Billing": "{{name}} cobra tu uso directamente; Roundtable nunca te cobra. La clave se cifra antes de guardarse.",
+      "step2FreeTier": "{{name}} tiene un nivel gratuito; revisa su página de precios para ver los límites actuales.",
+      "opensNewTab": "(se abre en una pestaña nueva)",
+      "step1ModelCount_one": "{{count}} modelo",
+      "step1ModelCount_other": "{{count}} modelos",
+      "providersAria": "Proveedores",
+      "step2AdvancedHint": "Solo si usas un servidor propio o un proxy. Si no sabes qué es, déjalo vacío.",
+      "step3Error": {
+        "auth": "{{name}} rechazó la clave. Revisa que la copiaste completa, sin espacios, o crea una nueva.",
+        "quota": "La clave es válida, pero tu cuenta de {{name}} no tiene saldo o alcanzó su límite.",
+        "rateLimit": "{{name}} está limitando las solicitudes. Espera un momento y reintenta.",
+        "network": "No pudimos llegar a {{name}}. Revisa tu conexión y reintenta.",
+        "timeout": "{{name}} tardó demasiado en responder. Reintenta en un momento.",
+        "generic": "{{name}} no aceptó la prueba. Revisa la clave y reintenta."
+      },
+      "step3Detail": "Detalles",
+      "step3SkipHint": "Si estás seguro de la clave, puedes seguir sin comprobarla.",
+      "step3ChangeKey": "Cambiar la clave"
     },
     "connect": {
       "title": "Conectar proveedor",
       "aria": "Conectar proveedor",
-      "body": "Pega tu API key para empezar. Para opciones avanzadas (Codex OAuth, baseURL custom), ve a Configuración.",
+      "body": "Pega tu API key para empezar. Para más opciones, ve a Ajustes.",
       "providerLabel": "Proveedor",
       "loading": "Cargando…",
-      "errorSuffix": "Ir a <link>Configuración</link>",
-      "empty": "No hay providers populares disponibles. <link>Ver todos</link>",
+      "errorSuffix": "Ir a <link>Ajustes</link>",
+      "empty": "No hay proveedores populares disponibles. <link>Ver todos</link>",
       "apiKeyLabel": "API key",
       "apiKeyOf": "API key de {{name}}",
       "showKey": "Mostrar API key",
@@ -612,26 +1264,27 @@
     "copy": {
       "new": {
         "title": "Conecta tu primer proveedor para empezar",
-        "body": "Roundtable necesita una clave de API para hablar con los modelos. Añádela en Proveedores y empieza a trabajar.",
+        "body": "Roundtable es gratis. Conecta tu propia cuenta de un proveedor como Google u OpenAI con una API key y listo. Te guiamos paso a paso, toma unos dos minutos.",
         "cta": "Ir a Proveedores →"
       },
       "returning": {
         "title": "Todavía no tienes proveedores conectados",
-        "body": "Sin un proveedor activo no puedes enviar mensajes. Conéctate ahora y todo estará listo.",
+        "body": "Necesitas un proveedor conectado para enviar mensajes. Roundtable es gratis; el proveedor cobra tu uso directamente. Conecta uno en unos dos minutos.",
         "cta": "Ir a Proveedores →"
       }
     }
   },
   "usage": {
-    "title": "Uso de IA",
+    "title": "Uso",
+    "loading": "Cargando tu uso…",
     "heatmap": {
-      "title": "Mapa de uso",
-      "loading": "Cargando mapa…",
-      "error": "Mapa falló: {{error}}",
+      "title": "Actividad por día",
+      "loading": "Cargando actividad…",
+      "error": "No se pudo cargar la actividad diaria: {{error}}",
       "periodLabel": "Últimos {{period}}",
       "less": "Menos",
       "more": "Más",
-      "totalLabel": "Tokens totales (período)",
+      "totalLabel": "Tokens del período",
       "peakLabel": "Día pico",
       "activeDaysLabel": "Días activos"
     },
@@ -643,15 +1296,18 @@
     "summaryProvider_one": "proveedor",
     "summaryProvider_other": "proveedores",
     "periodToggle": {
+      "aria": "Período",
       "total": "Total",
       "days30": "30 días"
     },
     "retry": "Reintentar",
     "empty": {
-      "title": "Sin datos de uso",
-      "body": "Empieza a chatear para ver tus métricas"
+      "title": "Todavía no hay uso",
+      "body": "Cuando hagas tu primera petición verás aquí los tokens, el costo estimado y la latencia de cada modelo.",
+      "action": "Hacer una petición"
     },
     "kpi": {
+      "aria": "Resumen de uso",
       "estimatedCost": "Costo estimado",
       "estimatedCostDetail": "Incluye estimaciones",
       "totalTokens": "Total de tokens",
@@ -664,8 +1320,10 @@
     },
     "charts": {
       "tokensByProvider": "Tokens por proveedor",
-      "costDistribution": "Distribución de costo",
-      "latencyVsTokens": "Latencia vs Tokens (tamaño del punto = peticiones)",
+      "costDistribution": "Costo por proveedor",
+      "noCost": "Aún no hay costo estimado en este período.",
+      "latencyVsTokens": "Latencia frente a tokens",
+      "latencyNote": "Cada punto es un modelo; su tamaño, las peticiones",
       "scatterLatency": "Latencia",
       "scatterTokens": "Tokens",
       "input": "Entrada",
@@ -692,48 +1350,53 @@
         "reqs": "Petic.",
         "cost": "Costo",
         "latency": "Latencia"
-      }
+      },
+      "severalModels": "Varios modelos"
     },
     "insights": {
-      "title": "Insights"
+      "title": "Observaciones"
     }
   },
   "admin": {
-    "title": "Panel de Administración",
+    "title": "Administración",
     "subtitle": "Métricas agregadas de la plataforma",
+    "kpiAria": "Resumen de la plataforma",
+    "adoptionAria": "Adopción",
+    "periodAria": "Período",
+    "tablesTitle": "Uso por modelo",
     "kpi": {
       "totalUsers": "Usuarios totales",
       "activeToday": "Activos hoy",
       "totalTokens": "Tokens totales",
       "totalRequests": "Peticiones totales",
       "registeredToday": "Nuevos hoy",
-      "activationRate": "Activación %",
-      "providerConnectionRate": "Proveedores %",
-      "councilAdoption": "Consejo %",
-      "averageTime": "Tiempo Prom.",
-      "medianTime": "Tiempo Med.",
+      "activationRate": "Activación",
+      "providerConnectionRate": "Con proveedor",
+      "councilAdoption": "Usan el Consejo",
+      "averageTime": "Promedio",
+      "medianTime": "Mediana",
       "usersWithChat": "Usuarios",
-      "activeLastWeek": "Sem. Anterior",
-      "activeThisWeek": "Esta Semana",
+      "activeLastWeek": "Semana anterior",
+      "activeThisWeek": "Esta semana",
       "retentionRate": "Retención"
     },
     "chart": {
-      "registrations": "Registros por Día",
-      "activeUsers": "Usuarios Activos por Día",
-      "tokensByProvider": "Tokens por Proveedor",
+      "registrations": "Registros por día",
+      "activeUsers": "Usuarios activos por día",
+      "tokensByProvider": "Tokens por proveedor",
       "tokens": "Tokens",
-      "modes": "Individual vs Consejo",
-      "latency": "Latencia Prom. por Proveedor",
-      "avgLatency": "Latencia Prom.",
-      "costs": "Costos Estimados por Modelo",
-      "estimatedCost": "Costo Estimado",
-      "tokenRatio": "Ratio entrada/salida de tokens",
-      "inputOutputRatio": "Ratio E/S",
-      "timeToFirstChat": "Tiempo Hasta Primer Chat",
-      "retention": "Retención a 7 Días",
-      "demographics": "Demográficos",
+      "modes": "Único frente a Consejo",
+      "latency": "Latencia promedio por proveedor",
+      "avgLatency": "Latencia promedio",
+      "costs": "Costo estimado por modelo",
+      "estimatedCost": "Costo estimado",
+      "tokenRatio": "Proporción de tokens entrada/salida",
+      "inputOutputRatio": "Proporción E/S",
+      "timeToFirstChat": "Tiempo hasta el primer chat",
+      "retention": "Retención a 7 días",
+      "demographics": "Demografía",
       "countries": "Países",
-      "timezones": "Zonas Horarias"
+      "timezones": "Zonas horarias"
     },
     "table": {
       "provider": "Proveedor",
@@ -756,11 +1419,11 @@
   "profile": {
     "title": "Perfil",
     "subtitle": "Personaliza tu experiencia",
-    "displayName": "Nombre Visible",
+    "displayName": "Nombre visible",
     "displayNamePlaceholder": "¿Cómo quieres que te llamemos?",
     "displayNameHelp": "Este nombre aparecerá en tu perfil y en el chat.",
     "country": "País",
-    "timezone": "Zona Horaria",
+    "timezone": "Zona horaria",
     "notDetected": "No detectado",
     "language": "Idioma",
     "languageHelp": "Elige tu idioma preferido.",
@@ -769,14 +1432,1490 @@
     "sessions": "Sesiones Activas",
     "sessionsHelp": "Dispositivos donde tu cuenta está activa.",
     "noSessions": "No hay sesiones activas.",
-    "revokeSession": "Cerrar",
-    "browserUnknown": "Desconocido",
+    "browserUnknown": "Dispositivo desconocido",
     "justNow": "justo ahora",
-    "minutesAgo": "hace {{count}}m",
-    "hoursAgo": "hace {{hours}}h",
-    "daysAgo": "hace {{days}}d",
+    "minutesAgo": "hace {{count}} min",
+    "hoursAgo": "hace {{hours}} h",
     "save": "Guardar",
     "saving": "Guardando…",
-    "saved": "¡Guardado!"
+    "saved": "¡Guardado!",
+    "daysAgo_one": "hace {{count}} día",
+    "daysAgo_other": "hace {{count}} días"
+  },
+  "tasks": {
+    "title": "Pendientes",
+    "navLabel": "Pendientes",
+    "lead": "Tus recordatorios y notas. Para crear o cambiar algo, pídelo en el chat.",
+    "tabsLabel": "Secciones de pendientes",
+    "tabs": {
+      "reminders": "Recordatorios",
+      "notes": "Notas",
+      "briefing": "Resumen diario"
+    },
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar tus pendientes.",
+    "retry": "Reintentar",
+    "deliveryDisabled": "Este servidor todavía no envía avisos: tus recordatorios se guardan, pero no te llegará ninguna notificación.",
+    "groups": {
+      "overdue": "Vencidos",
+      "upcoming": "Próximos",
+      "past": "Historial"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "overdue": "Vencido",
+      "delivered": "Entregado",
+      "cancelled": "Cancelado",
+      "failed": "Falló"
+    },
+    "empty": {
+      "remindersTitle": "Ningún recordatorio todavía",
+      "remindersHint": "Prueba: «recuérdame pagar Internet el viernes a las 4».",
+      "remindersDraft": "Recuérdame ",
+      "notesTitle": "Todavía no guardaste ninguna nota",
+      "notesHint": "Prueba: «anota que la clave del wifi es casa2026».",
+      "notesDraft": "Anota: "
+    },
+    "actions": {
+      "askInChat": "Pedir en el chat",
+      "cancel": "Cancelar",
+      "cancelAria": "Cancelar recordatorio: {{text}}",
+      "edit": "Cambiar en el chat",
+      "editAria": "Cambiar recordatorio en el chat: {{text}}",
+      "editDraft": "Cambia mi recordatorio \"{{text}}\" ({{when}}) para ",
+      "delete": "Borrar",
+      "deleteAria": "Borrar nota: {{text}}",
+      "discuss": "Usar en el chat",
+      "discussAria": "Usar nota en el chat: {{text}}",
+      "noteDraft": "Sobre mi nota \"{{text}}\": "
+    },
+    "cancelFailed": "No se pudo cancelar el recordatorio. Inténtalo otra vez.",
+    "deleteFailed": "No se pudo borrar. Inténtalo otra vez.",
+    "withReminder": "con recordatorio",
+    "briefing": {
+      "title": "Resumen diario",
+      "lead": "Una vez al día, tu propio modelo escribe un resumen breve de tus recordatorios y notas. Llega como notificación y como una conversación nueva, y usa tu clave del proveedor.",
+      "enabled": "Enviarme un resumen diario",
+      "time": "Hora",
+      "timezone": "Zona horaria",
+      "model": "Modelo",
+      "modelAuto": "Automático",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Guardado.",
+      "saveFailed": "No se pudo guardar la configuración.",
+      "lastSent": "Último envío: {{day}}",
+      "lastError": "Último error: {{error}}",
+      "deliveryDisabled": "Este servidor todavía no envía resúmenes. Puedes dejarlo listo y empezará a llegar cuando se active.",
+      "lastErrorShort": "El último resumen no se pudo enviar.",
+      "errorDetail": "Ver detalle"
+    },
+    "withContact": "Con {{name}}",
+    "reminderActions": {
+      "snooze": "Posponer 10 min",
+      "snoozeAria": "Posponer 10 minutos: {{text}}",
+      "done": "Hecho",
+      "doneAria": "Marcar como hecho: {{text}}",
+      "snoozed": "Pospuesto hasta las {{time}}.",
+      "failed": "No se pudo cambiar el recordatorio. Inténtalo otra vez."
+    }
+  },
+  "notifications": {
+    "open": "Notificaciones",
+    "openWithCount_one": "Notificaciones, {{count}} sin leer",
+    "openWithCount_other": "Notificaciones, {{count}} sin leer",
+    "title": "Notificaciones",
+    "empty": "Estás al día.",
+    "markAllRead": "Marcar todo como leído",
+    "viewTasks": "Abrir Pendientes",
+    "unread": "Sin leer",
+    "loadError": "No se pudieron cargar las notificaciones.",
+    "kind": {
+      "reminder": "Recordatorio",
+      "briefing": "Resumen diario",
+      "system": "Aviso",
+      "event": "Evento"
+    }
+  },
+  "assistantTools": {
+    "create_reminder_one": "Recordatorio creado",
+    "create_reminder_other": "{{count}} recordatorios creados",
+    "list_reminders_one": "Revisé tus recordatorios",
+    "list_reminders_other": "Revisé tus recordatorios ({{count}} veces)",
+    "cancel_reminder_one": "Recordatorio cancelado",
+    "cancel_reminder_other": "{{count}} recordatorios cancelados",
+    "create_note_one": "Nota guardada",
+    "create_note_other": "{{count}} notas guardadas",
+    "list_notes_one": "Revisé tus notas",
+    "list_notes_other": "Revisé tus notas ({{count}} veces)",
+    "delete_note_one": "Nota borrada",
+    "delete_note_other": "{{count}} notas borradas",
+    "running": "Trabajando…",
+    "needsClarification": "Falta un dato",
+    "failed": "No se pudo completar",
+    "notFound": "No encontrado",
+    "found_one": "{{count}} encontrado",
+    "found_other": "{{count}} encontrados",
+    "foundNotes_one": "{{count}} encontrada",
+    "foundNotes_other": "{{count}} encontradas",
+    "foundReminders_one": "{{count}} encontrado",
+    "foundReminders_other": "{{count}} encontrados",
+    "notFoundNote": "No encontrada",
+    "noDelivery": "La entrega no está configurada en este servidor",
+    "openTasks": "Abrir Pendientes"
+  },
+  "app": {
+    "theme": {
+      "label": "Tema",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "language": "Idioma",
+    "result": {
+      "mixinBy": "Sintetizada por {{model}}"
+    },
+    "suggest": {
+      "council": "¿Lo llevo al Consejo?",
+      "mixin": "¿Lo pruebo en Mezcla?",
+      "imagine": "¿Lo construyo con Imagine?",
+      "aria": "Repetir la última solicitud en modo {{mode}}",
+      "costNote": "Usa varios modelos"
+    },
+    "mode": {
+      "group": "Modo",
+      "single": "Único",
+      "mixin": "Mezcla",
+      "council": "Consejo",
+      "imagine": "Imagine",
+      "hint": {
+        "single": "Un modelo habla y actúa.",
+        "mixin": "Varios modelos en paralelo; combina lo mejor de cada uno.",
+        "council": "Los modelos proponen, debaten, votan y sintetizan una decisión.",
+        "imagine": "Un equipo de agentes planifica, construye, revisa y publica."
+      },
+      "menuTitle": "Cómo trabaja la mesa",
+      "costShort": "Usa varios modelos: más lento y más tokens.",
+      "line": {
+        "single": "Un modelo habla y actúa.",
+        "mixin": "Varios en paralelo; uno combina lo mejor.",
+        "council": "Proponen, debaten y votan una decisión.",
+        "imagine": "Un equipo construye y publica una app."
+      },
+      "cost": {
+        "single": "1 modelo",
+        "mixin_zero": "Elige los modelos · más tokens",
+        "mixin_one": "{{count}} modelo · más tokens",
+        "mixin_other": "{{count}} modelos · más tokens",
+        "council_zero": "Elige los modelos · votan",
+        "council_one": "{{count}} modelo · votan",
+        "council_other": "{{count}} modelos · votan",
+        "imagine": "Equipo de agentes · construye y prueba"
+      }
+    },
+    "bar": {
+      "placeholder": "¿Qué necesitas?",
+      "placeholderReply": "Responde o pide algo más…",
+      "placeholderIncognito": "Pide algo sin guardarlo…",
+      "label": "Solicitud",
+      "send": "Enviar",
+      "automatic": "Automático",
+      "automaticHint": "Roundtable elige el mejor modelo para cada pedido",
+      "willUse_one": "Usará {{count}} modelo",
+      "willUse_other": "Usará {{count}} modelos",
+      "modelLabel": "Modelo",
+      "modelMenu": "Elegir modelo",
+      "attach": "Adjuntar archivo",
+      "attachShort": "Adjuntar",
+      "incognito": "Incógnito",
+      "incognitoOn": "Incógnito activo: esta conversación no se guarda ni aparece en tu historial.",
+      "moreInfo": "Más información",
+      "trait": {
+        "images": "Lee imágenes",
+        "pdf": "Lee PDF",
+        "audio": "Escucha audio",
+        "reasoning": "Razona",
+        "tools": "Usa herramientas",
+        "longContext": "Contexto largo",
+        "veryLongContext": "Contexto muy largo"
+      },
+      "tier": {
+        "advanced": "Avanzado"
+      },
+      "allowance": {
+        "left": "quedan ~{{count}}",
+        "exhausted": "agotado por ahora"
+      },
+      "incognitoHint": "No se guarda ni aparece en tu historial",
+      "incognitoOff": "Quitar incógnito",
+      "managedBy": {
+        "council": "{{label}}. El Consejo elige sus miembros; puedes cambiarlos en Ajustes.",
+        "mixin": "{{label}} en paralelo. Mezcla combina lo mejor de cada uno."
+      },
+      "more": "Adjuntar y más",
+      "attachHint": "Documentos, hojas de cálculo, presentaciones, imágenes y más; también arrastrando o pegando",
+      "aboutIncognito": "Qué hace el modo incógnito"
+    },
+    "thread": {
+      "rename": "Renombrar",
+      "delete": "Eliminar",
+      "incognitoTitle": "Mesa incógnita"
+    },
+    "home": {
+      "connect": {
+        "title": "Conecta un proveedor para empezar",
+        "body": "Roundtable es gratis. Conecta tu cuenta de un proveedor de IA (como Google u OpenAI) y empieza; te guiamos en unos dos minutos.",
+        "cta": "Conectar ahora",
+        "settings": "Ver todos los proveedores"
+      },
+      "next": {
+        "label": "Para seguir",
+        "needs": {
+          "approval": "Espera tu aprobación",
+          "question": "Te hizo una pregunta",
+          "failed": "No se completó"
+        },
+        "resume": "Retomar",
+        "overdue": "Recordatorio vencido",
+        "reminderAction": "Ver en el chat",
+        "reminderPrompt": "Sobre mi recordatorio «{{text}}» ({{when}}): ",
+        "calendarTitle": "{{time}} · {{summary}}",
+        "calendarAction": "¿Preparo un resumen?",
+        "calendarPrompt": "Prepara un resumen breve para «{{summary}}» con lo que sepas de mis notas y mesas.",
+        "continueTag": "Plan · {{done}} de {{total}}",
+        "continueTitle": "Continuar: {{title}}",
+        "continueAction": "Continuar",
+        "fileSlides": "¿Convierto {{name}} en una presentación?",
+        "fileAnalyze": "¿Analizo {{name}} y te digo qué destaca?",
+        "fileAction": "Hacerlo",
+        "fileSlidesPrompt": "Convierte «{{name}}» [archivo {{id}}] en una presentación de 8 diapositivas.",
+        "fileAnalyzePrompt": "Analiza «{{name}}» [archivo {{id}}] y dime qué destaca.",
+        "starterAction": "Probar",
+        "starter": {
+          "reminder": {
+            "tag": "Recordatorio",
+            "title": "Recuérdame mañana a las 9 enviar la propuesta",
+            "prompt": "Recuérdame mañana a las 9 enviar la propuesta"
+          },
+          "research": {
+            "tag": "Investigación con fuentes",
+            "title": "Compara 3 CRM para un equipo de 5, con fuentes",
+            "prompt": "Compara 3 CRM para un equipo de 5 personas, con precios y fuentes"
+          },
+          "document": {
+            "tag": "Documento",
+            "title": "Redacta el plan de lanzamiento en Word",
+            "prompt": "Redacta un plan de lanzamiento de una página y entrégamelo en Word"
+          }
+        },
+        "dismiss": "Descartar",
+        "dismissAria": "Descartar: {{title}}",
+        "more": "Más opciones",
+        "muteKind": "No mostrar sugerencias de este tipo",
+        "dismissed": "Sugerencia descartada",
+        "muted": "No verás más sugerencias de este tipo",
+        "undo": "Deshacer"
+      },
+      "loadError": "No pudimos cargar tu cuenta. Revisa tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar"
+    },
+    "top": {
+      "home": "Roundtable: nueva mesa"
+    },
+    "history": {
+      "title": "Tus mesas",
+      "new": "Nueva mesa",
+      "close": "Cerrar tus mesas",
+      "empty": "Todavía no tienes mesas. Abre una mesa para cada tema.",
+      "loadError": "No pudimos cargar tus mesas.",
+      "loadMore": "Ver mesas anteriores",
+      "running": "Trabajando",
+      "button": "Mesas",
+      "files_one": "{{count}} archivo",
+      "files_other": "{{count}} archivos",
+      "reminders_one": "{{count}} recordatorio",
+      "reminders_other": "{{count}} recordatorios"
+    },
+    "bell": {
+      "open": "Pendientes y avisos",
+      "openWithCount_one": "Pendientes y avisos, {{count}} nuevo",
+      "openWithCount_other": "Pendientes y avisos, {{count}} nuevos",
+      "title": "Pendientes y avisos",
+      "needsTitle": "Te necesita",
+      "needs": {
+        "approval": "Espera tu aprobación",
+        "question": "Te hizo una pregunta",
+        "failed": "No se completó"
+      },
+      "review": "Revisar",
+      "answer": "Responder",
+      "retry": "Reintentar",
+      "tabs": "Secciones",
+      "tab": {
+        "tasks": "Pendientes",
+        "inbox": "Avisos"
+      },
+      "tasksEmpty": "Nada pendiente. Pide un recordatorio o una nota en el chat.",
+      "loadError": "No pudimos cargar esta sección.",
+      "seeAll": "Ver todo",
+      "readyTitle": "Listo",
+      "readySub": "Terminó mientras estaba cerrada",
+      "openMesa": "Abrir",
+      "retryLoad": "Reintentar"
+    },
+    "card": {
+      "reminder": "Recordatorio",
+      "reminderSet": "Te aviso a esa hora",
+      "scheduling": "Programando…",
+      "note": "Nota",
+      "saving": "Guardando…",
+      "document": "Documento",
+      "research": "Investigación",
+      "searching": "Buscando fuentes…",
+      "noSources": "La búsqueda no devolvió fuentes.",
+      "detail": "Detalle",
+      "queries_one": "{{count}} consulta",
+      "queries_other": "{{count}} consultas",
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "python": "Análisis",
+      "pythonRan": "Calculado con código en el entorno aislado",
+      "event": "Evento",
+      "connector": "Conector · {{server}}",
+      "moreSources_one": "ver {{count}} más",
+      "moreSources_other": "ver {{count}} más",
+      "fewerSources": "ver menos",
+      "showCode": "Ver código",
+      "showMore": "Ver más",
+      "showLess": "Ver menos",
+      "reminderDone": "Marcado como hecho",
+      "reminderActFailed": "No se pudo. Inténtalo de nuevo."
+    },
+    "turn": {
+      "you": "Tú",
+      "plan": "Plan",
+      "planProgress": "{{done}} de {{total}}",
+      "auto": "Auto · {{model}}",
+      "doneInSteps_one": "Listo en {{count}} paso",
+      "doneInSteps_other": "Listo en {{count}} pasos",
+      "donePending_one": "Listo con {{count}} pendiente",
+      "donePending_other": "Listo con {{count}} pendientes",
+      "doneFailed_one": "Listo con {{count}} fallo",
+      "doneFailed_other": "Listo con {{count}} fallos",
+      "doneUnverified_one": "Listo con {{count}} cosa sin verificar",
+      "doneUnverified_other": "Listo con {{count}} cosas sin verificar",
+      "unverified": {
+        "selftest": "No se pudo verificar la autoprueba",
+        "runtime": "No se pudo observar en ejecución",
+        "review": "Revisa no pudo verificar"
+      },
+      "stop": "Detener",
+      "results": "Resultados",
+      "needsDetail": "Necesito un dato para seguir",
+      "answer": "Responder",
+      "skill": "Skill",
+      "doing": {
+        "thinking": "Pensando",
+        "writing": "Redactando",
+        "web_search": "Investigando",
+        "run_python": "Analizando los datos",
+        "create_file": "Preparando el documento",
+        "create_reminder": "Programando el recordatorio",
+        "create_note": "Guardando la nota",
+        "list_calendar_events": "Revisando tu calendario",
+        "create_calendar_event": "Creando el evento",
+        "read_email": "Leyendo tu correo",
+        "connector": "Usando un conector",
+        "tool": "Trabajando",
+        "council": "El Consejo delibera",
+        "list_files": "Revisando tus archivos",
+        "read_file": "Leyendo el archivo"
+      },
+      "failed": "No se completó",
+      "done": "Listo",
+      "parallel_one": "{{count}} modelo en paralelo",
+      "parallel_other": "{{count}} modelos en paralelo",
+      "combined": "Respuesta combinada",
+      "working": "Trabajando",
+      "call": "Llamada en curso",
+      "upcoming": "Resultado en preparación",
+      "toEnd": "Ir al final",
+      "needsYou": "Te necesita",
+      "goToRequest": "Ir a la petición: {{text}}"
+    },
+    "frame": {
+      "models_one": "{{count}} modelo",
+      "models_other": "{{count}} modelos",
+      "parallel_one": "{{count}} modelo en paralelo",
+      "parallel_other": "{{count}} modelos en paralelo",
+      "mixChip_one": "Mezcla · {{count}} modelo",
+      "mixChip_other": "Mezcla · {{count}} modelos",
+      "synthesis": "Síntesis",
+      "otherProposal": "Otra propuesta",
+      "seeProposal": "Ver propuesta",
+      "hideProposal": "Ocultar propuesta",
+      "chosen": "Elegida",
+      "votedFor": "Votó por {{name}}",
+      "risk": "Riesgo:",
+      "improvement": "Mejora pedida:",
+      "memberFailed": "No respondió",
+      "memberWaiting": "Respondiendo…",
+      "synthesizedBy": "Sintetizada por {{model}}"
+    },
+    "council": {
+      "voteLabel": "Votación",
+      "vote": {
+        "winner": "Base elegida",
+        "for": "A favor",
+        "changed": "Cambió su voto",
+        "against": "En contra"
+      },
+      "thinking": "Preparando su propuesta…",
+      "winner": "Propuesta ganadora",
+      "others": "Otras propuestas",
+      "votes_one": "{{count}} voto",
+      "votes_other": "{{count}} votos",
+      "rondaAria": "La Ronda: asientos y votos del Consejo",
+      "rondaClosed": "Votación cerrada · {{for}} de {{total}}",
+      "rondaFailed": "No completó su propuesta",
+      "seeDeliberation": "Ver cómo deliberó el consejo",
+      "votedForSr": "{{voter}} votó por la propuesta de {{author}}"
+    },
+    "empty": {
+      "srTitle": "Nueva mesa",
+      "title": "¿Qué hacemos hoy?",
+      "titleNamed": "¿Qué hacemos hoy, {{name}}?"
+    },
+    "skipToContent": "Saltar al contenido",
+    "mesa": {
+      "results": "Resultados de esta mesa"
+    },
+    "error": {
+      "title": "No se pudo completar",
+      "titleNamed": "No se pudo completar: {{name}}",
+      "kind": {
+        "timeout": "La herramienta tardó demasiado y se cortó.",
+        "rateLimit": "El proveedor está limitando las solicitudes. Espera un momento y reintenta.",
+        "quota": "Se alcanzó un límite de tamaño o de espacio.",
+        "auth": "La clave o el acceso no son válidos. Revisa la conexión en Ajustes.",
+        "notConnected": "El servicio no está conectado. Conéctalo en Ajustes → Conectores.",
+        "network": "No se pudo llegar al servicio (problema de red).",
+        "tooLong": "El contenido era demasiado largo para hacerlo de una vez.",
+        "invalid": "Los datos que preparó el agente no eran válidos.",
+        "gaveUp": "Falló varias veces seguidas, así que el agente dejó de intentarlo.",
+        "stopped": "Se detuvo antes de terminar.",
+        "generic": "Algo falló dentro de la herramienta.",
+        "cutOff": "El modelo dejó la instrucción a medias. Reintenta o elige otro modelo.",
+        "searchBusy": "Los buscadores no respondieron en ese momento. Reintenta en un rato."
+      },
+      "attempts_one": "Se intentó {{count}} vez",
+      "attempts_other": "Se intentó {{count}} veces",
+      "retry": "Reintentar",
+      "detail": "Detalles",
+      "noReply": "Este pedido se quedó sin respuesta.",
+      "retriedOk_one": "Salió después de {{count}} intento fallido",
+      "retriedOk_other": "Salió después de {{count}} intentos fallidos",
+      "recovered": "Un paso no salió y el agente siguió por otro camino.",
+      "searchUnavailable": "No se pudo buscar en la web en ese momento; la respuesta usa lo que el modelo ya sabe."
+    },
+    "ask": {
+      "replyingTo": "Respondiendo a: {{question}}",
+      "asked": "Te preguntó:",
+      "youAnswered": "Respondiste:",
+      "writeOther": "Escribir otra respuesta…",
+      "backToOptions": "Volver a las opciones",
+      "sendPicked_one": "Enviar {{count}} opción",
+      "sendPicked_other": "Enviar {{count}} opciones",
+      "choices": "Respuestas posibles",
+      "formLabel_one": "{{count}} pregunta del agente",
+      "formLabel_other": "{{count}} preguntas del agente",
+      "sendAnswers": "Enviar respuestas",
+      "answeredOf": "{{done}} de {{total}} · en blanco = sin preferencia",
+      "askedCount_one": "{{count}} dato",
+      "askedCount_other": "{{count}} datos",
+      "noPreference": "sin preferencia",
+      "typeAnswer": "Escribe tu respuesta"
+    },
+    "mesas": {
+      "filters": "Filtros",
+      "filter": {
+        "all": "Todas",
+        "files": "Con archivos",
+        "needs": "Te necesitan",
+        "mode": "Por modo"
+      },
+      "state": {
+        "running": "Trabajando",
+        "needs": "Te necesita",
+        "failed": "No se completó",
+        "done": "Lista"
+      },
+      "noMatch": "Ninguna mesa coincide.",
+      "when": {
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "week": "Esta semana",
+        "earlier": "Antes"
+      },
+      "nothingYet": "Sin resultados todavía",
+      "searchFailed": "No se pudo buscar en tus mesas.",
+      "clear": "Ver todas",
+      "count_one": "{{count}} mesa",
+      "count_other": "{{count}} mesas",
+      "onlyChat": "Solo conversación"
+    },
+    "file": {
+      "versions_one": "{{count}} versión",
+      "versions_other": "{{count}} versiones · esta es la última",
+      "drafting": "Redactando {{name}}…"
+    },
+    "tool": {
+      "listFiles": "Busqué en tus archivos",
+      "listFilesMesa": "Revisé los archivos de esta mesa",
+      "readFile": "Leí {{name}}",
+      "readFiles_one": "Leí {{name}} y {{count}} más",
+      "readFiles_other": "Leí {{name}} y {{count}} más",
+      "readFileUnnamed_one": "Leí un archivo",
+      "readFileUnnamed_other": "Leí {{count}} archivos",
+      "browse": "Usé el navegador"
+    },
+    "activity": {
+      "thinking": "Pensando",
+      "writing": "Escribiendo la respuesta",
+      "web_search": "Buscando fuentes",
+      "run_python": "Ejecutando el análisis",
+      "run_pythonFile": "Analizando {{name}}",
+      "create_file": "Redactando {{name}}",
+      "create_fileUnnamed": "Redactando el documento",
+      "read_file": "Leyendo {{name}}",
+      "read_fileUnnamed": "Leyendo el archivo",
+      "list_files": "Revisando tus archivos",
+      "create_reminder": "Programando el recordatorio",
+      "create_note": "Guardando la nota",
+      "list_calendar_events": "Revisando tu calendario",
+      "create_calendar_event": "Creando el evento",
+      "read_email": "Leyendo tu correo",
+      "agenda_list": "Revisando tu agenda",
+      "agenda_free_slots": "Buscando huecos libres",
+      "agenda_create_event": "Agendando",
+      "agenda_update_event": "Cambiando el evento",
+      "agenda_cancel_event": "Cancelando el evento",
+      "task_add": "Agregando a tu lista",
+      "task_list": "Revisando tus tareas",
+      "task_complete": "Marcando como hecha",
+      "task_update": "Actualizando la tarea",
+      "update_reminder": "Cambiando el recordatorio",
+      "snooze_reminder": "Posponiendo el recordatorio",
+      "ask_user": "Preparando una pregunta",
+      "approval": "Esperando tu permiso",
+      "tool": "Usando {{name}}",
+      "council": "El Consejo delibera",
+      "mix": "Combinando las respuestas",
+      "label": "Actividad en curso",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "contact_find": "Buscando en tus contactos",
+      "contact_upsert": "Guardando el contacto",
+      "update_note": "Editando la nota",
+      "search_notes": "Buscando en tus notas",
+      "browse": "Usando el navegador",
+      "browseTo": "Navegando en {{site}}",
+      "browseOn": "En {{site}}",
+      "browseRead": "Leyendo la página",
+      "browseFinish": "Cerrando el navegador"
+    },
+    "pyout": {
+      "images_one": "Revisó {{count}} imagen",
+      "images_other": "Revisó {{count}} imágenes",
+      "files_one": "Revisó {{count}} archivo",
+      "files_other": "Revisó {{count}} archivos",
+      "links_one": "Encontró {{count}} enlace",
+      "links_other": "Encontró {{count}} enlaces",
+      "show": "Ver salida",
+      "result": "Resultado"
+    },
+    "seat": {
+      "teamAria": "Un equipo de agentes que planifica, diseña, construye y verifica",
+      "menu": "Modelos en la mesa",
+      "choose": "Elegir modelos",
+      "seated": "Sentados",
+      "autoPick": "Los elige el modo; siéntalos tú para fijarlos",
+      "remove": "Quitar a {{name}} de la mesa",
+      "removeShort": "Quitar",
+      "open": "Sentar modelos en la mesa…",
+      "openMany": "Sentar varios modelos…",
+      "title": "Sentar modelos en la mesa",
+      "desc": "Arrastra un modelo a la mesa, o elígelo y pulsa Enter; Suprimir lo quita. Un modelo puede sentarse más de una vez. Con dos o más asientos, eliges cómo trabajan.",
+      "ring_one": "Mesa con {{count}} modelo",
+      "ring_other": "Mesa con {{count}} modelos",
+      "atTable": "{{count}} en la mesa",
+      "mixOrCouncil": "Mezcla o Consejo",
+      "seatAria": "{{name}}, sentado. Suprimir lo quita",
+      "seatTitle": "{{name}}: arrástralo fuera para quitarlo",
+      "dropToSeat": "Suelta para sentar a {{name}}",
+      "yours": "Tus modelos",
+      "how": "Hay {{count}} modelos en la mesa. ¿Cómo trabajan?",
+      "howLine": {
+        "mixin": "combinan lo mejor",
+        "council": "debaten y votan"
+      },
+      "costNote": "Varios modelos: más lento y más tokens. Quita un asiento para volver a Único.",
+      "councilNeeds": "El Consejo necesita al menos dos asientos (pueden ser el mismo modelo).",
+      "oneHint": "Con un solo modelo la mesa es Único con {{name}}.",
+      "noneHint": "Sin modelos sentados, Roundtable elige uno para cada pedido.",
+      "useOne": "Usar solo {{name}}",
+      "useAuto": "Volver a Automático",
+      "seatedOne": "{{name}} se sentó en la mesa",
+      "removedOne": "{{name}} dejó la mesa",
+      "seatAgain": "Sentar otra vez",
+      "seatAgainAria": "Sentar a {{name}} otra vez",
+      "seatAgainHint": "Otro asiento para el mismo modelo: en el Consejo opina desde otro ángulo; en Mezcla responde por su cuenta.",
+      "seatedAgain": "{{name}} se sentó otra vez",
+      "count_one": "{{count}} asiento",
+      "count_other": "{{count}} asientos",
+      "team": "Equipo de agentes"
+    },
+    "tabs": {
+      "label": "Mesas abiertas",
+      "untitled": "Mesa sin título",
+      "close": "Cerrar «{{title}}»",
+      "closeShort": "Cerrar (sigue trabajando si estaba en curso)",
+      "dropHere": "Soltar para llevarlo a «{{title}}»",
+      "more_one": "{{count}} mesa más: Todas las mesas",
+      "more_other": "{{count}} mesas más: Todas las mesas",
+      "new": "Nueva mesa",
+      "prev": "Mesa anterior",
+      "next": "Mesa siguiente",
+      "position": "{{n}} de {{total}}"
+    },
+    "overview": {
+      "title": "Todas las mesas",
+      "sub_one": "{{count}} abierta · arrastra para ordenar, × para cerrar",
+      "sub_other": "{{count}} abiertas · arrastra para ordenar, × para cerrar",
+      "keys": {
+        "move": "moverte",
+        "reorder": "reordenar",
+        "close": "cerrar",
+        "open": "abrir"
+      },
+      "back": "Volver",
+      "empty": "No tienes mesas abiertas. Abre una desde Mesas ({{key}}) o empieza una nueva.",
+      "dropToClose": "Suelta una mesa aquí para cerrarla · sigue en Mesas ({{key}})"
+    },
+    "strip": {
+      "move": "Mover mesa",
+      "moveTitle": "Arrastra para mover ({{mod}}⇧← / →)",
+      "minimize": "Minimizar",
+      "close": "Cerrar mesa",
+      "closeShort": "Cerrar"
+    },
+    "move": {
+      "to": "Mover a…",
+      "toAria": "Mover {{label}} a otra mesa",
+      "title": "Llevar {{label}} a…",
+      "brought": "Trajiste {{label}} desde «{{from}}»",
+      "dropBrought": "Quitar lo que trajiste",
+      "what": {
+        "note": "la nota «{{title}}»",
+        "research": "la investigación «{{title}}»",
+        "analysis": "el resultado del análisis",
+        "reminder": "el recordatorio «{{title}}»",
+        "result": "«{{title}}»",
+        "answer": "la respuesta de {{model}}"
+      }
+    },
+    "receipt": {
+      "aria": "Recibo de la tarea",
+      "show": "Ver el recibo",
+      "hide": "Ocultar el recibo",
+      "models_one": "{{count}} modelo",
+      "models_other": "{{count}} modelos",
+      "tokens": "{{n}} tokens",
+      "approx": "≈ {{v}}",
+      "below": "< {{v}}",
+      "local": "local",
+      "model": "Modelo",
+      "in": "Entrada",
+      "out": "Salida",
+      "cost": "Costo estimado",
+      "total": "Total",
+      "tools": "Herramientas",
+      "steps": "Pasos",
+      "duration": "Tiempo",
+      "noTools": "Ninguna",
+      "note": "Tokens de entrada y salida; el costo es una estimación con los precios públicos de cada modelo.",
+      "howTitle": "Cómo se hizo",
+      "howOpen": "Ver cómo se hizo",
+      "howBack": "Volver a la tarjeta",
+      "howModel": "Modelo",
+      "howTool": "Herramienta",
+      "howSources": "Fuentes",
+      "howTime": "Tiempo",
+      "howCostLabel": "Costo de la tarea",
+      "howCost": "{{cost}} · {{tokens}} tokens",
+      "howCode": "Ver el código de esta herramienta",
+      "tool": {
+        "create_file": "Redacté {{name}}",
+        "create_fileUnnamed": "Redacté un documento",
+        "create_reminder": "Programé un recordatorio",
+        "create_note": "Guardé una nota",
+        "list_calendar_events": "Revisé tu calendario",
+        "create_calendar_event": "Creé un evento",
+        "read_email": "Leí tu correo",
+        "browse": "Navegué en {{site}}",
+        "browseAny": "Usé el navegador"
+      },
+      "underSecond": "menos de 1 s"
+    },
+    "imagine": {
+      "modeLine": "Imagine · equipo de agentes",
+      "incognitoOff": "No disponible en incógnito: publica algo duradero.",
+      "role": {
+        "plan": "Planifica",
+        "design": "Diseña",
+        "build": "Construye",
+        "review": "Revisa",
+        "publish": "Publica"
+      },
+      "verb": {
+        "plan": "Planificando",
+        "design": "Diseñando",
+        "build": "Construyendo",
+        "review": "Revisando",
+        "publish": "Publicando",
+        "fixing": "Corrigiendo"
+      },
+      "seat": {
+        "run": "Trabajando",
+        "done": "Hecho",
+        "wait": "Espera",
+        "fail": "Falló",
+        "ask": "Te pregunta"
+      },
+      "team": {
+        "label": "Equipo de agentes",
+        "done": "Listo",
+        "doneMeta": "Equipo de agentes · {{time}}",
+        "failed": "No se completó",
+        "failedMeta": "Falló {{role}}",
+        "stopped": "Detenido",
+        "round": "Revisión {{n}} de {{total}}",
+        "progress": "{{at}} de 5 · {{time}}",
+        "returned_one": "↺ Revisa devolvió {{count}} cambio a Construye",
+        "returned_other": "↺ Revisa devolvió {{count}} cambios a Construye",
+        "asking": "Te necesita",
+        "askingMeta": "Pregunta de {{role}}"
+      },
+      "preview": {
+        "label": "Vista previa",
+        "live": "En vivo · v{{n}}",
+        "version": "v{{n}}",
+        "blank": "vista previa",
+        "frameTitle": "Vista previa de {{title}}",
+        "waiting": "La vista previa aparece con la primera versión.",
+        "changed": "{{role}} {{change}} · {{ago}}",
+        "ago": "hace {{s}} s",
+        "where": "Vista previa · se actualiza con cada cambio",
+        "open": "Abrir en otra pestaña"
+      },
+      "publish": {
+        "askTitle": "El equipo quiere publicar tu app",
+        "askMeta": "Imagine · versión {{n}}",
+        "askWants": "Publicar en {{address}}. Cualquiera con el enlace podrá verla.",
+        "args": "Argumentos",
+        "replaces": "Reemplaza la versión publicada.",
+        "error": "No se pudo completar. Inténtalo de nuevo.",
+        "deny": "Denegar",
+        "allow": "Publicar",
+        "note": "Publicar y conectar un repo siempre se piden."
+      },
+      "published": {
+        "label": "Publicado",
+        "notYet": "Sin publicar",
+        "notYetBody": "Elige una versión para publicarla; nada se publica sin tu permiso.",
+        "when": "{{when}} · versión {{n}}",
+        "versions": "Versiones",
+        "current": "actual",
+        "restore": "Restaurar",
+        "publish": "Publicar",
+        "noChange": "Sin descripción",
+        "open": "Abrir",
+        "copy": "Copiar enlace",
+        "copied": "Copiado",
+        "unpublish": "Despublicar",
+        "offBody": "Publicar no está disponible en esta instancia. Guarda la app en tu directorio o expórtala. Se activa con IMAGINE_PUBLISH_DOMAIN."
+      },
+      "save": {
+        "action": "Guardar en mi directorio",
+        "done": "Guardada en {{path}}.",
+        "downloaded": "No tienes una computadora disponible: descargamos la app en un .zip.",
+        "error": "No se pudo guardar. Inténtalo de nuevo."
+      },
+      "github": {
+        "title": "Exportar el código",
+        "body_one": "{{count}} archivo · Descarga el proyecto en un .zip con su README, listo para tu repositorio. El código es tuyo.",
+        "body_other": "{{count}} archivos · Descarga el proyecto en un .zip con su README, listo para tu repositorio. El código es tuyo.",
+        "export": "Exportar",
+        "error": "No se pudo exportar. Inténtalo de nuevo.",
+        "connectNext": "Conectar un repo de GitHub llegará pronto, y también pedirá tu permiso."
+      },
+      "fail": {
+        "body": "{{role}} no pudo completar su paso. Reintenta o pídeme otro enfoque.",
+        "bodyKept": "{{role}} no pudo completar su paso. Reintenta o pídeme otro enfoque; la versión {{n}} sigue en la vista previa."
+      },
+      "receipt": {
+        "steps_one": "paso",
+        "steps_other": "pasos",
+        "agents_one": "agente",
+        "agents_other": "agentes",
+        "reviews_one": "ronda de ajustes",
+        "reviews_other": "rondas de ajustes",
+        "files_one": "archivo",
+        "files_other": "archivos"
+      },
+      "followUp": {
+        "queued": "El equipo lo toma en el siguiente paso",
+        "taken": "Lo tomó {{role}}",
+        "failed": "No se pudo enviar al equipo. Inténtalo de nuevo."
+      },
+      "limits": {
+        "computer": "El código de servidor corre en tu computadora · {{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB disco.",
+        "computerHours": "{{used}} de {{limit}} horas este mes"
+      },
+      "ask": {
+        "waiting": "Esperando tu respuesta",
+        "defaulted": "Sin respuesta: el equipo eligió lo más razonable",
+        "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo."
+      },
+      "checks": {
+        "label": "Revisa · lo que comprobó",
+        "good": "Todo verificado",
+        "failing_one": "{{count}} cosa por corregir",
+        "failing_other": "{{count}} cosas por corregir",
+        "unknown_one": "{{count}} cosa sin verificar",
+        "unknown_other": "{{count}} cosas sin verificar",
+        "passed_one": "{{count}} comprobación superada",
+        "passed_other": "{{count}} comprobaciones superadas",
+        "round0": "corrigió fallos antes de revisar",
+        "tokens": "Tokens de diseño en el CSS: {{pct}} %",
+        "state": {
+          "pass": "superada",
+          "fail": "por corregir",
+          "unknown": "sin verificar"
+        },
+        "group": {
+          "static": "Código",
+          "tokens": "Diseño",
+          "runtime": "En ejecución",
+          "selftest": "Autoprueba",
+          "review": "Revisa"
+        }
+      },
+      "assumptions": {
+        "count_one": "{{count}} supuesto",
+        "count_other": "{{count}} supuestos",
+        "high": "conviene revisarlo",
+        "how": "El equipo lo eligió sin preguntarte. Si algo no va, dilo y lo cambia."
+      },
+      "decided": {
+        "label": "Decidí por ti",
+        "choice": "Decidí: {{choice}}",
+        "change": "Cambiar la decisión",
+        "changeText": "Cambia la decisión «{{question}}»: usa «{{option}}».",
+        "changeTo": "Cambiar a:",
+        "sent": "Se lo dije al equipo.",
+        "failed": "No se pudo enviar. Inténtalo de nuevo."
+      },
+      "askOnly": {
+        "label": "Solo preguntar",
+        "body": "Pregunta sobre el proyecto sin cambiar nada: no crea una versión ni usa tiempo de computadora.",
+        "placeholder": "Pregunta algo sobre la app…",
+        "send": "Preguntar",
+        "busy": "Pensando…",
+        "error": "No se pudo responder. Inténtalo de nuevo."
+      },
+      "decide": {
+        "label": "Decídelo tú",
+        "body": "El equipo no te pregunta: elige lo más razonable y te dice qué decidió."
+      }
+    },
+    "factory": {
+      "modeLine": "Imagine · equipo de {{count}}",
+      "role": {
+        "product": "Producto",
+        "requirements": "Requisitos",
+        "research": "Investigación",
+        "architect": "Arquitectura",
+        "uxui": "Diseño",
+        "data": "Datos",
+        "backend": "Backend",
+        "frontend": "Frontend",
+        "native": "Móvil",
+        "integrations": "Integraciones",
+        "qa": "QA",
+        "security": "Seguridad",
+        "performance": "Rendimiento",
+        "reviewer": "Revisión",
+        "devops": "DevOps",
+        "docs": "Documentación",
+        "release": "Lanzamiento",
+        "auditor": "Auditoría"
+      },
+      "member": {
+        "waiting": "Espera",
+        "working": "Trabajando",
+        "done": "Listo",
+        "failed": "Falló",
+        "blocked": "Bloqueado"
+      },
+      "run": {
+        "planning": "Planificando",
+        "running": "Trabajando",
+        "paused": "En pausa",
+        "awaiting_approval": "Te necesita",
+        "done": "Listo",
+        "failed": "No se completó",
+        "cancelled": "Detenido",
+        "budget_exhausted": "Presupuesto agotado"
+      },
+      "activity": {
+        "planning": "Armando el equipo y el plan",
+        "working": "{{roles}} trabajando",
+        "waiting": "Espera tu aprobación",
+        "idle": "Trabajando"
+      },
+      "team": {
+        "label": "Equipo · {{count}}",
+        "progress": "{{done}} de {{total}} tareas"
+      },
+      "budget": {
+        "label": "Presupuesto",
+        "tokens": "Tokens",
+        "time": "Tiempo",
+        "of": "{{used}} de {{max}}",
+        "minutes": "{{used}} de {{max}} min",
+        "spent": "Presupuesto agotado",
+        "raise": "Ampliar a {{tokens}} · {{minutes}} min y seguir",
+        "raised": "Límite ampliado · el equipo sigue",
+        "error": "No se pudo ampliar. Inténtalo otra vez."
+      },
+      "approval": {
+        "title": {
+          "publish": "¿Publico la app?",
+          "deploy": "¿Despliego la app?",
+          "destructive": "¿Ejecuto este paso destructivo?",
+          "secret": "¿Uso este secreto?"
+        },
+        "allow": "Aprobar",
+        "deny": "Rechazar",
+        "approved": "Aprobado · el equipo sigue",
+        "declined": "Rechazado · ese paso se omite",
+        "error": "No se pudo enviar. Inténtalo otra vez."
+      },
+      "preview": {
+        "label": "App en vivo",
+        "live": "En vivo",
+        "device": "Tamaño de la vista",
+        "desktop": "Escritorio",
+        "mobile": "Móvil",
+        "frameTitle": "App en vivo: {{title}}",
+        "open": "Abrir en otra pestaña",
+        "failed": "No se pudo abrir la app. Tu computadora puede estar dormida."
+      },
+      "plan": {
+        "label": "Plan",
+        "planning": "Armando el plan",
+        "meta": "{{done}} de {{total}} listas",
+        "corrections_one": "{{count}} ronda de corrección",
+        "corrections_other": "{{count}} rondas de corrección",
+        "show": "Ver plan",
+        "hide": "Ocultar plan"
+      },
+      "stage": {
+        "discovery": "Descubrimiento",
+        "design": "Diseño",
+        "build": "Construcción",
+        "verify": "Verificación",
+        "deliver": "Entrega"
+      },
+      "task": {
+        "pending": "En espera",
+        "running": "Trabajando",
+        "verifying": "Verificando",
+        "done": "Lista",
+        "failed": "Falló",
+        "blocked": "Bloqueada",
+        "awaiting_approval": "Tu aprobación",
+        "skipped": "Omitida",
+        "cancelled": "Detenida"
+      },
+      "mark": {
+        "ok": "cumple",
+        "fail": "no cumple",
+        "wait": "sin verificar"
+      },
+      "criteria": "{{ok}} de {{total}} criterios cumplidos",
+      "noCriteria": "Sin criterios de aceptación.",
+      "retries": "Correcciones",
+      "first": "Primera vez",
+      "round": "Corrección {{n}}",
+      "parallel_one": "{{count}} tarea en paralelo",
+      "parallel_other": "{{count}} tareas en paralelo",
+      "evidence": {
+        "shot": "Captura de la app",
+        "output": "Ver salida"
+      },
+      "gate": {
+        "q": "¿Cumple los criterios de calidad?",
+        "no": "No: corregir y volver a probar",
+        "yes": "Sí: aprobar la entrega",
+        "rounds_one": "{{count}} vuelta",
+        "rounds_other": "{{count}} vueltas",
+        "open": "Verificando",
+        "passed": "Cumple",
+        "failed": "No cumple",
+        "line": {
+          "open": "Control de calidad: pendiente",
+          "passed": "Control de calidad: aprobado",
+          "failed": "Control de calidad: no pasó"
+        }
+      },
+      "control": {
+        "pause": "Pausar",
+        "resume": "Reanudar"
+      },
+      "noComputer": {
+        "title": "El equipo necesita una computadora para construir.",
+        "go": "Activarla en Ajustes → Computadora"
+      },
+      "thread": {
+        "team_one": "Armé un equipo de {{count}}: {{roles}}.",
+        "team_other": "Armé un equipo de {{count}}: {{roles}}.",
+        "fixing": "{{role}} está corrigiendo su parte.",
+        "fixingWhy": "{{role}} está corrigiendo:",
+        "shotAlt": "Captura de la app",
+        "needsYou": "Acción requerida",
+        "done": "Listo: tu app está construida y probada ({{count}} tareas).",
+        "inProgress": "En curso · {{done}} de {{total}}",
+        "agents_one": "{{names}} trabaja en tu computadora.",
+        "agents_other": "{{names}} trabajan en tu computadora.",
+        "more_one": "y {{count}} más",
+        "more_other": "y {{count}} más",
+        "found_one": "{{role}} encontró un problema:",
+        "found_other": "{{role}} encontró {{count}} problemas:",
+        "fixingFound_one": "{{role}} ya está corrigiendo.",
+        "fixingFound_other": "{{role}} ya están corrigiendo."
+      },
+      "crit": {
+        "builds": "Compila sin errores",
+        "e2e": "Las pruebas de punta a punta pasan",
+        "tests": "Las pruebas pasan",
+        "lint": "El código pasa la revisión automática",
+        "runs": "{{cmd}} funciona",
+        "opens": "La app abre",
+        "apiUp": "El servidor responde",
+        "answers": "{{path}} responde",
+        "lookDesktop": "Se ve bien en escritorio",
+        "lookMobile": "Se ve bien en el teléfono",
+        "exists": "Está {{file}}",
+        "contains": "{{file}} incluye {{what}}"
+      },
+      "node": {
+        "step": "Escalón {{n}} de {{of}}",
+        "climbed": {
+          "review": "Subió: la revisión encontró errores",
+          "checks": "Subió: las pruebas siguieron en rojo",
+          "stuck": "Subió: no avanzaba",
+          "failed": "Subió: la tarea no se completó"
+        },
+        "done": "Listo",
+        "doneAfter_one": "Listo tras {{count}} corrección",
+        "doneAfter_other": "Listo tras {{count}} correcciones",
+        "found_one": "Encontró un problema",
+        "found_other": "Encontró {{count}} problemas",
+        "next": "En espera",
+        "approval": "Espera tu aprobación",
+        "blocked": "Detenida",
+        "secs_one": "{{count}} s",
+        "secs_other": "{{count}} s",
+        "mins_one": "{{count}} min",
+        "mins_other": "{{count}} min",
+        "steps_one": "{{count}} paso",
+        "steps_other": "{{count}} pasos",
+        "tokens": "{{n}} tokens"
+      },
+      "doing": {
+        "write": "Escribiendo",
+        "read": "Leyendo",
+        "run": "Ejecutando",
+        "server": "Arrancando la app",
+        "look": "Mirando la app",
+        "think": "Pensando"
+      },
+      "graph": {
+        "label": "El equipo trabajando",
+        "request": "Pedido",
+        "valid_one": "Plan revisado · {{count}} tarea",
+        "valid_other": "Plan revisado · {{count}} tareas",
+        "cycle": "El plan tiene un ciclo"
+      },
+      "panel": {
+        "close": "Cerrar y ver la app"
+      }
+    },
+    "browser": {
+      "tag": "Navegador",
+      "label": "Navegador en {{site}}",
+      "live": "En vivo",
+      "needs": "Te necesita",
+      "working": "Trabajando en el sitio",
+      "step": "Paso {{n}} de {{total}}",
+      "where": "en la computadora en la nube",
+      "whereLong": "En la computadora en la nube",
+      "blank": "abriendo…",
+      "opening": "Abriendo el navegador…",
+      "shotAlt": "Captura de {{site}}",
+      "doneTitle_one": "Listo en {{count}} paso",
+      "doneTitle_other": "Listo en {{count}} pasos",
+      "closedTitle_one": "Navegó {{count}} paso",
+      "closedTitle_other": "Navegó {{count}} pasos",
+      "sessionClosed": "sesión cerrada",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min",
+      "lastShot": "Ver la última captura",
+      "resultTag": "Resultado",
+      "resultFrom": "Visto en {{site}} con el navegador",
+      "fail": {
+        "blocked": "El sitio bloqueó al navegador",
+        "needsUser": "Este paso lo haces tú: pide una contraseña o datos de pago",
+        "limit": "Se acabaron las horas de la computadora de este mes",
+        "busy": "El navegador está ocupado; inténtalo en un momento",
+        "generic": "No se pudo completar en el sitio",
+        "ceiling": "La sesión llegó a su tope de seguridad de varias horas; sigue en un mensaje nuevo"
+      },
+      "approval": {
+        "payment": "El agente quiere pagar",
+        "login": "El agente quiere iniciar sesión",
+        "submit": "El agente quiere enviar un formulario",
+        "personal_data": "El agente quiere escribir tus datos",
+        "where": "Navegador · {{site}}",
+        "cost": "cuesta {{cost}}",
+        "payWarn": "Es un pago: no se puede deshacer desde aquí.",
+        "pay": "Pagar {{cost}}",
+        "note": "Iniciar sesión, enviar un formulario o pagar: siempre se pide."
+      },
+      "modeLine": "Navegador · en la computadora en la nube",
+      "stopHint": "Sin límite de pasos ni de minutos: pulsa «Detener» cuando quieras."
+    }
+  },
+  "agenda": {
+    "tabs": {
+      "today": "Hoy",
+      "agenda": "Agenda",
+      "tasks": "Tareas",
+      "lists": "Listas",
+      "notes": "Notas",
+      "contacts": "Contactos"
+    },
+    "lead": "Tu agenda, tareas, listas, recordatorios, notas y contactos. Todo vive aquí, sin conectar nada. También puedes pedirlo en el chat.",
+    "kind": {
+      "event": "Evento",
+      "task": "Tarea",
+      "reminder": "Recordatorio",
+      "list": "Lista",
+      "birthday": "Cumpleaños"
+    },
+    "allDay": "Todo el día",
+    "today": {
+      "title": "Hoy",
+      "overdue": "Tareas vencidas",
+      "empty": "Nada para hoy.",
+      "emptyHint": "Prueba: «agenda una llamada con Ana mañana a las 10».",
+      "emptyDraft": "Agenda ",
+      "reminders": "Recordatorios",
+      "briefing": "Resumen diario"
+    },
+    "repeat": {
+      "daily": "Cada día",
+      "dailyN": "Cada {{count}} días",
+      "weekly": "Cada semana",
+      "weeklyOn": "Cada {{days}}",
+      "weeklyN": "Cada {{count}} semanas",
+      "weeklyNOn": "Cada {{count}} semanas: {{days}}",
+      "monthly": "Cada mes",
+      "monthlyOn": "Cada mes, el día {{days}}",
+      "monthlyLast": "Cada mes, el último día",
+      "monthlyN": "Cada {{count}} meses",
+      "yearly": "Cada año",
+      "until": "hasta el {{day}}",
+      "times": "{{count}} veces",
+      "none": "No se repite"
+    },
+    "view": {
+      "label": "Vista de la agenda",
+      "week": "Semana",
+      "month": "Mes",
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "today": "Hoy",
+      "more_one": "+{{count}} más",
+      "more_other": "+{{count}} más",
+      "dayEmpty": "Libre",
+      "selected": "Día seleccionado",
+      "loading": "Cargando la agenda…",
+      "gridHint": "Usa las flechas para moverte entre días."
+    },
+    "event": {
+      "new": "Nuevo evento",
+      "title": "Título",
+      "titlePlaceholder": "Reunión con el proveedor",
+      "date": "Fecha",
+      "time": "Hora",
+      "duration": "Duración",
+      "minutes": "{{count}} min",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "allDay": "Todo el día",
+      "repeat": "Repetir",
+      "save": "Guardar evento",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "conflict": "Choca con otro evento a esa hora.",
+      "keepBoth": "Guardar igual",
+      "failed": "No se pudo guardar el evento. Revisa la fecha y la hora.",
+      "actions": "Opciones de {{title}}",
+      "cancelOne": "Cancelar esta vez",
+      "cancelSeries": "Cancelar toda la serie",
+      "cancelEvent": "Cancelar evento",
+      "confirmSeries": "¿Cancelar todas las repeticiones de «{{title}}»?",
+      "confirmYes": "Sí, cancelar la serie",
+      "cancelled": "Evento cancelado.",
+      "moved": "Movido",
+      "cancelFailed": "No se pudo cancelar. Inténtalo otra vez.",
+      "edit": "Editar",
+      "editTitle": "Editar evento",
+      "editAria": "Editar {{title}}",
+      "update": "Guardar cambios",
+      "scope": "Aplicar a",
+      "scopeOne": "Solo esta vez",
+      "scopeSeries": "Toda la serie",
+      "seriesTimeHint": "Para cambiar el día o la hora de toda la serie, pídelo en el chat.",
+      "past": "Esa hora ya pasó. Elige una hora futura.",
+      "saved": "Evento guardado.",
+      "updated": "Cambios guardados."
+    },
+    "tasks": {
+      "add": "Agregar tarea",
+      "addPlaceholder": "Nueva tarea",
+      "addAria": "Agregar una tarea",
+      "due": "Fecha límite",
+      "list": "Lista",
+      "noList": "Sin lista",
+      "groups": {
+        "overdue": "Vencidas",
+        "today": "Hoy",
+        "upcoming": "Próximas",
+        "someday": "Sin fecha",
+        "done": "Hechas"
+      },
+      "check": "Marcar como hecha: {{title}}",
+      "uncheck": "Marcar como pendiente: {{title}}",
+      "delete": "Borrar tarea: {{title}}",
+      "emptyTitle": "Ninguna tarea pendiente",
+      "emptyHint": "Prueba: «agrega pagar la luz para el viernes».",
+      "failed": "No se pudo guardar. Inténtalo otra vez.",
+      "dueToday": "Hoy",
+      "count_one": "{{count}} pendiente",
+      "count_other": "{{count}} pendientes",
+      "emptyDraft": "Agrega a mis tareas: ",
+      "addShort": "Agregar"
+    },
+    "lists": {
+      "new": "Nueva lista",
+      "newPlaceholder": "Nueva lista: Compras, Lecturas…",
+      "create": "Crear lista",
+      "addItem": "Agregar a {{name}}",
+      "addItemPlaceholder": "Agregar elemento",
+      "delete": "Borrar lista",
+      "deleteAria": "Borrar la lista {{name}}",
+      "confirmDelete": "¿Borrar la lista «{{name}}» y sus elementos?",
+      "confirmYes": "Sí, borrar",
+      "emptyTitle": "Todavía no tienes listas",
+      "emptyHint": "Prueba: «agrega pan y leche a compras».",
+      "emptyList": "Lista vacía.",
+      "open": "Abrir {{name}}",
+      "emptyDraft": "Agrega a mi lista de compras: ",
+      "doneCount_one": "{{count}} hecha",
+      "doneCount_other": "{{count}} hechas",
+      "createFailed": "No se pudo crear la lista. Inténtalo otra vez.",
+      "deleteFailed": "No se pudo borrar la lista. Inténtalo otra vez."
+    },
+    "card": {
+      "event": "Evento",
+      "eventMoved": "Evento movido",
+      "conflict": "Choca con {{title}} ({{time}})",
+      "conflictTitle": "No se guardó: choca con otro evento",
+      "task_one": "Tarea",
+      "task_other": "Tareas",
+      "list": "Lista · {{name}}",
+      "newList": "Lista nueva · {{name}}",
+      "openTasks": "Ver en Pendientes",
+      "contact": "Contacto",
+      "contactUpdated": "Contacto actualizado",
+      "noteEdited": "Nota editada",
+      "before": "Antes",
+      "birthday": "Cumpleaños",
+      "birthdayNext_one": "en {{count}} día",
+      "birthdayNext_other": "en {{count}} días",
+      "birthdayToday": "hoy",
+      "openContacts": "Ver en Contactos",
+      "call": "Llamar a {{name}}",
+      "about": "Sobre {{name}}",
+      "turns": "cumple {{count}}"
+    },
+    "tool": {
+      "agenda_list": "Revisé tu agenda",
+      "agenda_free_slots": "Busqué huecos libres en tu agenda",
+      "agenda_cancel_event_one": "Cancelé un evento",
+      "agenda_cancel_event_other": "Cancelé {{count}} eventos",
+      "agenda_create_event": "Agendé un evento",
+      "agenda_update_event": "Moví un evento",
+      "task_add": "Agregué tareas",
+      "task_list": "Revisé tus tareas",
+      "task_complete_one": "Marqué una tarea",
+      "task_complete_other": "Marqué {{count}} tareas",
+      "task_update": "Actualicé una tarea",
+      "update_reminder": "Cambié un recordatorio",
+      "snooze_reminder": "Pospuse un recordatorio",
+      "running": "Revisando tu agenda…",
+      "slots_one": "{{count}} hueco libre",
+      "slots_other": "{{count}} huecos libres",
+      "denied": "No se canceló la serie",
+      "failed": "No se pudo completar",
+      "events_one": "{{count}} evento",
+      "events_other": "{{count}} eventos",
+      "tasks_one": "{{count}} tarea",
+      "tasks_other": "{{count}} tareas",
+      "reminders_one": "{{count}} recordatorio",
+      "reminders_other": "{{count}} recordatorios",
+      "nothing": "nada agendado",
+      "contact_find": "Busqué en tus contactos",
+      "contact_upsert": "Guardé un contacto",
+      "update_note": "Edité una nota",
+      "search_notes": "Busqué en tus notas",
+      "contacts_one": "{{count}} contacto",
+      "contacts_other": "{{count}} contactos",
+      "notes_one": "{{count}} nota",
+      "notes_other": "{{count}} notas",
+      "birthdays_one": "{{count}} cumpleaños",
+      "birthdays_other": "{{count}} cumpleaños",
+      "noContacts": "ninguno coincide",
+      "noNotes": "ninguna coincide"
+    },
+    "approval": {
+      "title": "Confirma antes de borrar",
+      "wants": "El asistente quiere cancelar todas las repeticiones de un evento de tu agenda.",
+      "note": "Se pide cada vez que se borra una serie completa."
+    },
+    "bell": {
+      "today": "Hoy",
+      "empty": "Nada para hoy. Pide algo en el chat o abre Pendientes.",
+      "snooze": "Posponer 10 min",
+      "snoozeAria": "Posponer 10 minutos: {{text}}",
+      "done": "Hecho",
+      "doneAria": "Marcar como hecho: {{text}}",
+      "snoozed": "Pospuesto 10 min"
+    },
+    "birthday": "Cumpleaños de {{name}}",
+    "birthdayTurns": "Cumple {{count}}",
+    "when": {
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "yesterday": "Ayer"
+    },
+    "keep": "No, mantener"
+  },
+  "contacts": {
+    "search": "Buscar contactos",
+    "searchPlaceholder": "Nombre, alias, teléfono o correo",
+    "add": "Nuevo contacto",
+    "name": "Nombre",
+    "aliases": "Alias",
+    "aliasesHint": "Separados por comas, por ejemplo «la jefa»",
+    "phone": "Teléfono",
+    "email": "Correo",
+    "birthday": "Cumpleaños",
+    "birthdayHint": "Día y mes; el año es opcional",
+    "birthdayYear": "Año (opcional)",
+    "notes": "Notas",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "editAria": "Editar a {{name}}",
+    "delete": "Borrar",
+    "deleteAria": "Borrar a {{name}}",
+    "confirmDelete": "¿Borrar a {{name}} de tus contactos? Sus recordatorios se quedan.",
+    "confirmYes": "Borrar",
+    "callAria": "Llamar a {{name}}",
+    "mailAria": "Escribir a {{name}}",
+    "emptyTitle": "Aún no tienes contactos",
+    "emptyHint": "Prueba: «guarda a Marta Pérez, su número es 099 123 4567 y cumple el 12 de noviembre».",
+    "emptyDraft": "Guarda a ",
+    "noMatch": "Nadie coincide con «{{q}}».",
+    "count_one": "{{count}} contacto",
+    "count_other": "{{count}} contactos",
+    "failed": "No se pudo guardar. Revisa los datos e inténtalo otra vez.",
+    "duplicate": "Ya tienes a alguien con ese nombre.",
+    "badBirthday": "Esa fecha no existe.",
+    "upcoming": "Próximos cumpleaños",
+    "month": "Mes",
+    "day": "Día"
+  },
+  "notes": {
+    "search": "Buscar en tus notas",
+    "searchPlaceholder": "Palabras o #etiqueta",
+    "noMatch": "Ninguna nota coincide.",
+    "edit": "Editar",
+    "editAria": "Editar nota: {{text}}",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "content": "Nota",
+    "tags": "Etiquetas",
+    "tagsHint": "Separadas por espacios o comas",
+    "filterTag": "Ver solo #{{tag}}",
+    "clearTag": "Quitar el filtro #{{tag}}",
+    "saveFailed": "No se pudo guardar la nota.",
+    "edited": "editada",
+    "deleteAria": "Borrar nota: {{text}}",
+    "delete": "Borrar"
+  },
+  "brand": {
+    "ring": {
+      "steps_one": "{{done}} de {{count}} paso",
+      "steps_other": "{{done}} de {{count}} pasos"
+    }
+  },
+  "legal": {
+    "privacy": "Privacidad",
+    "terms": "Términos",
+    "privacyLong": "Política de privacidad",
+    "termsLong": "Términos de servicio"
+  },
+  "emailVerify": {
+    "cloudBody": "Confirma tu correo para usar tu computadora en la nube y hacer compras.",
+    "body": "Confirma tu correo para poder recuperar tu cuenta si olvidas la contraseña.",
+    "checkInbox": "Te enviamos un enlace a {{email}}. Si no lo encuentras, pide otro.",
+    "resend": "Reenviar verificación",
+    "sending": "Enviando…",
+    "sent": "Enviado a {{email}}.",
+    "throttled": "Espera un momento antes de pedir otro enlace.",
+    "error": "No se pudo enviar. Inténtalo más tarde.",
+    "alreadyVerified": "Tu correo ya está confirmado.",
+    "orLink": "También puedes vincular Google o GitHub con este mismo correo, más abajo."
+  },
+  "undo": {
+    "deleted": "Borraste «{{text}}».",
+    "undo": "Deshacer",
+    "failed": "No se pudo borrar «{{text}}». Sigue en su lugar."
   }
 }

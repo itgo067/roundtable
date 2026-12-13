@@ -7,7 +7,18 @@ const GAP = 3;
 const CELL_MIN = 12;
 // Display order in the leftmost label column. We pad the first week so that
 // `getUTCDay()` (0 = Sun) maps cleanly: row 0 = Mon, row 6 = Sun.
-const ROW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// 2024-01-01 was a Monday, so +0..+6 days gives Mon..Sun in any locale.
+export function localizedWeekdays(lang: string): string[] {
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' });
+  } catch {
+    fmt = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' });
+  }
+  return Array.from({ length: 7 }, (_, i) =>
+    fmt.format(new Date(Date.UTC(2024, 0, 1 + i))).replace(/\.$/, '')
+  );
+}
 
 interface Props {
   data: HeatmapResponse | null;
@@ -15,15 +26,15 @@ interface Props {
   error?: string | null;
 }
 
-function colorFor(tokens: number, max: number): string {
-  if (tokens <= 0) return 'var(--heat-0, #1a1a1a)';
-  if (max <= 0) return 'var(--heat-0, #1a1a1a)';
+/** Intensity step 0..5 for a day; the colours live in styles/usage.css. */
+export function levelFor(tokens: number, max: number): number {
+  if (tokens <= 0 || max <= 0) return 0;
   const ratio = tokens / max;
-  if (ratio < 0.2) return 'var(--heat-1, #5a2a25)';
-  if (ratio < 0.4) return 'var(--heat-2, #8a3a2e)';
-  if (ratio < 0.6) return 'var(--heat-3, #c44a3a)';
-  if (ratio < 0.8) return 'var(--heat-4, #e85a48)';
-  return 'var(--heat-5, #ff6a55)';
+  if (ratio < 0.2) return 1;
+  if (ratio < 0.4) return 2;
+  if (ratio < 0.6) return 3;
+  if (ratio < 0.8) return 4;
+  return 5;
 }
 
 function formatTokens(n: number): string {
@@ -54,39 +65,35 @@ function groupByWeek(days: HeatmapDay[]): WeekColumn[] {
 }
 
 export function UsageHeatmap({ data, loading, error }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [hover, setHover] = useState<{ day: HeatmapDay; x: number; y: number } | null>(null);
+  // Weekday / month labels follow the UI language (they were hardcoded to
+  // English, so the Spanish dashboard showed "MON", "AUG", ...).
+  const lang = i18n.resolvedLanguage || i18n.language || 'en';
+  const rowLabels = useMemo(() => localizedWeekdays(lang), [lang]);
 
   const weeks = useMemo(() => groupByWeek(data?.days ?? []), [data]);
   const max = data?.peakTokens ?? 0;
 
   if (loading) {
     return (
-      <div
-        className="rounded-2xl p-6"
-        style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      >
-        <div className="text-sm" style={{ color: 'var(--text-3)' }}>
-          {t('usage.heatmap.loading')}
-        </div>
+      <div className="panel panel--pad" role="status" aria-live="polite">
+        <p className="heatmap__msg">{t('usage.heatmap.loading')}</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div
-        className="rounded-2xl p-6"
-        style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      >
-        <div className="text-sm" style={{ color: 'var(--m-rose)' }}>
-          {t('usage.heatmap.error', { error })}
-        </div>
+      <div className="notice" data-tone="danger" role="alert">
+        <span>{t('usage.heatmap.error', { error })}</span>
       </div>
     );
   }
 
-  if (!data) return null;
+  // Nothing to show until there is at least one active day: an all-zero grid
+  // is noise for a new user (the page's empty state explains what comes next).
+  if (!data || !(data.totalTokens > 0) || !(data.activeDays > 0)) return null;
 
   // Render one month label per visible month boundary. We start the label at
   // the first week of each new month — the previous month label sits exactly
@@ -100,27 +107,21 @@ export function UsageHeatmap({ data, loading, error }: Props) {
     seenMonths.add(key);
     monthLabels.push({
       col: idx,
-      label: d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }),
+      label: d.toLocaleString(lang, { month: 'short', timeZone: 'UTC' }),
     });
   });
 
   return (
-    <div
-      className="rounded-2xl p-6"
-      style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      data-testid="usage-heatmap"
-    >
-      <div className="flex items-baseline justify-between mb-4">
-        <h2 className="text-base font-semibold" style={{ color: 'var(--text-1)' }}>
-          {t('usage.heatmap.title')}
-        </h2>
-        <span className="text-xs" style={{ color: 'var(--text-3)' }}>
+    <figure className="panel panel--pad heatmap" data-testid="usage-heatmap">
+      <figcaption className="chart-card__head">
+        <span className="section__title">{t('usage.heatmap.title')}</span>
+        <span className="chart-card__note">
           {t('usage.heatmap.periodLabel', { period: data.period })}
         </span>
-      </div>
+      </figcaption>
 
-      <div className="flex gap-6">
-        <div className="flex-1 min-w-0">
+      <div className="heatmap__layout">
+        <div className="heatmap__scroll">
           <div
             data-testid="usage-heatmap-grid"
             style={{
@@ -138,11 +139,7 @@ export function UsageHeatmap({ data, loading, error }: Props) {
             {weeks.map((_w, idx) => {
               const ml = monthLabels.find((m) => m.col === idx);
               return (
-                <span
-                  key={`month-${idx}`}
-                  className="text-[10px] uppercase tracking-wide"
-                  style={{ height: 14, lineHeight: '14px' }}
-                >
+                <span key={`month-${idx}`} className="heatmap__label heatmap__month">
                   {ml?.label ?? ''}
                 </span>
               );
@@ -150,20 +147,15 @@ export function UsageHeatmap({ data, loading, error }: Props) {
 
             {/* Rows 1..7: Mon..Sun. The first column is the row label, the rest
                 are the actual cells (one per week, ISO Sun=0 .. Sat=6). */}
-            {ROW_LABELS.map((rowLabel, displayRow) => {
+            {rowLabels.map((rowLabel, displayRow) => {
               // displayRow 0..6 = Mon..Sun. We need to look up the matching
               // index inside each week's `days` (which is Sun=0 .. Sat=6).
               const isoDow = (displayRow + 1) % 7; // 0..6, Mon=1
               return (
                 <Fragment key={`row-${rowLabel}`}>
                   <span
-                    className="text-[10px] uppercase tracking-wide"
-                    style={{
-                      color: 'var(--text-3)',
-                      alignSelf: 'center',
-                      height: CELL,
-                      lineHeight: `${CELL}px`,
-                    }}
+                    className="heatmap__label"
+                    style={{ alignSelf: 'center', height: CELL, lineHeight: `${CELL}px` }}
                   >
                     {rowLabel}
                   </span>
@@ -182,6 +174,8 @@ export function UsageHeatmap({ data, loading, error }: Props) {
                         key={day.date}
                         role="button"
                         tabIndex={0}
+                        className="heat-cell"
+                        data-level={levelFor(day.tokens, max)}
                         aria-label={`${day.date}: ${formatTokens(day.tokens)} tokens`}
                         onMouseEnter={(e) => {
                           const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -206,8 +200,6 @@ export function UsageHeatmap({ data, loading, error }: Props) {
                         style={{
                           width: '100%',
                           height: CELL,
-                          borderRadius: 3,
-                          backgroundColor: colorFor(day.tokens, max),
                         }}
                         data-testid={`heatmap-day-${day.date}`}
                       />
@@ -218,27 +210,16 @@ export function UsageHeatmap({ data, loading, error }: Props) {
             })}
           </div>
 
-          <div
-            className="flex items-center gap-2 mt-4 text-[10px] uppercase tracking-wide"
-            style={{ color: 'var(--text-3)' }}
-          >
+          <div className="heatmap__legend" aria-hidden="true">
             <span>{t('usage.heatmap.less')}</span>
-            {[1, 40, 60, 80, 100].map((p, i) => (
-              <span
-                key={i}
-                style={{
-                  width: CELL,
-                  height: CELL,
-                  backgroundColor: colorFor(p, 100),
-                  borderRadius: 3,
-                }}
-              />
+            {[1, 2, 3, 4, 5].map((level) => (
+              <span key={level} className="heat-cell" data-level={level} />
             ))}
             <span>{t('usage.heatmap.more')}</span>
           </div>
         </div>
 
-        <div className="w-44 flex flex-col gap-3 shrink-0">
+        <dl className="heatmap__stats">
           <Stat
             label={t('usage.heatmap.totalLabel')}
             value={formatTokens(data.totalTokens)}
@@ -254,49 +235,38 @@ export function UsageHeatmap({ data, loading, error }: Props) {
             value={String(data.activeDays)}
             testId="heatmap-active-days"
           />
-        </div>
+        </dl>
       </div>
 
       {hover && (
         <div
           role="tooltip"
           data-testid="usage-heatmap-tooltip"
-          className="fixed z-50 px-3 py-2 text-xs rounded-md pointer-events-none"
+          className="fixed z-50 pointer-events-none chart-tip"
           style={{
             left: hover.x,
             top: hover.y - 8,
             transform: 'translate(-50%, -100%)',
-            backgroundColor: 'var(--bg-elevated, #2a2a2a)',
-            color: 'var(--text-1, #fff)',
-            border: '1px solid var(--border)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
             whiteSpace: 'nowrap',
           }}
         >
-          <div className="font-semibold">{hover.day.date}</div>
-          <div>{formatTokens(hover.day.tokens)} tokens</div>
+          <div className="chart-tip__title">{hover.day.date}</div>
+          <div>
+            <span>{formatTokens(hover.day.tokens)}</span> tokens
+          </div>
         </div>
       )}
-    </div>
+    </figure>
   );
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId: string }) {
   return (
-    <div
-      className="rounded-lg p-3"
-      style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-    >
-      <div
-        className="text-2xl font-semibold"
-        style={{ color: 'var(--text-1)' }}
-        data-testid={testId}
-      >
+    <div className="heatmap__stat">
+      <dt className="stat__label">{label}</dt>
+      <dd className="stat__value tnum" data-testid={testId}>
         {value}
-      </div>
-      <div className="text-xs" style={{ color: 'var(--text-3)' }}>
-        {label}
-      </div>
+      </dd>
     </div>
   );
 }

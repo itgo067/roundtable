@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMemory, type MemoryItem } from '../hooks/useMemory';
+import { SectionHead } from './settings/SectionHead';
+import { Icon } from './ui/Icon';
 
 function parseTags(value: string): string[] {
   return value
@@ -9,7 +11,11 @@ function parseTags(value: string): string[] {
     .filter(Boolean);
 }
 
-export function MemorySettingsSection() {
+export function MemorySettingsSection({
+  headingId = 'memory-settings-title',
+}: {
+  headingId?: string;
+}) {
   const { t } = useTranslation();
   const {
     memories,
@@ -67,238 +73,154 @@ export function MemorySettingsSection() {
   };
 
   return (
-    <section className="space-y-5" aria-labelledby="memory-settings-title">
-      <div
-        className="flex items-start justify-between gap-4"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-md)',
-          padding: 20,
-        }}
-      >
-        <div className="min-w-0">
-          <h2
-            id="memory-settings-title"
-            style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)' }}
-          >
-            {t('settings.memory.title')}
-          </h2>
-          <p className="mt-1" style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
-            {t('settings.memory.subtitle')}
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-label={t('settings.memory.title')}
-          aria-checked={memoryEnabled}
-          onClick={() => setMemoryEnabled(!memoryEnabled)}
-          className="relative shrink-0 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-          style={{
-            width: 44,
-            height: 24,
-            backgroundColor: memoryEnabled ? 'var(--accent)' : 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white transition-transform"
-            style={{ left: 2, transform: memoryEnabled ? 'translateX(20px)' : 'translateX(0)' }}
+    <section aria-labelledby={headingId}>
+      <SectionHead
+        id={headingId}
+        title={t('settings.tabs.memory')}
+        description={t('settings.memory.sectionDesc')}
+      />
+
+      <div className="panel settings-block">
+        <div className="row">
+          <div className="row__main">
+            <p className="row__title" id={`${headingId}-switch`}>
+              {t('settings.memory.title')}
+            </p>
+            <p className="row__meta">{t('settings.memory.subtitle')}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-labelledby={`${headingId}-switch`}
+            aria-checked={memoryEnabled}
+            onClick={() => setMemoryEnabled(!memoryEnabled)}
+            className="switch"
           />
-        </button>
+        </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>
-            {t('settings.memory.listTitle')}
-          </h3>
-          <p className="mt-0.5" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-            {t('settings.memory.listSub')}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-app)]"
-          style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
-        >
-          {t('settings.memory.add')}
-        </button>
-      </div>
+      <SectionHead
+        level={3}
+        title={t('settings.memory.listTitle')}
+        description={t('settings.memory.listSub')}
+        actions={
+          !showForm || editingId ? (
+            <button type="button" onClick={openCreate} className="btn-secondary">
+              <Icon name="plus" size={16} />
+              {t('settings.memory.add')}
+            </button>
+          ) : null
+        }
+      />
 
       {showForm && (
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--accent-line)',
-            borderRadius: 'var(--r-md)',
-            padding: 16,
+        <form
+          className="panel panel--pad settings-block settings-form"
+          data-tone="accent"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveMemory();
           }}
         >
-          <label
-            htmlFor="memory-content"
-            className="block text-sm font-medium"
-            style={{ color: 'var(--text-1)' }}
-          >
-            {t('settings.memory.content')}
-          </label>
-          <textarea
-            id="memory-content"
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            rows={3}
-            maxLength={2_000}
-            className="mt-2 w-full resize-y rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            style={{
-              backgroundColor: 'var(--bg-input)',
-              border: '1px solid var(--border)',
-              color: 'var(--text-1)',
-            }}
-          />
-
-          <label
-            htmlFor="memory-tags"
-            className="mt-3 block text-sm font-medium"
-            style={{ color: 'var(--text-1)' }}
-          >
-            {t('settings.memory.tags')}
-          </label>
-          <input
-            id="memory-tags"
-            value={tags}
-            onChange={(event) => setTags(event.target.value)}
-            placeholder={t('settings.memory.tagsPlaceholder')}
-            className="mt-2 w-full rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            style={{
-              backgroundColor: 'var(--bg-input)',
-              border: '1px solid var(--border)',
-              color: 'var(--text-1)',
-            }}
-          />
-
-          <div className="mt-4 flex items-center gap-2">
-            <button
-              type="button"
-              disabled={saving || !content.trim()}
-              onClick={() => void saveMemory()}
-              className="rounded-lg px-3.5 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-              style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
-            >
+          <div className="field">
+            <label htmlFor="memory-content" className="field__label">
+              {t('settings.memory.content')}
+            </label>
+            <textarea
+              id="memory-content"
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              rows={3}
+              maxLength={2_000}
+              className="input settings-textarea"
+              autoFocus
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="memory-tags" className="field__label">
+              {t('settings.memory.tags')}
+            </label>
+            <input
+              id="memory-tags"
+              value={tags}
+              onChange={(event) => setTags(event.target.value)}
+              placeholder={t('settings.memory.tagsPlaceholder')}
+              className="input"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="submit" disabled={saving || !content.trim()} className="btn-primary">
               {saving
                 ? t('settings.memory.saving')
                 : editingId
                   ? t('settings.memory.saveChanges')
                   : t('settings.memory.save')}
             </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={closeForm}
-              className="rounded-lg px-3.5 py-2 text-sm"
-              style={{ color: 'var(--text-2)', border: '1px solid var(--border)' }}
-            >
+            <button type="button" disabled={saving} onClick={closeForm} className="btn-ghost">
               {t('settings.memory.cancel')}
             </button>
           </div>
-        </div>
+        </form>
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3"
-          style={{
-            borderRadius: 'var(--r-md)',
-            border: '1px solid rgba(208,119,160,0.25)',
-            backgroundColor: 'rgba(208,119,160,0.07)',
-            color: 'var(--m-rose)',
-            padding: '10px 14px',
-            fontSize: 13,
-          }}
-        >
+        <div role="alert" className="notice settings-block" data-tone="danger">
           <span>{error}</span>
-          <button type="button" onClick={refetch} className="font-medium underline">
+          <button type="button" onClick={refetch} className="link-btn">
             {t('settings.memory.retry')}
           </button>
         </div>
       )}
 
       {loading ? (
-        <div role="status" aria-live="polite" style={{ color: 'var(--text-3)', fontSize: 13 }}>
+        <p role="status" aria-live="polite" className="row__meta">
           {t('settings.memory.loading')}
-        </div>
+        </p>
       ) : memories.length === 0 ? (
-        <div
-          className="py-10 text-center"
-          style={{
-            borderRadius: 'var(--r-md)',
-            border: '1px dashed var(--border)',
-            backgroundColor: 'var(--bg-surface)',
-          }}
-        >
-          <p style={{ color: 'var(--text-1)', fontSize: 14, fontWeight: 500 }}>
-            {t('settings.memory.empty')}
-          </p>
-          <p className="mt-1" style={{ color: 'var(--text-3)', fontSize: 13 }}>
-            {t('settings.memory.emptySub')}
-          </p>
+        <div className="empty">
+          <p className="empty__title">{t('settings.memory.empty')}</p>
+          <p className="empty__body">{t('settings.memory.emptySub')}</p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="panel rows" aria-label={t('settings.memory.listTitle')}>
           {memories.map((memory) => (
-            <li
-              key={memory.id}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-md)',
-                padding: 16,
-              }}
-            >
-              <p style={{ color: 'var(--text-1)', fontSize: 14, lineHeight: 1.55 }}>
-                {memory.content}
-              </p>
-              {memory.tags.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {memory.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full px-2 py-0.5 text-[11px]"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        border: '1px solid var(--border)',
-                        color: 'var(--text-3)',
-                      }}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="mt-4 flex items-center gap-3">
+            <li key={memory.id} className="row memory-row">
+              <div className="row__main">
+                <p className="memory-row__text">{memory.content}</p>
+                {memory.tags.length > 0 && (
+                  <div className="memory-row__tags">
+                    {memory.tags.map((tag) => (
+                      <span key={tag} className="chip">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="row__actions">
                 <button
                   type="button"
                   aria-label={t('settings.memory.editAria')}
                   onClick={() => openEdit(memory)}
-                  className="text-xs font-medium"
-                  style={{ color: 'var(--accent-text)' }}
+                  className="icon-btn"
+                  title={t('settings.memory.edit')}
                 >
-                  {t('settings.memory.edit')}
+                  <Icon name="pencil" size={16} />
                 </button>
                 <button
                   type="button"
                   aria-label={t('settings.memory.deleteAria')}
                   disabled={deletingId === memory.id}
                   onClick={() => void deleteMemory(memory.id).catch(() => undefined)}
-                  className="text-xs font-medium disabled:opacity-50"
-                  style={{ color: 'var(--m-rose)' }}
+                  className="icon-btn"
+                  data-tone="danger"
+                  title={
+                    deletingId === memory.id
+                      ? t('settings.memory.deleting')
+                      : t('settings.memory.delete')
+                  }
                 >
-                  {deletingId === memory.id
-                    ? t('settings.memory.deleting')
-                    : t('settings.memory.delete')}
+                  <Icon name="trash" size={16} />
                 </button>
               </div>
             </li>

@@ -18,23 +18,21 @@ describe('isAllowedFile', () => {
     expect(isAllowedFile(mockFile('doc.pdf', 'application/pdf'))).toBe(true);
   });
 
-  it('rejects common non-image, non-pdf types', () => {
+  it('accepts the documents the API can read, by extension', () => {
     expect(
       isAllowedFile(
         mockFile('data.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       )
-    ).toBe(false);
-    expect(
-      isAllowedFile(
-        mockFile(
-          'doc.docx',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        )
-      )
-    ).toBe(false);
-    expect(isAllowedFile(mockFile('notes.txt', 'text/plain'))).toBe(false);
+    ).toBe(true);
+    expect(isAllowedFile(mockFile('doc.docx', ''))).toBe(true);
+    expect(isAllowedFile(mockFile('notes.TXT', 'text/plain'))).toBe(true);
+    expect(isAllowedFile(mockFile('paper.tex', ''))).toBe(true);
+  });
+
+  it('rejects types the API cannot read', () => {
     expect(isAllowedFile(mockFile('archive.zip', 'application/zip'))).toBe(false);
-    expect(isAllowedFile(mockFile('page.html', 'text/html'))).toBe(false);
+    expect(isAllowedFile(mockFile('video.mp4', 'video/mp4'))).toBe(false);
+    expect(isAllowedFile(mockFile('app.exe', 'application/octet-stream'))).toBe(false);
   });
 
   it('rejects files with empty mime type', () => {
@@ -50,12 +48,12 @@ describe('filterAllowedFiles', () => {
       'data.xlsx',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
-    const txt = mockFile('notes.txt', 'text/plain');
+    const zip = mockFile('archive.zip', 'application/zip');
 
-    const result = filterAllowedFiles([pdf, png, xlsx, txt]);
+    const result = filterAllowedFiles([pdf, png, xlsx, zip]);
 
-    expect(result.allowed).toEqual([pdf, png]);
-    expect(result.rejected).toEqual([xlsx, txt]);
+    expect(result.allowed).toEqual([pdf, png, xlsx]);
+    expect(result.rejected).toEqual([zip]);
   });
 
   it('returns empty arrays for an empty input', () => {
@@ -66,13 +64,13 @@ describe('filterAllowedFiles', () => {
 
   it('preserves the order of the input in both arrays', () => {
     const a = mockFile('a.pdf', 'application/pdf');
-    const b = mockFile('b.txt', 'text/plain');
+    const b = mockFile('b.mp3', 'audio/mpeg');
     const c = mockFile('c.png', 'image/png');
     const d = mockFile('d.docx', 'application/msword');
 
     const result = filterAllowedFiles([a, b, c, d]);
-    expect(result.allowed).toEqual([a, c]);
-    expect(result.rejected).toEqual([b, d]);
+    expect(result.allowed).toEqual([a, c, d]);
+    expect(result.rejected).toEqual([b]);
   });
 });
 

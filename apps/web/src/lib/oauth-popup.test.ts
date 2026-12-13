@@ -41,7 +41,7 @@ describe('openOAuthPopup', () => {
       onError,
     });
     expect(result).toBeNull();
-    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/Popup was blocked/));
+    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/blocked the sign-in window/));
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe('openOAuthPopup', () => {
         data: { type: 'oauth-success', token: 'not-a-jwt' },
       })
     );
-    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/invalid token/));
+    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/couldn.t open your session/));
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
@@ -139,7 +139,7 @@ describe('openOAuthPopup', () => {
     openOAuthPopup({ url: '/api/auth/github', onSuccess, onError, timeoutMs: 1000 });
 
     vi.advanceTimersByTime(1000);
-    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/timed out/));
+    expect(onError).toHaveBeenCalledWith(expect.stringMatching(/closed before finishing/));
     expect(onSuccess).not.toHaveBeenCalled();
     expect(popupStub.close).toHaveBeenCalled();
     vi.useRealTimers();

@@ -10,6 +10,16 @@ export interface UserProfile {
   country: string | null;
   timezone: string | null;
   language: string | null;
+  // Email verification and sign-in methods (docs/email.md). Optional: older
+  // API builds do not send them, and the UI then shows no notice.
+  emailVerified?: boolean;
+  hasPassword?: boolean;
+  googleLinked?: boolean;
+  githubLinked?: boolean;
+  /** The instance can send email (verification link, password reset). */
+  emailEnabled?: boolean;
+  /** Cloud edition: the computer and purchases need a verified email. */
+  verificationRequired?: boolean;
 }
 
 export interface UserSession {
@@ -118,6 +128,13 @@ function getSnapshot(): ProfileSnapshot {
  * relies on the access token changing (fingerprint mismatch) to invalidate.
  */
 export function __resetProfileCacheForTests() {
+  cache = null;
+  inFlight = null;
+  notify();
+}
+
+/** Drops the cached profile so every consumer re-fetches (after verifying or linking). */
+export function refreshProfile() {
   cache = null;
   inFlight = null;
   notify();

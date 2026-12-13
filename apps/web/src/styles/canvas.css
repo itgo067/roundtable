@@ -1,0 +1,1212 @@
+/*
+ * The conversation canvas: ONE Mesa frame per conversation (styles/cards.css)
+ * in its own scroll pane, the composer docked at the bottom. Tokens and the brand motion
+ * grammar only: things the agent produces RESOLVE, plan marks POP, the only
+ * perpetual motion is on what is actually running.
+ */
+
+.canvas {
+  --col: var(--column);
+  --frames: 66rem;
+  --aside: 19rem;
+  --gap: 2.5rem;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+/* The conversation column: its own scroll pane over the docked composer. */
+.canvas__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.canvas__scroll {
+  flex: 1;
+  min-height: 0;
+  /* A size container: the Mesa's results column sizes to the pane (cqh). */
+  container-type: size;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.canvas__body {
+  width: 100%;
+  max-width: calc(var(--col) + 2rem);
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+}
+.canvas:not([data-empty]) .canvas__body {
+  max-width: calc(var(--frames) + 3rem);
+}
+@media (min-width: 768px) {
+  .canvas__body {
+    padding-top: 2.5rem;
+  }
+}
+/* «Ir al final»: centered in its row (the home's dock, or the Mesa panel's
+   bottom strip); never floating over content. */
+.jump-end {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+  animation: rt-resolve var(--rt-dur-reveal) var(--rt-ease-out) both;
+}
+.jump-end:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.canvas__notice {
+  margin-bottom: 1rem;
+}
+.canvas__loading {
+  padding: 2rem 0;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.canvas__end {
+  height: 1px;
+  scroll-margin-bottom: 9rem;
+}
+
+/* ---------- Empty: greeting, composer and examples centered as one group
+   (owner, 2026-11-13: the composer at the bottom of an empty page felt off).
+   The pane shrinks to its content and the column centers it with the dock;
+   a long first-run panel still scrolls. ---------- */
+.canvas[data-empty] .canvas__main {
+  justify-content: center;
+}
+.canvas[data-empty] .canvas__scroll {
+  flex: 0 1 auto;
+  container-type: normal;
+}
+.canvas[data-empty] .canvas__body {
+  padding-bottom: 0.5rem;
+}
+.canvas[data-empty] .dock {
+  padding-bottom: 4rem;
+  background: transparent;
+}
+.canvas[data-empty] .hello {
+  padding-bottom: 0.5rem;
+}
+.canvas[data-empty] .canvas__body {
+  display: flex;
+  flex-direction: column;
+}
+.hello {
+  display: grid;
+  justify-items: center;
+  gap: 0.875rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 0 3rem;
+  text-align: center;
+}
+/* A mesa that could not be opened: «Reintentar» and «Ir al inicio» side by side. */
+.hello--actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.hello__title {
+  font-size: clamp(1.875rem, 1.3rem + 1.8vw, 2.625rem);
+  font-weight: var(--rt-weight-strong);
+  line-height: var(--rt-leading-heading);
+  letter-spacing: var(--rt-tracking-heading);
+  text-wrap: balance;
+}
+.hello__body {
+  max-width: 34rem;
+  font-size: var(--rt-text-md);
+  line-height: 1.55;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.hello__examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.hello__example {
+  height: auto !important;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.875rem !important;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill) !important;
+  font-size: var(--rt-text-sm) !important;
+  font-weight: var(--rt-weight-regular) !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  text-align: left;
+  color: var(--text-1) !important;
+  transition:
+    border-color var(--rt-dur-fast) var(--rt-ease-out),
+    background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.hello__example:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-quiet) !important;
+}
+.hello__example:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.connect-panel {
+  margin: 0 auto 2rem;
+  max-width: var(--col);
+}
+
+/* ---------- Exchanges ---------- */
+.exchanges {
+  display: grid;
+  gap: 3rem;
+  padding-bottom: 1rem;
+}
+.exchange {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+/* ---------- «Tú»: the request block ---------- */
+.you {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--rt-radius-md);
+  background: var(--bg-surface);
+}
+.you__who {
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-strong);
+  color: var(--text-3);
+}
+.you__text {
+  font-size: var(--rt-text-md);
+  line-height: 1.5;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The agent's turn ---------- */
+.turn {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.turn__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-height: 1.75rem;
+}
+.turn__meta:empty {
+  display: none;
+}
+.turn__who {
+  gap: 0.4rem !important;
+  border: 1px solid var(--border);
+  background: var(--bg-app) !important;
+}
+.turn__who .dot,
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+.turn__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+}
+.turn__status[data-state='running'] {
+  color: var(--accent-text);
+}
+.turn__status svg {
+  color: var(--accent);
+}
+.turn__stop {
+  margin-left: auto;
+  gap: 0.375rem !important;
+}
+.turn__inline {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.turn__waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+.turn__waiting .rt-spinner {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-width: 1.5px;
+}
+.turn__text {
+  max-width: 68ch;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--text-1);
+}
+/* Streamed text: a soft edge on the newest lines while they arrive. */
+.turn__text[data-streaming] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.75em), rgba(0, 0, 0, 0.35));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.75em), rgba(0, 0, 0, 0.35));
+}
+.msg-actions {
+  margin-top: -0.5rem;
+}
+.tool-lines {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* ---------- The live plan (landing grammar) ---------- */
+.plan {
+  display: grid;
+  gap: 0.625rem;
+}
+.plan__tag {
+  color: var(--text-2) !important;
+}
+.plan__tag svg {
+  color: var(--text-1);
+}
+.plan__count {
+  color: var(--text-3);
+}
+.plan__count::before {
+  content: '·';
+  margin-right: 0.4rem;
+}
+.plan__updating {
+  color: var(--accent-text);
+}
+.plan__steps {
+  display: grid;
+  gap: 0.125rem;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  margin-inline: -0.6rem;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--text-1);
+  transition:
+    background-color var(--rt-dur-reveal) var(--rt-ease-out),
+    color var(--rt-dur-reveal) var(--rt-ease-out);
+}
+.step[data-s='wait'] {
+  color: var(--text-3);
+}
+.step[data-s='run'] {
+  color: var(--accent-text);
+  font-weight: var(--rt-weight-medium);
+}
+.step__mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.step__mark::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+.step__run,
+.step__done {
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.step__run {
+  border: 2px solid var(--accent-line);
+  border-top-color: var(--accent);
+  animation: rt-spin 0.7s linear infinite;
+}
+.step__done {
+  display: grid;
+  place-items: center;
+  background: var(--text-1);
+  color: var(--bg-app);
+  animation: rt-pop var(--rt-dur-reveal) var(--rt-ease-out) both;
+}
+.step__done svg {
+  stroke-width: 3;
+}
+/* A step that was in progress when its turn stopped or paused for the user:
+   still (never spinning), a half-filled ring and a quiet «en pausa». */
+.step[data-s='paused'] {
+  color: var(--text-2);
+}
+.step__paused {
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--text-3) 50%, transparent 50%);
+  background-clip: content-box;
+  padding: 3px;
+}
+/* A step that never happened because its run stopped («detenido»): a dashed
+   empty ring, muted text. */
+.step[data-s='stopped'] {
+  color: var(--text-3);
+}
+.step[data-s='stopped'] .step__mark::before {
+  border-style: dashed;
+  border-color: var(--text-3);
+}
+.step__note {
+  color: var(--text-3);
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+}
+
+/* ---------- Result cards (landing .res) ---------- */
+.res {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+.res[data-state='running'] {
+  border-color: var(--accent-line);
+}
+.res[data-state='failed'] {
+  border-color: var(--danger-line);
+}
+.res[data-state='failed'] .tag svg {
+  color: var(--danger);
+}
+.res .tag {
+  min-width: 0;
+}
+.res__spin {
+  width: 0.875rem !important;
+  height: 0.875rem !important;
+  border-width: 1.5px !important;
+}
+.res__title {
+  font-size: 1rem;
+  font-weight: var(--rt-weight-strong);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.res__when {
+  font-size: 1.375rem;
+  font-weight: var(--rt-weight-strong);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.res__body {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.res__list {
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+.res__list li {
+  display: flex;
+  gap: 0.5rem;
+}
+.res__list li::before {
+  content: '';
+  flex: none;
+  width: 0.3rem;
+  height: 0.3rem;
+  margin-top: 0.55rem;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.res .meta,
+.meta {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.sources .meta {
+  margin-right: 0.25rem;
+}
+.sources__list {
+  display: contents;
+}
+.chip--link {
+  max-width: 12rem;
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.chip--link:hover {
+  background: var(--bg-surface-2);
+  color: var(--text-1);
+}
+.chip--link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.src-n {
+  color: var(--accent-text);
+  font-weight: var(--rt-weight-strong);
+}
+.res--doc {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+}
+.doc__icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 3.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+.doc__text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.doc__name {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 360px) {
+  .res--doc {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .doc__dl {
+    grid-column: 1 / -1;
+  }
+}
+.res--tool {
+  padding: 0.625rem 0.875rem;
+}
+.res--tool > :last-child {
+  margin-bottom: 0;
+}
+
+/* Ask, don't assume: the one detail the agent needs. */
+.ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--rt-radius-md);
+  background: var(--accent-quiet);
+}
+.ask__mark {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  color: var(--accent-text);
+}
+.ask__title {
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-strong);
+  color: var(--text-1);
+}
+.ask__body {
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+
+/* ---------- Council / Mixing model cards (landing .co language) ---------- */
+.co__model {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: var(--rt-text-sm);
+}
+.co__model strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--rt-weight-strong);
+}
+.tally {
+  display: grid;
+  gap: 0.6rem;
+}
+.tally__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+.tally__row.is-win {
+  color: var(--text-1);
+  font-weight: var(--rt-weight-medium);
+}
+.tally__bar {
+  height: 0.4rem;
+  border-radius: var(--r-pill);
+  background: var(--bg-surface-2);
+  overflow: hidden;
+}
+.tally__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--border-strong);
+  transform-origin: left center;
+  animation: tally-grow var(--rt-dur-stream) var(--rt-ease-out) both;
+}
+.is-win .tally__bar span {
+  background: var(--text-1);
+}
+@keyframes tally-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------- The dock: the composer at the bottom ---------- */
+.dock {
+  position: relative;
+  flex: none;
+  z-index: 3;
+  padding: 0.5rem 1rem calc(0.875rem + env(safe-area-inset-bottom));
+  background: var(--bg-app);
+}
+.dock__in {
+  display: grid;
+  gap: 0.625rem;
+  width: 100%;
+  max-width: var(--col);
+  margin: 0 auto;
+}
+.composer {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rt-radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color var(--rt-dur-fast) var(--rt-ease-out),
+    box-shadow var(--rt-dur-fast) var(--rt-ease-out);
+}
+.composer:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 3px var(--accent-quiet);
+}
+.composer[data-dragging='true'] {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: var(--accent-quiet);
+}
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0;
+}
+.composer__input {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  max-height: 14rem;
+  padding: 0.95rem 1.1rem 0.35rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: none;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--text-1);
+  field-sizing: content;
+}
+.composer__input:focus,
+.composer__input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.composer__input::placeholder {
+  color: var(--text-3);
+}
+.composer__input:disabled {
+  opacity: 0.6;
+}
+.composer__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+.composer__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  height: 2rem;
+  padding: 0 0.625rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.composer__chip {
+  max-width: 15rem;
+}
+.composer__chip:hover:not(:disabled),
+.composer__chip[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.composer__chip[data-mode]:not([data-mode='single']) svg:first-child {
+  color: var(--accent);
+}
+.composer__chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.composer__chip:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring);
+}
+/* Incognito's one signal: a quiet removable chip (neutral ink on surface). */
+.incog-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.25rem 0 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--bg-surface);
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+  white-space: nowrap;
+  outline: none;
+}
+.incog-chip:not(:has(.incog-chip__x)) {
+  padding-right: 0.6rem;
+}
+.incog-chip > svg {
+  color: var(--text-3);
+}
+.incog-chip__x {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  color: var(--text-3);
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.incog-chip__x:hover {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.incog-chip__x:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* «+»: attach and incognito. */
+.composer__plus {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-2);
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    color var(--rt-dur-fast) var(--rt-ease-out),
+    transform var(--rt-dur-base) var(--rt-ease-out);
+}
+.composer__plus:hover:not(:disabled),
+.composer__plus[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.composer__plus[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+  transition: transform var(--rt-dur-base) var(--rt-ease-out);
+}
+.composer__plus[data-on='true'][aria-expanded='true'] svg {
+  transform: none;
+}
+.composer__plus:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.composer__plus:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring);
+}
+.plus-menu {
+  width: min(20rem, calc(100vw - 16px));
+}
+.plus-menu .menu-option {
+  align-items: center;
+}
+.plus-menu__foot {
+  padding: 0.375rem 0.5rem 0.25rem;
+  border-top: 1px solid var(--border);
+  margin-top: 0.25rem;
+}
+
+/* Stop: the landing's secondary button, with the agent's cobalt ring while
+   it runs. */
+.stop-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.25rem;
+  margin-left: 0.25rem;
+  padding: 0 0.75rem 0 0.625rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-app);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-1);
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    border-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.stop-btn:hover {
+  border-color: var(--text-3);
+  background: var(--bg-surface);
+}
+.stop-btn:active {
+  transform: scale(0.98);
+}
+.stop-btn:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring);
+}
+.stop-btn__mark {
+  /* Ring and square share one box, so the square is always dead centre. */
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+.stop-btn__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-line);
+  border-top-color: var(--accent);
+  animation: rt-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop-btn__ring {
+    animation: none;
+    border-top-color: var(--accent-line);
+  }
+}
+@media (max-width: 479px) {
+  .stop-btn__label {
+    display: none;
+  }
+}
+
+/* Mode suggestion chip, above the composer */
+.dock .suggest {
+  padding: 0 0.25rem;
+}
+
+/* ---------- Composer menus (mode, model) ---------- */
+.menu {
+  padding: 0.375rem !important;
+}
+.mode-menu {
+  width: min(21rem, calc(100vw - 16px));
+}
+.menu__title {
+  padding: 0.375rem 0.5rem 0.5rem;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-3);
+}
+.menu__note {
+  padding: 0.625rem 0.625rem 0.75rem;
+  font-size: var(--rt-text-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.menu-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.5rem;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--text-1);
+  transition: background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.menu-option:hover,
+.menu-option:focus-visible {
+  background: var(--hover);
+  outline: none !important;
+}
+.menu-option:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.menu-option[aria-checked='true'] {
+  background: var(--accent-quiet);
+}
+.menu-option__icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-2);
+}
+.menu-option[aria-checked='true'] .menu-option__icon {
+  border-color: var(--accent-line);
+  background: var(--bg-elevated);
+  color: var(--accent);
+}
+.menu-option__text {
+  display: grid;
+  gap: 0.125rem;
+}
+.menu-option__name {
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+}
+.menu-option__hint {
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.menu-option__check {
+  margin-top: 0.5rem;
+  color: var(--accent-text);
+}
+.switch-track {
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: var(--r-pill);
+  background: var(--bg-surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  /* Same off state as Settings' .switch: a light knob, never an ink dot
+     that reads as «on». */
+  background: var(--rt-bg);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--rt-dur-base) var(--rt-ease-out);
+}
+:root[data-theme='dark'] .switch-track::after {
+  background: var(--text-1);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .switch-track::after {
+    background: var(--text-1);
+  }
+}
+.switch-track[data-on='true'] {
+  background: var(--accent);
+  box-shadow: none;
+}
+.switch-track[data-on='true']::after {
+  transform: translateX(1rem);
+  background: var(--bg-elevated);
+}
+
+/* Expandable detail inside a result card (raw counts, every source). */
+/* A failed step the agent already worked around: history, not an alarm. */
+.res-recovered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  padding: 0.25rem 0.125rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.res-recovered .res__detail {
+  margin-top: 0;
+}
+.res__detail {
+  margin-top: 0.25rem;
+  font-size: var(--rt-text-xs);
+}
+.res__detail summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-3);
+  border-radius: 4px;
+}
+.res__detail summary:hover {
+  color: var(--text-1);
+}
+.res__detail summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.res__detail[open] {
+  display: grid;
+  gap: 0.5rem;
+}
+.res__sources {
+  display: grid;
+  gap: 0.3rem;
+}
+.res__sources li {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.res__sources a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+/* Skills that guided the turn: once each, quiet. */
+.turn__skill {
+  gap: 0.35rem !important;
+  max-width: 16rem;
+}
+.turn__skill svg {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  color: var(--accent);
+}
+.turn__skill[data-state='error'] svg {
+  color: var(--danger);
+}
+
+/* Turn actions: quiet icons, revealed on hover or keyboard focus. */
+.turn .msg-actions {
+  opacity: 0;
+  transition: opacity var(--rt-dur-base) var(--rt-ease-out);
+}
+.turn:hover .msg-actions,
+.turn .msg-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .turn .msg-actions {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar .topbar__name {
+    display: none;
+  }
+}
+
+/* ---------- The Mesa view: ONE bordered panel ----------
+   With a conversation on screen the Mesa is the landing hero frame made
+   real: a bordered, rounded panel (hairline, radius, soft shadow, warm header
+   strip) inset from the viewport by one gutter, filling the height between
+   the top bar and the composer. The composer sits BELOW the panel, outside
+   it, centered. The page and the panel never scroll: only the board inside
+   the panel does. «Ir al final» is a strip at the panel's bottom edge. */
+.canvas[data-mesa] {
+  --mesa-gutter: 0.625rem;
+}
+@media (min-width: 768px) {
+  .canvas[data-mesa] {
+    --mesa-gutter: 1rem;
+  }
+}
+@media (min-width: 1280px) {
+  .canvas[data-mesa] {
+    --mesa-gutter: 1.5rem;
+  }
+}
+.canvas[data-mesa] .canvas__scroll {
+  display: flex;
+  flex-direction: column;
+  /* clip, not hidden: no scroll container, so a jump to a request can only
+     scroll the board. */
+  overflow: clip;
+  container-type: normal;
+  scrollbar-gutter: auto;
+}
+.canvas[data-mesa] .canvas__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  max-width: none;
+  padding: var(--mesa-gutter) var(--mesa-gutter) 0;
+}
+.canvas[data-mesa] .canvas__notice {
+  flex: none;
+  margin: 0;
+}
+.canvas[data-mesa] .connect-panel {
+  flex: none;
+  margin: 0 auto;
+}
+.canvas[data-mesa] .canvas__loading {
+  padding: 2rem 1rem;
+}
+.canvas[data-mesa] .canvas__end {
+  display: none;
+}
+.canvas[data-mesa] .mesaf {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.canvas[data-mesa] .mesaf__bar {
+  position: static;
+  flex: none;
+  padding-inline: 1rem;
+}
+@media (min-width: 768px) {
+  .canvas[data-mesa] .mesaf__bar {
+    padding-inline: 1.25rem;
+  }
+}
+/* ONE scroller: the board inside the panel, normal padding only. */
+.canvas[data-mesa] .mesaf__board {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 0.75rem 1.25rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+@media (min-width: 768px) {
+  .canvas[data-mesa] .mesaf__board {
+    padding: 1.5rem 1.25rem 1.75rem;
+  }
+}
+/* One column (phones): the cards keep a reading measure, centered. */
+.canvas[data-mesa] .mesaf__board[data-cols='1'] .board {
+  width: 100%;
+  max-width: var(--col);
+  margin-inline: auto;
+}
+.canvas[data-mesa] .mx {
+  scroll-margin-top: 1.25rem;
+}
+/* «Ir al final»: the panel's bottom edge, inside it, below the board. */
+.mesaf__foot {
+  display: grid;
+  flex: none;
+  padding: 0.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.mesaf__foot .jump-end {
+  height: 1.875rem;
+  box-shadow: var(--shadow-sm);
+}
+
+/* The composer: below the panel, outside it, centered. */
+.canvas[data-mesa] .dock {
+  padding-top: 0.75rem;
+}
+
+/* Under the centered composer the examples take its full width. */
+.dock__in > .next-wrap,
+.dock__in > .next-wrap > .next {
+  width: 100%;
+}

@@ -6,15 +6,19 @@ import type {
   ChatChunk,
   ToolSet,
   StructuredResponse,
+  LanguageModelHandle,
 } from '@chat/sdk';
 import type { ZodType } from 'zod';
 import { createOpenAI } from '@ai-sdk/openai';
-import { streamText, generateText, generateObject } from 'ai';
 import { getModel } from '@chat/router';
-import { convertMessages, throwIfErrorPart } from './utils';
+import {
+  runChat,
+  runStream,
+  runStructured,
+  type RunOptions,
+  toLanguageModelHandle,
+} from './runtime';
 import { buildProviderOptions } from './effort';
-import { MAX_TOOL_STEPS } from './constants';
-import { normalizeUsage } from './usage';
 
 export interface OpenAIConfig {
   id?: string;
@@ -90,11 +94,6 @@ export class OpenAIProvider implements ProviderPlugin {
   private getClient(apiKey: string) {
     return createOpenAI({
       apiKey,
-      // Force strict OpenAI compatibility so the SDK sends
-      // stream_options: { include_usage: true } on streaming requests.
-      // Without this, /chat/completions streaming responses omit the final
-      // usage block and token accounting becomes impossible.
-      compatibility: 'strict',
       ...(this.baseURL ? { baseURL: this.baseURL } : {}),
       ...(this.headers ? { headers: this.headers } : {}),
       ...(this.fetchFn ? { fetch: this.fetchFn } : {}),
@@ -106,44 +105,64 @@ export class OpenAIProvider implements ProviderPlugin {
     });
   }
 
+  /**
+   * Effort/variant options plus, on the Responses API (Codex / ChatGPT OAuth),
+   * `store: false`: the ChatGPT backend rejects stored responses, and telling
+   * the SDK up front keeps it from referencing server-stored items (which do
+   * not exist) between tool-loop steps.
+   */
+  private providerOptions(request: ChatRequest) {
+    const base = buildProviderOptions(this.id, 'openai', request);
+    if (!this.useResponsesApi) return base;
+    return { ...base, openai: { ...(base?.openai ?? {}), store: false } };
+  }
+
+  private runOptions(
+    request: ChatRequest,
+    apiKey: string,
+    signal?: AbortSignal,
+    tools?: ToolSet,
+    opts: { agentLoop?: boolean } = {}
+  ): RunOptions {
+    const client = this.getClient(apiKey);
+    const providerOptions = this.providerOptions(request);
+    // /chat/completions rejects function tools together with reasoning on
+    // current reasoning models («use /v1/responses»): calls with tools and
+    // agent loops (Imagine's factory) use the Responses API; plain answers
+    // keep /chat/completions, as before.
+    const responses =
+      this.useResponsesApi || opts.agentLoop === true || Object.keys(tools ?? {}).length > 0;
+    return {
+      providerId: this.id,
+      model: responses ? client.responses(request.model) : client.chat(request.model),
+      request,
+      // Resolve the target model's modalities so convertMessages can route
+      // PDFs natively when supported, or inline extracted text otherwise.
+      targetModalities: getModel(this.id, request.model)?.modalities ?? ['text'],
+      ...(providerOptions ? { providerOptions } : {}),
+      // The ChatGPT/Codex backend rejects non-streamed calls with 400
+      // «Stream must be set to true» (seen in Council proposals).
+      ...(this.useResponsesApi ? { streamOnly: true } : {}),
+      signal,
+      tools,
+    };
+  }
+
+  languageModel(modelId: string, apiKey: string): LanguageModelHandle {
+    return toLanguageModelHandle(
+      this.runOptions({ messages: [], model: modelId }, apiKey, undefined, undefined, {
+        agentLoop: true,
+      })
+    );
+  }
+
   async chat(
     request: ChatRequest,
     apiKey: string,
     signal?: AbortSignal,
     tools?: ToolSet
   ): Promise<ChatResponse> {
-    const client = this.getClient(apiKey);
-    const start = Date.now();
-    const providerOptions = buildProviderOptions(this.id, 'openai', request);
-    const model = this.useResponsesApi ? client.responses(request.model) : client(request.model);
-    // Resolve the target model's modalities so convertMessages can route PDFs
-    // natively when supported, or inline extracted text otherwise.
-    const targetModalities = getModel(this.id, request.model)?.modalities ?? ['text'];
-    const result = await generateText({
-      model,
-      messages: convertMessages(request.messages, { targetModalities }),
-      temperature: request.temperature,
-      maxTokens: request.maxTokens,
-      ...(signal ? { abortSignal: signal } : {}),
-      ...(providerOptions ? { providerOptions } : {}),
-      // Forward tools only when supplied; preserves the no-tools path
-      // byte-identical to the pre-change implementation.
-      ...(tools ? { tools } : {}),
-      // Multi-step tool loop: the AI SDK needs to call the model again
-      // with each tool's result. Default is 1; 5 is the AI SDK's
-      // recommended default for tool-enabled chats.
-      maxSteps: MAX_TOOL_STEPS,
-    });
-    const usage = normalizeUsage(result.usage);
-    return {
-      content: result.text,
-      model: request.model,
-      provider: this.id,
-      tokensUsed: usage.totalTokens,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      latencyMs: Date.now() - start,
-    };
+    return await runChat(this.runOptions(request, apiKey, signal, tools));
   }
 
   async chatStructured<T>(
@@ -152,125 +171,17 @@ export class OpenAIProvider implements ProviderPlugin {
     apiKey: string,
     signal?: AbortSignal
   ): Promise<StructuredResponse<T>> {
-    const client = this.getClient(apiKey);
-    const start = Date.now();
-    const providerOptions = buildProviderOptions(this.id, 'openai', request);
-    const model = this.useResponsesApi ? client.responses(request.model) : client(request.model);
-    const targetModalities = getModel(this.id, request.model)?.modalities ?? ['text'];
-    const result = await generateObject({
-      model,
-      schema,
-      messages: convertMessages(request.messages, { targetModalities }),
-      temperature: request.temperature,
-      maxTokens: request.maxTokens,
-      ...(signal ? { abortSignal: signal } : {}),
-      ...(providerOptions ? { providerOptions } : {}),
-    });
-    const usage = normalizeUsage(result.usage);
-    return {
-      object: result.object,
-      model: request.model,
-      provider: this.id,
-      tokensUsed: usage.totalTokens,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      latencyMs: Date.now() - start,
-    };
+    return await runStructured(this.runOptions(request, apiKey, signal), schema);
   }
 
+  // Kept an async generator: nothing (not even client construction) runs until
+  // the caller starts iterating, which the route's retry loop relies on.
   async *streamChat(
     request: ChatRequest,
     apiKey: string,
     signal?: AbortSignal,
     tools?: ToolSet
   ): AsyncIterable<ChatChunk> {
-    const client = this.getClient(apiKey);
-    const providerOptions = buildProviderOptions(this.id, 'openai', request);
-    const model = this.useResponsesApi ? client.responses(request.model) : client(request.model);
-    // Resolve the target model's modalities so convertMessages can route PDFs
-    // natively when supported, or inline extracted text otherwise.
-    const targetModalities = getModel(this.id, request.model)?.modalities ?? ['text'];
-    const result = await streamText({
-      model,
-      messages: convertMessages(request.messages, { targetModalities }),
-      temperature: request.temperature,
-      maxTokens: request.maxTokens,
-      ...(signal ? { abortSignal: signal } : {}),
-      ...(providerOptions ? { providerOptions } : {}),
-      // Forward tools only when the caller supplied them. The spread keeps
-      // the no-tools path byte-identical to the pre-change implementation.
-      ...(tools ? { tools } : {}),
-      // Multi-step tool loop: when the model invokes a tool, the AI SDK
-      // needs to loop back to the model with the tool's result and continue
-      // generating. Default is maxSteps=1 which closes the loop after the tool
-      // result and the user sees "no answer" after a search. 5 is the AI SDK's
-      // recommended default for tool-enabled chats.
-      maxSteps: MAX_TOOL_STEPS,
-    });
-
-    for await (const part of result.fullStream) {
-      // The AI SDK's discriminated union narrows to `never` for tool parts
-      // when ToolSet is untyped (our case — the SDK accepts the generic).
-      // We do a single structural cast up front and then use a string
-      // compare on `type` so this stays a normal control-flow branch.
-      const p = part as unknown as { type: string; [k: string]: unknown };
-      throwIfErrorPart(p);
-      if (p.type === 'text-delta') {
-        yield {
-          token: p['textDelta'] as string,
-          model: request.model,
-          provider: this.id,
-          isFinished: false,
-        };
-      } else if (p.type === 'reasoning') {
-        yield {
-          token: '',
-          reasoning: p['textDelta'] as string,
-          model: request.model,
-          provider: this.id,
-          isFinished: false,
-        };
-      } else if (p.type === 'tool-call') {
-        // The model decided to invoke a tool. Surface it as a chunk so the
-        // route can publish a `tool.call` SSE event for the UI. The AI SDK
-        // v4 names the input field `args` and the identifier `toolCallId`.
-        yield {
-          token: '',
-          toolCall: { name: p['toolName'] as string, args: p['args'] },
-          model: request.model,
-          provider: this.id,
-          isFinished: false,
-        };
-      } else if (p.type === 'tool-result') {
-        // The tool's execute function returned. Surface the result so the
-        // route can publish a `tool.result` event before the model continues.
-        yield {
-          token: '',
-          toolResult: { name: p['toolName'] as string, result: p['result'] },
-          model: request.model,
-          provider: this.id,
-          isFinished: false,
-        };
-      }
-    }
-
-    const usage = normalizeUsage(await result.usage);
-
-    yield {
-      token: '',
-      model: request.model,
-      provider: this.id,
-      isFinished: true,
-      usage:
-        usage.totalTokens !== undefined ||
-        usage.inputTokens !== undefined ||
-        usage.outputTokens !== undefined
-          ? {
-              inputTokens: usage.inputTokens,
-              outputTokens: usage.outputTokens,
-              totalTokens: usage.totalTokens,
-            }
-          : undefined,
-    };
+    yield* runStream(this.runOptions(request, apiKey, signal, tools));
   }
 }

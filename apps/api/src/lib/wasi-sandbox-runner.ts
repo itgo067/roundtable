@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SandboxRunner, SandboxRunOptions, SandboxResult } from './python-sandbox';
 
@@ -24,11 +25,21 @@ const { parentPort, workerData } = require('node:worker_threads');
 const { WASI } = require('node:wasi');
 const fs = require('node:fs');
 const { join } = require('node:path');
-const { tmpdir } = require('node:os');
+
+function readHead(path, max) {
+  // Never read more than the cap into memory, however much the code printed.
+  const fd = fs.openSync(path, 'r');
+  try {
+    const buf = Buffer.alloc(max);
+    const n = fs.readSync(fd, buf, 0, max, 0);
+    return buf.subarray(0, n).toString('utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
 
 (async () => {
-  const { wasmPath, code } = workerData;
-  const dir = fs.mkdtempSync(join(tmpdir(), 'pysbx-'));
+  const { wasmPath, code, dir, maxReadBytes } = workerData;
   const outPath = join(dir, 'out');
   const errPath = join(dir, 'err');
   const outFd = fs.openSync(outPath, 'w');
@@ -56,9 +67,8 @@ const { tmpdir } = require('node:os');
   }
   let stdout = '';
   let stderr = '';
-  try { stdout = fs.readFileSync(outPath, 'utf8'); } catch (_) {}
-  try { stderr = fs.readFileSync(errPath, 'utf8'); } catch (_) {}
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+  try { stdout = readHead(outPath, maxReadBytes); } catch (_) {}
+  try { stderr = readHead(errPath, maxReadBytes); } catch (_) {}
   parentPort.postMessage({ stdout, stderr, exit });
 })();
 `;
@@ -86,9 +96,12 @@ export class WasiSandboxRunner implements SandboxRunner {
 
   run(code: string, options: SandboxRunOptions): Promise<SandboxResult> {
     return new Promise<SandboxResult>((resolve) => {
+      // The parent owns the scratch dir: a timed-out worker is terminated in
+      // the middle of `wasi.start` and never reaches its own cleanup.
+      const dir = mkdtempSync(join(tmpdir(), 'pysbx-'));
       const worker = new Worker(WORKER_SOURCE, {
         eval: true,
-        workerData: { wasmPath: this.wasmPath, code },
+        workerData: { wasmPath: this.wasmPath, code, dir, maxReadBytes: SANDBOX_MAX_READ_BYTES },
         execArgv: ['--experimental-wasi-unstable-preview1'],
         resourceLimits: { maxOldGenerationSizeMb: 256 },
       });
@@ -98,7 +111,11 @@ export class WasiSandboxRunner implements SandboxRunner {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        void worker.terminate();
+        clearInterval(watch);
+        void worker
+          .terminate()
+          .catch(() => undefined)
+          .finally(() => rmSync(dir, { recursive: true, force: true }));
         resolve(result);
       };
 
@@ -109,6 +126,13 @@ export class WasiSandboxRunner implements SandboxRunner {
           timedOut: true,
         });
       }, options.timeoutMs);
+
+      // Output goes to files: stop code that floods them (disk exhaustion).
+      const watch = setInterval(() => {
+        if (outputBytes(dir) > SANDBOX_MAX_OUTPUT_BYTES) {
+          finish({ stdout: '', error: 'Output too large: the program printed too much.' });
+        }
+      }, 200);
 
       worker.on('message', (msg: { stdout: string; stderr: string; exit: number }) => {
         if (msg.exit === 0) {
@@ -133,6 +157,23 @@ export class WasiSandboxRunner implements SandboxRunner {
       });
     });
   }
+}
+
+/** Bytes of stdout + stderr a run may write before it is stopped. */
+export const SANDBOX_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+/** Bytes of each stream read back (the tool keeps far less: maxOutputChars). */
+const SANDBOX_MAX_READ_BYTES = 256 * 1024;
+
+function outputBytes(dir: string): number {
+  let total = 0;
+  for (const f of ['out', 'err']) {
+    try {
+      total += statSync(join(dir, f)).size;
+    } catch {
+      // not created yet
+    }
+  }
+  return total;
 }
 
 function cleanStderr(stderr: string): string {

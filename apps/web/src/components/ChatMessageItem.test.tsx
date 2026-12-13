@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChatMessageItem } from './ChatMessageItem';
 import type { ChatMessage } from '../types/chat';
@@ -98,17 +98,26 @@ describe('ChatMessageItem', () => {
   });
 
   it('shows the thinking indicator on the streaming placeholder', () => {
-    renderItem({ id: '4', role: 'assistant', content: '' }, { streaming: true, isLast: true });
-    expect(screen.getByText('Thinking…')).toBeInTheDocument();
+    const { container } = renderItem(
+      { id: '4', role: 'assistant', content: '' },
+      { streaming: true, isLast: true }
+    );
+    // A plain verb in the activity card, never step counters; the bar only
+    // says it is working.
+    expect(screen.getByTestId('activity')).toHaveTextContent('Thinking');
+    expect(container.querySelector('.turnf__status')).toHaveTextContent('Working');
+    expect(screen.queryByText(/step/i)).toBeNull();
   });
 
-  it("does not duplicate 'Thinking…' when the reasoning block is active", () => {
-    renderItem(
+  it('shows ONE activity indicator and never the model reasoning', () => {
+    const { container } = renderItem(
       { id: '4b', role: 'assistant', content: '', reasoning: 'analizando…' },
       { streaming: true, isLast: true }
     );
-    // Only the reasoning block header shows it — not the standalone indicator too.
-    expect(screen.getAllByText('Thinking…')).toHaveLength(1);
+    expect(container.querySelectorAll('.activity')).toHaveLength(1);
+    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /reasoning/i })).toBeNull();
+    expect(screen.queryByText('analizando…')).toBeNull();
   });
 
   it('renders a multi-provider answer as a clean assistant message', () => {
@@ -138,7 +147,7 @@ describe('ChatMessageItem', () => {
     expect(screen.queryByText('Analyze this:')).not.toBeInTheDocument();
   });
 
-  it('shows a collapsible reasoning block when the message has reasoning', async () => {
+  it('keeps the reasoning out of the Mesa even when the message has it', () => {
     renderItem({
       id: 'r1',
       role: 'assistant',
@@ -147,12 +156,9 @@ describe('ChatMessageItem', () => {
       provider: 'openai',
       model: 'gpt-4',
     });
-    const toggle = screen.getByRole('button', { name: /reasoning/i });
-    expect(toggle).toBeInTheDocument();
-    // Collapsed by default (not actively thinking)
-    expect(screen.queryByText('step one then step two')).not.toBeInTheDocument();
-    await userEvent.click(toggle);
-    expect(screen.getByText(/step one then step two/)).toBeInTheDocument();
+    expect(screen.getByText('final answer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /reasoning/i })).toBeNull();
+    expect(screen.queryByText(/step one then step two/)).toBeNull();
   });
 
   /* ── Action toolbar ── */
@@ -208,20 +214,20 @@ describe('ChatMessageItem', () => {
 
     await userEvent.click(helpful);
     // Feedback active states are now applied via inline styles, not Tailwind classes
-    expect(helpful).toHaveStyle({ color: 'var(--m-green)' });
-    expect(unhelpful).not.toHaveStyle({ color: 'var(--m-rose)' });
+    expect(helpful).toHaveStyle({ color: 'var(--success)' });
+    expect(unhelpful).not.toHaveStyle({ color: 'var(--danger)' });
 
     await userEvent.click(unhelpful);
-    expect(helpful).not.toHaveStyle({ color: 'var(--m-green)' });
-    expect(unhelpful).toHaveStyle({ color: 'var(--m-rose)' });
+    expect(helpful).not.toHaveStyle({ color: 'var(--success)' });
+    expect(unhelpful).toHaveStyle({ color: 'var(--danger)' });
 
     await userEvent.click(unhelpful);
-    expect(unhelpful).not.toHaveStyle({ color: 'var(--m-rose)' });
+    expect(unhelpful).not.toHaveStyle({ color: 'var(--danger)' });
   });
 
   /* ── Council mode ── */
 
-  it("renders CouncilBlock when provider is 'council'", () => {
+  it("renders the Council cards when provider is 'council'", () => {
     renderItem({
       id: '12',
       role: 'assistant',
@@ -229,11 +235,15 @@ describe('ChatMessageItem', () => {
       provider: 'council',
       councilInfo: mockCouncil,
     });
-    expect(screen.getByText('Council · 4 models')).toBeInTheDocument();
+    expect(
+      screen.getByText('Council · 4 models', { selector: '.spine__mode' })
+    ).toBeInTheDocument();
+    // La Ronda carries the seats and the votes.
+    expect(document.querySelectorAll('.ronda__seat')).toHaveLength(4);
     expect(screen.getByText(/El consejo recomienda una tabla/)).toBeInTheDocument();
   });
 
-  it("renders CouncilBlock when provider is 'consensus'", () => {
+  it("renders the Council cards when provider is 'consensus'", () => {
     renderItem({
       id: '13',
       role: 'assistant',
@@ -241,7 +251,11 @@ describe('ChatMessageItem', () => {
       provider: 'consensus',
       councilInfo: mockCouncil,
     });
-    expect(screen.getByText('Council · 4 models')).toBeInTheDocument();
+    expect(
+      screen.getByText('Council · 4 models', { selector: '.spine__mode' })
+    ).toBeInTheDocument();
+    // La Ronda carries the seats and the votes.
+    expect(document.querySelectorAll('.ronda__seat')).toHaveLength(4);
   });
 
   it('opens and closes the council deliberation explorer', async () => {
@@ -252,20 +266,22 @@ describe('ChatMessageItem', () => {
       provider: 'council',
       councilInfo: mockCouncil,
     });
-    const toggle = screen.getByRole('button', { name: /see how the council deliberated/i });
+    const toggle = screen.getByRole('button', {
+      name: /see how the council deliberated · step by step/i,
+    });
+    const card = () => document.querySelector('.bcard.cx')!;
 
-    // Collapsed by default — answer-first
-    expect(screen.queryByText('Winning proposal')).not.toBeInTheDocument();
+    // Collapsed by default: answer-first
+    expect(screen.queryByRole('tab', { name: /Vote/i })).not.toBeInTheDocument();
 
-    // Open → vote step shows each model's stance
+    // Open → the vote step, the chosen proposal marked quietly
     await userEvent.click(toggle);
-    expect(screen.getByText('Winning proposal')).toBeInTheDocument();
-    expect(screen.getAllByText('Votes in favor')).toHaveLength(2);
-    expect(screen.getByText('Changed vote')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Vote/i })).toHaveAttribute('aria-selected', 'true');
+    expect(card()).toHaveTextContent('Chosen');
 
     // Close again
     await userEvent.click(toggle);
-    expect(screen.queryByText('Winning proposal')).not.toBeInTheDocument();
+    expect(card()).not.toHaveTextContent('Chosen');
   });
 
   it('shows a real loading placeholder instead of mock council data', () => {
@@ -273,11 +289,11 @@ describe('ChatMessageItem', () => {
       { id: '15', role: 'assistant', content: '', provider: 'council' },
       { streaming: true, isLast: true }
     );
-    expect(screen.getByText(/Starting real Council/i)).toBeInTheDocument();
+    expect(screen.getByTestId('activity')).toHaveTextContent(/Council is deliberating/i);
     expect(screen.queryByText(/El consejo recomienda una tabla/i)).not.toBeInTheDocument();
   });
 
-  it('renders the web-search chip and reveals deduped sources on click', async () => {
+  it('renders the research as the landing card: query title and source chips, no raw snippets', () => {
     renderItem({
       id: '16',
       role: 'assistant',
@@ -287,91 +303,230 @@ describe('ChatMessageItem', () => {
           name: 'web_search',
           args: { query: 'noticias ecuador' },
           result: {
-            query: 'noticias ecuador',
             results: [
-              { title: 'El Universo — portada', url: 'https://www.eluniverso.com/x', snippet: '' },
-              { title: 'Primicias', url: 'https://primicias.ec/y', snippet: '' },
-            ],
-          },
-        },
-        {
-          name: 'web_search',
-          args: { query: 'ecuador hoy' },
-          // Duplicate URL must be deduped.
-          result: {
-            query: 'ecuador hoy',
-            results: [
-              { title: 'El Universo — portada', url: 'https://www.eluniverso.com/x', snippet: '' },
+              {
+                title: 'El Universo',
+                url: 'https://www.eluniverso.com/x',
+                snippet: 'Lo más leído hoy. Más texto.',
+              },
+              {
+                title: 'Primicias',
+                url: 'https://primicias.ec/y',
+                snippet: 'Política y economía.',
+              },
+              { title: 'Expreso', url: 'https://expreso.ec/z', snippet: '' },
+              { title: 'GK', url: 'https://gk.city/a', snippet: '' },
             ],
           },
         },
       ],
     });
-
-    // Two tool calls → "(2 queries)"; two unique URLs → "2 sources".
-    const toggle = screen.getByRole('button', { name: /I searched the web.*2 sources/i });
-    expect(toggle).toBeInTheDocument();
-
-    // Sources hidden until expanded.
-    expect(screen.queryByText('eluniverso.com')).not.toBeInTheDocument();
-
-    await userEvent.click(toggle);
-    expect(screen.getByText('eluniverso.com')).toBeInTheDocument();
-    expect(screen.getByText('primicias.ec')).toBeInTheDocument();
-    // Deduped: the repeated El Universo link appears once.
-    expect(screen.getAllByText('El Universo — portada')).toHaveLength(1);
+    const card = screen.getByRole('article', { name: /research: noticias ecuador/i });
+    // End users never see raw scraped snippets: only the title and the sources.
+    expect(card.querySelectorAll('sup.cite')).toHaveLength(0);
+    expect(card.textContent).not.toMatch(/Lo más leído|Política y economía/);
+    // Three source chips visible, the rest behind «see N more».
+    expect(within(card).getAllByRole('link')).toHaveLength(3);
+    fireEvent.click(within(card).getByRole('button', { name: /see 1 more/i }));
+    expect(within(card).getAllByRole('link')).toHaveLength(4);
   });
 
-  it('renders the run_python chip and reveals code + output on click', async () => {
+  it('renders Python as the landing card: dark code, result table, sandbox note', () => {
     renderItem({
       id: '17',
       role: 'assistant',
-      content: 'El resultado es 4.',
+      content: 'Creció un 12 %.',
       toolCalls: [
         {
           name: 'run_python',
-          args: { code: 'print(2 + 2)' },
-          result: { stdout: '4\n' },
+          args: { code: 'print(df)' },
+          result: { stdout: 'Mes  Ventas  Cambio\nJul  8420  +4%\nAgo  9105  +8%\n' },
         },
       ],
     });
-
-    const toggle = screen.getByRole('button', { name: /I ran Python/i });
-    expect(toggle).toBeInTheDocument();
-    // Code/output hidden until expanded.
-    expect(screen.queryByText('print(2 + 2)')).not.toBeInTheDocument();
-
-    await userEvent.click(toggle);
-    expect(screen.getByText('print(2 + 2)')).toBeInTheDocument();
-    expect(screen.getByText(/^4$/)).toBeInTheDocument();
+    expect(screen.getByText('print(df)')).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(screen.getByText('Calculated with code in the sandbox')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /research/i })).toBeNull();
   });
 
-  it('does NOT show the web-search chip for a python-only message', () => {
-    renderItem({
-      id: '18',
+  it('a failed tool says WHY and offers Retry (once, never a bare failure)', () => {
+    const onRegenerate = vi.fn();
+    renderItem(
+      {
+        id: '19',
+        role: 'assistant',
+        content: 'No pude terminar el análisis.',
+        toolCalls: [
+          {
+            name: 'run_python',
+            args: { code: "raise ValueError('boom')" },
+            result: { stdout: '', error: 'Execution timed out after 30s' },
+          },
+        ],
+      },
+      { isLast: true, onRegenerate }
+    );
+    const card = screen.getByRole('group', { name: /^analysis/i });
+    expect(card).toHaveTextContent('The tool took too long and was cut off.');
+    fireEvent.click(within(card).getByRole('button', { name: /retry/i }));
+    expect(onRegenerate).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('group', { name: /could not be completed/i })).toHaveLength(1);
+  });
+
+  it('collapses repeated create_file failures into one card; a later success wins', () => {
+    const fail = {
+      name: 'create_file',
+      args: { filename: 'r.pdf' },
+      result: { error: 'renderer crashed' },
+    };
+    const { unmount } = renderItem({
+      id: '21',
       role: 'assistant',
-      content: 'Listo.',
-      toolCalls: [{ name: 'run_python', args: { code: 'print(1)' }, result: { stdout: '1\n' } }],
+      content: '',
+      toolCalls: [fail, fail, fail],
     });
-    expect(screen.queryByRole('button', { name: /I searched the web/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /I ran Python/i })).toBeInTheDocument();
-  });
-
-  it('surfaces a python execution error in the run_python block', async () => {
+    expect(screen.getAllByRole('group', { name: /document/i })).toHaveLength(1);
+    expect(screen.getByText('Tried 3 times')).toBeInTheDocument();
+    unmount();
     renderItem({
-      id: '19',
+      id: '22',
       role: 'assistant',
-      content: 'Hubo un error.',
+      content: '',
       toolCalls: [
+        fail,
         {
-          name: 'run_python',
-          args: { code: "raise ValueError('boom')" },
-          result: { stdout: '', error: 'ValueError: boom' },
+          name: 'create_file',
+          args: { filename: 'r.pdf' },
+          result: { id: 'd1', filename: 'r.pdf', format: 'pdf', mimeType: '', size: 10 },
         },
       ],
     });
+    expect(screen.queryByRole('group', { name: /document/i })).toBeNull();
+    expect(screen.getByText('Done after 1 failed attempt')).toBeInTheDocument();
+  });
 
-    await userEvent.click(screen.getByRole('button', { name: /I ran Python/i }));
-    expect(screen.getByText(/ValueError: boom/)).toBeInTheDocument();
+  it('a reloaded, finished turn never shows a call in flight (no spinner)', () => {
+    // Persisted after the session dropped: two searches, one never paired.
+    const msg: ChatMessage = {
+      id: '20',
+      role: 'assistant',
+      content: 'Listo, te dejé el PDF.',
+      toolCalls: [
+        { name: 'web_search', args: { query: 'a' } },
+        {
+          name: 'web_search',
+          args: { query: 'b' },
+          result: { results: [{ title: 'X', url: 'https://x.org/1', snippet: '' }] },
+        },
+      ],
+    };
+    const { container, unmount } = renderItem(msg);
+    expect(container.querySelector('.rt-spinner')).toBeNull();
+    expect(container.querySelector('[data-state="running"]')).toBeNull();
+    unmount();
+    // The same turn while it is live does show the work in progress.
+    const live = render(<ChatMessageItem msg={msg} {...base} streaming isLast />);
+    expect(live.container.querySelector('.res[data-state="running"]')).not.toBeNull();
+  });
+
+  it('a finished turn has no running affordance: no pulse, spinner or Stop; no reasoning shown', () => {
+    const { container } = renderItem(
+      {
+        id: '30',
+        role: 'assistant',
+        content: 'Listo.',
+        reasoning: 'pensé',
+        model: 'deepseek-v4.1-flash-1017',
+        provider: 'deepseek',
+      },
+      { streaming: false, isLast: true, onStop: vi.fn() }
+    );
+    expect(container.querySelector('.rt-pulse-dot, .rt-spinner, .stop-mini')).toBeNull();
+    expect(screen.getByText('Done')).toBeInTheDocument();
+    // Build suffixes never reach the model chip.
+    expect(container.querySelector('.turnf__who')).toHaveTextContent('Deepseek V4.1 Flash');
+    expect(container.querySelector('.turnf__who')).not.toHaveTextContent('1017');
+  });
+
+  describe('living turns', () => {
+    const plan = (statuses: string[]) => ({
+      name: 'todo_write',
+      args: {},
+      result: {
+        todos: statuses.map((status, i) => ({ id: String(i), content: `Paso ${i}`, status })),
+      },
+    });
+
+    it('while running: «Working», the activity in plain words, the pending card, no raw ids', () => {
+      const { container } = renderItem(
+        {
+          id: 'l1',
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            plan(['done', 'in_progress', 'pending']),
+            { name: 'create_file', args: { filename: 'deck.pptx' } },
+          ],
+        },
+        { streaming: true, isLast: true }
+      );
+      expect(screen.getByTestId('activity')).toHaveTextContent('Drafting deck.pptx');
+      expect(screen.getByText('Drafting deck.pptx…')).toBeInTheDocument();
+      expect(screen.queryByText(/create_file/)).toBeNull();
+      // No blurred placeholders: the activity card says what is coming.
+      expect(container.querySelector('.res--ghost')).toBeNull();
+      expect(container.querySelector('.turnf__status[data-state="running"]')).not.toBeNull();
+      // The running step spins only because the turn runs.
+      expect(container.querySelector('.step[data-s="run"] .step__run')).not.toBeNull();
+    });
+
+    it('a turn paused for the user never animates its plan: the step reads «paused»', () => {
+      const { container } = renderItem(
+        {
+          id: 'l1b',
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            plan(['in_progress', 'pending', 'pending']),
+            {
+              name: 'ask_user',
+              result: { status: 'needs_clarification', message: '¿Formato?', options: ['PDF'] },
+            },
+          ],
+        },
+        { streaming: false, isLast: true }
+      );
+      expect(container.querySelector('.step__run, .rt-spinner, .activity')).toBeNull();
+      expect(container.querySelector('.step[data-s="paused"]')).toHaveTextContent('paused');
+    });
+
+    it('when done: «Done in N steps» (plan steps or tool calls) and no placeholders', () => {
+      const { container } = renderItem(
+        {
+          id: 'l2',
+          role: 'assistant',
+          content: 'Listo.',
+          toolCalls: [
+            { name: 'web_search', args: { query: 'q' }, result: { results: [] } },
+            { name: 'run_python', args: { code: 'x' }, result: { stdout: '1' } },
+          ],
+        },
+        { isLast: true }
+      );
+      expect(screen.getByText('Done in 2 steps')).toBeInTheDocument();
+      expect(container.querySelector('.res--ghost, .tool')).toBeNull();
+    });
+
+    it('older turns render settled (no entrance replay); the model row shows only the chosen model', () => {
+      const { container } = renderItem(
+        { id: 'l3', role: 'assistant', content: 'ok', model: 'gpt-5', provider: 'openai' },
+        { isLast: false, auto: true }
+      );
+      expect(container.querySelector('.mx')).toHaveAttribute('data-settled');
+      expect(container.querySelector('.turnf__who')).toHaveTextContent('Auto · GPT-5');
+      expect(container.querySelector('.sg__pick')).toBeNull();
+    });
   });
 });

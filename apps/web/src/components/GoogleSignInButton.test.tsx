@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import GoogleSignInButton from './GoogleSignInButton';
 import { IS_NEW_KEY } from '../lib/onboarding-helpers';
@@ -54,65 +54,66 @@ vi.mock('../lib/api-client', async (importOriginal) => {
   return { ...original, apiPost: mockApiPost };
 });
 
-// ─── Mock @react-oauth/google so we can trigger handleCredential directly ─────
-// GoogleSignInButton renders <GoogleLogin onSuccess={...} />, but in tests we
-// just need to call the internal handleCredential. We intercept via the mock.
+// ─── Mock @react-oauth/google: the button calls useGoogleLogin's login();
+// tests capture the hook's onSuccess and feed it an access token. ──────────
 
-let capturedOnSuccess: ((cred: { credential?: string }) => void) | null = null;
+let capturedOptions: {
+  flow?: string;
+  scope?: string;
+  onSuccess?: (res: { access_token: string }) => void;
+} = {};
+const loginSpy = vi.fn();
 
 vi.mock('@react-oauth/google', () => ({
-  GoogleLogin: (props: {
-    onSuccess: (cred: { credential?: string }) => void;
-    onError: () => void;
-  }) => {
-    capturedOnSuccess = props.onSuccess;
-    return null;
+  GoogleOAuthProvider: ({ children }: { children: unknown }) => children,
+  useGoogleLogin: (opts: typeof capturedOptions) => {
+    capturedOptions = opts;
+    return loginSpy;
   },
 }));
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-async function triggerCredential(credential = 'google-id-token') {
-  capturedOnSuccess?.({ credential });
-  // Wait a tick for the async handleCredential to run
+async function signIn(accessToken = 'google-access-token') {
+  capturedOptions.onSuccess?.({ access_token: accessToken });
   await new Promise((r) => setTimeout(r, 0));
 }
 
-// ─── Tests ───────────────────────────────────────────────────────────────────
+const renderButton = () =>
+  render(
+    <MemoryRouter>
+      <GoogleSignInButton />
+    </MemoryRouter>
+  );
 
-// ─── T3: Wrapper div hover scale ─────────────────────────────────────────────
-
-describe('GoogleSignInButton — T3 OAuth hover scale', () => {
+describe("GoogleSignInButton — the app's own button", () => {
   beforeEach(() => {
-    capturedOnSuccess = null;
+    capturedOptions = {};
+    loginSpy.mockReset();
     (import.meta.env as Record<string, string>).VITE_GOOGLE_CLIENT_ID = 'test-client-id';
   });
-
   afterEach(() => {
     delete (import.meta.env as Record<string, string | undefined>).VITE_GOOGLE_CLIENT_ID;
     vi.restoreAllMocks();
   });
 
-  it('3.4 wrapper div has hover:scale-[1.02] class', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <GoogleSignInButton />
-      </MemoryRouter>
-    );
-    // The wrapper div is the outermost element wrapping the GoogleLogin widget
-    const wrapper = container.firstChild as HTMLElement;
-    expect(wrapper).toBeInTheDocument();
-    expect(wrapper.className).toContain('hover:scale-[1.02]');
+  it('is a real button with the same class as GitHub (no GIS iframe)', () => {
+    renderButton();
+    const btn = screen.getByTestId('google-signin');
+    expect(btn.tagName).toBe('BUTTON');
+    expect(btn).toHaveClass('oauth-btn');
   });
 
-  it('3.5 wrapper div has active:scale-[0.98] class', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <GoogleSignInButton />
-      </MemoryRouter>
-    );
-    const wrapper = container.firstChild as HTMLElement;
-    expect(wrapper.className).toContain('active:scale-[0.98]');
+  it("opens Google's popup with the implicit flow and openid email scopes", () => {
+    renderButton();
+    fireEvent.click(screen.getByTestId('google-signin'));
+    expect(loginSpy).toHaveBeenCalledTimes(1);
+    expect(capturedOptions.flow).toBe('implicit');
+    expect(capturedOptions.scope).toContain('email');
+  });
+
+  it('renders nothing without a client id', () => {
+    delete (import.meta.env as Record<string, string | undefined>).VITE_GOOGLE_CLIENT_ID;
+    const { container } = renderButton();
+    expect(container.firstChild).toBeNull();
   });
 });
 
@@ -121,45 +122,32 @@ describe('GoogleSignInButton — onboarding flag', () => {
     storeRef.reset();
     mockNavigate.mockReset();
     mockApiPost.mockReset();
-    capturedOnSuccess = null;
-    // Enable the button (needs a client ID env var)
+    capturedOptions = {};
     (import.meta.env as Record<string, string>).VITE_GOOGLE_CLIENT_ID = 'test-client-id';
   });
-
   afterEach(() => {
     delete (import.meta.env as Record<string, string | undefined>).VITE_GOOGLE_CLIENT_ID;
     vi.restoreAllMocks();
   });
 
-  it("sets IS_NEW_KEY='1' when backend returns created: true", async () => {
+  it("sends the access token and sets IS_NEW_KEY='1' when created", async () => {
     mockApiPost.mockResolvedValueOnce({ token: 'tok-google', created: true });
-
-    render(
-      <MemoryRouter>
-        <GoogleSignInButton />
-      </MemoryRouter>
+    renderButton();
+    await signIn();
+    expect(mockApiPost).toHaveBeenCalledWith(
+      '/auth/google',
+      expect.objectContaining({ accessToken: 'google-access-token' })
     );
-
-    await triggerCredential();
-
     expect(storageStub.get('token')).toBe('tok-google');
     expect(storageStub.get(IS_NEW_KEY)).toBe('1');
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 
-  it('does NOT set IS_NEW_KEY when backend returns created: false', async () => {
+  it('does NOT set IS_NEW_KEY for an existing account', async () => {
     mockApiPost.mockResolvedValueOnce({ token: 'tok-google-existing', created: false });
-
-    render(
-      <MemoryRouter>
-        <GoogleSignInButton />
-      </MemoryRouter>
-    );
-
-    await triggerCredential();
-
+    renderButton();
+    await signIn();
     expect(storageStub.get('token')).toBe('tok-google-existing');
     expect(storageStub.get(IS_NEW_KEY)).toBeNull();
-    expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 });

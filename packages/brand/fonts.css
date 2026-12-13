@@ -1,0 +1,9 @@
+/*
+ * Self-hosted brand faces (no third-party font CDN).
+ *   Onest (variable wght): display, UI and body. One family, a clear scale.
+ *   JetBrains Mono (variable wght): real commands and code only.
+ *   Space Grotesk 500, latin only: reserved for the wonder.red endorsement wordmark.
+ */
+@import '@fontsource-variable/onest/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import '@fontsource/space-grotesk/latin-500.css';

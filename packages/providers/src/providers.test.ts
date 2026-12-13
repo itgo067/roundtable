@@ -9,7 +9,11 @@ import {
 
 // Mock AI SDK packages so tests run without real network calls or API keys.
 vi.mock('@ai-sdk/openai', () => ({
-  createOpenAI: () => (model: string) => ({ model }),
+  createOpenAI: () =>
+    Object.assign((model: string) => ({ model }), {
+      chat: (model: string) => ({ model }),
+      responses: (model: string) => ({ model }),
+    }),
 }));
 
 vi.mock('@ai-sdk/anthropic', () => ({
@@ -24,24 +28,28 @@ vi.mock('@ai-sdk/openai-compatible', () => ({
   createOpenAICompatible: () => (model: string) => ({ model }),
 }));
 
-vi.mock('ai', () => ({
-  generateText: vi.fn(async ({ model }: { model: { model: string } }) => ({
-    text: `response-from-${model.model}`,
-    usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
-  })),
-  streamText: vi.fn(async ({ model: _model }: { model: { model: string } }) => ({
-    fullStream: (async function* () {
-      yield { type: 'reasoning', textDelta: 'thinking' };
-      yield { type: 'text-delta', textDelta: 'Hello' };
-      yield { type: 'text-delta', textDelta: ' world' };
-    })(),
-    usage: Promise.resolve({ promptTokens: 1, completionTokens: 2, totalTokens: 3 }),
-  })),
-  generateObject: vi.fn(async ({ model }: { model: { model: string } }) => ({
-    object: { picked: model.model },
-    usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
-  })),
-}));
+vi.mock('ai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ai')>();
+  return {
+    ...actual,
+    generateText: vi.fn(
+      async ({ model, output }: { model: { model: string }; output?: unknown }) => ({
+        text: `response-from-${model.model}`,
+        ...(output ? { output: { picked: model.model } } : {}),
+        usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
+        finalStep: {},
+      })
+    ),
+    streamText: vi.fn(({ model: _model }: { model: { model: string } }) => ({
+      stream: (async function* () {
+        yield { type: 'reasoning-delta', id: 'r', text: 'thinking' };
+        yield { type: 'text-delta', id: 't', text: 'Hello' };
+        yield { type: 'text-delta', id: 't', text: ' world' };
+      })(),
+      usage: Promise.resolve({ inputTokens: 1, outputTokens: 2, totalTokens: 3 }),
+    })),
+  };
+});
 
 describe('providers', () => {
   it('OpenAI returns capabilities', () => {

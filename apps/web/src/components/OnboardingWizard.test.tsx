@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { OnboardingWizard } from './OnboardingWizard';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
@@ -119,11 +120,32 @@ vi.mock('../hooks/useModels', () => ({ useModels: mockUseModels }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Walks to step 3 with DeepSeek and the given key (step 3 checks it by itself). */
+async function goToStep3(key: string) {
+  fireEvent.click(screen.getByTestId('provider-card-deepseek'));
+  fireEvent.click(screen.getByTestId('wizard-next'));
+  const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: key } });
+  await waitFor(() => expect(input.value).toBe(key));
+  fireEvent.click(screen.getByTestId('wizard-next'));
+  await waitFor(() => screen.getByTestId('wizard-step-3-body'));
+}
+
+/** Step 3 with a working key, then Siguiente: lands on the model step. */
+async function goToStep4(key: string) {
+  await goToStep3(key);
+  await waitFor(() => screen.getByTestId('wizard-validation-success'));
+  fireEvent.click(screen.getByTestId('wizard-next'));
+  await waitFor(() => screen.getByTestId('wizard-model-select'));
+}
+
 function renderWizard(opts: { open?: boolean; onCompleted?: ReturnType<typeof vi.fn> } = {}) {
   const onClose = vi.fn();
   const onCompleted = opts.onCompleted ?? vi.fn();
   const result = render(
-    <OnboardingWizard open={opts.open ?? true} onClose={onClose} onCompleted={onCompleted} />
+    <MemoryRouter>
+      <OnboardingWizard open={opts.open ?? true} onClose={onClose} onCompleted={onCompleted} />
+    </MemoryRouter>
   );
   return { ...result, onClose, onCompleted };
 }
@@ -189,25 +211,94 @@ describe('OnboardingWizard', () => {
     expect(screen.getByTestId('provider-card-deepseek')).toBeInTheDocument();
   });
 
-  it('step 1 shows an OAuth badge for the openai card', () => {
+  it('step 1 says in words that openai signs in with ChatGPT Plus (no «OAuth» jargon)', () => {
     renderWizard();
     const openaiCard = screen.getByTestId('provider-card-openai');
-    expect(openaiCard.textContent).toMatch(/oauth/i);
+    expect(openaiCard.textContent).toMatch(/chatgpt plus/i);
+    expect(openaiCard.textContent).not.toMatch(/oauth/i);
   });
 
-  it('step 1 auto-selects the first popular provider', () => {
+  it('step 1 is a radio group: one checked choice, arrow keys move it', () => {
     renderWizard();
-    const openai = screen.getByTestId('provider-card-openai');
-    expect(openai.getAttribute('aria-pressed')).toBe('true');
+    const group = screen.getByRole('radiogroup');
+    const radios = screen.getAllByRole('radio');
+    expect(group).toContainElement(radios[0]!);
+    expect(radios.filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
+    // Roving tabindex: only the checked one is in the tab order.
+    expect(radios.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    fireEvent.keyDown(radios[0]!, { key: 'ArrowDown' });
+    expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(radios[1]);
   });
 
-  it('clicking a card selects it (aria-pressed=true)', () => {
+  it('step 1 auto-selects the first recommended provider (free tier first)', () => {
+    renderWizard();
+    const google = screen.getByTestId('provider-card-google');
+    expect(google.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('step 1 orders providers by recommendation, not alphabetically', () => {
+    renderWizard();
+    const ids = screen
+      .getAllByTestId(/^provider-card-/)
+      .map((el) => el.getAttribute('data-testid')?.replace('provider-card-', ''));
+    expect(ids).toEqual(['google', 'openai', 'anthropic', 'deepseek']);
+  });
+
+  it('step 1 explains what an API key is and that the provider bills usage', () => {
+    renderWizard();
+    const explainer = screen.getByTestId('wizard-api-key-explainer');
+    expect(explainer.textContent).toMatch(/api key/i);
+    expect(explainer.textContent).toMatch(/free and open source/i);
+    expect(explainer.textContent).toMatch(/billed by the provider/i);
+  });
+
+  it('step 1 marks free-tier providers with a badge', () => {
+    renderWizard();
+    expect(screen.getByTestId('free-tier-badge-google')).toBeInTheDocument();
+    expect(screen.queryByTestId('free-tier-badge-openai')).toBeNull();
+  });
+
+  it('step 2 links to the provider key page and labels the input', async () => {
+    renderWizard();
+    fireEvent.click(screen.getByTestId('provider-card-anthropic'));
+    fireEvent.click(screen.getByTestId('wizard-next'));
+    await waitFor(() => screen.getByTestId('wizard-step-2-body'));
+    const link = screen.getByTestId('wizard-get-key-link');
+    expect(link.getAttribute('href')).toBe('https://console.anthropic.com/settings/keys');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    const input = screen.getByLabelText(/anthropic api key/i);
+    expect(input.getAttribute('placeholder')).toBe('sk-ant-…');
+    expect(screen.getByTestId('wizard-key-billing').textContent).toMatch(/never charges you/i);
+  });
+
+  it('Escape closes the wizard', () => {
+    const { onClose } = renderWizard();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Siguiente looks disabled on step 2 until a key is pasted', async () => {
+    renderWizard();
+    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
+    fireEvent.click(screen.getByTestId('wizard-next'));
+    await waitFor(() => screen.getByTestId('wizard-step-2-body'));
+    const next = screen.getByTestId('wizard-next') as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    // The system primary button carries the disabled look (.btn-primary:disabled).
+    expect(next).toHaveClass('btn-primary');
+    fireEvent.change(screen.getByTestId('api-key-input'), { target: { value: 'sk-x' } });
+    expect(next.disabled).toBe(false);
+  });
+
+  it('clicking a card selects it (aria-checked=true)', () => {
     renderWizard();
     const deepseek = screen.getByTestId('provider-card-deepseek');
     fireEvent.click(deepseek);
-    expect(deepseek.getAttribute('aria-pressed')).toBe('true');
+    expect(deepseek.getAttribute('aria-checked')).toBe('true');
     const openai = screen.getByTestId('provider-card-openai');
-    expect(openai.getAttribute('aria-pressed')).toBe('false');
+    expect(openai.getAttribute('aria-checked')).toBe('false');
   });
 
   it('Siguiente advances to step 2 when a provider is selected', async () => {
@@ -229,7 +320,7 @@ describe('OnboardingWizard', () => {
 
   it('step 2 shows the OAuth branch for openai', async () => {
     renderWizard();
-    // openai is auto-selected
+    fireEvent.click(screen.getByTestId('provider-card-openai'));
     fireEvent.click(screen.getByTestId('wizard-next'));
     await waitFor(() => screen.getByTestId('wizard-step-2-body'));
     expect(screen.getByTestId('wizard-oauth-branch')).toBeInTheDocument();
@@ -273,11 +364,12 @@ describe('OnboardingWizard', () => {
     fireEvent.change(input, { target: { value: 'sk-real' } });
     await waitFor(() => expect(input.value).toBe('sk-real'));
     fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => expect(screen.getByText(/verify the connection/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/checking the key/i)).toBeInTheDocument());
   });
 
   it('clicking Conectar con ChatGPT Plus calls handleCodexStart', async () => {
     renderWizard();
+    fireEvent.click(screen.getByTestId('provider-card-openai'));
     fireEvent.click(screen.getByTestId('wizard-next'));
     await waitFor(() => screen.getByTestId('wizard-codex-button'));
     fireEvent.click(screen.getByTestId('wizard-codex-button'));
@@ -305,101 +397,109 @@ describe('OnboardingWizard', () => {
       expect(screen.getByText(/choose your first provider/i)).toBeInTheDocument()
     );
     const deepseek = screen.getByTestId('provider-card-deepseek');
-    expect(deepseek.getAttribute('aria-pressed')).toBe('true');
+    expect(deepseek.getAttribute('aria-checked')).toBe('true');
   });
 
-  // ── STEP 3: Validate ────────────────────────────────────────────────────
+  // ── STEP 3: Validate (runs by itself on entering) ───────────────────────
 
-  it('step 3 shows the Verificar conexión button by default', async () => {
+  it('entering step 3 checks the key by itself with the strict test', async () => {
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-ok' } });
-    await waitFor(() => expect(input.value).toBe('sk-ok'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-validate-button'));
-    expect(screen.getByTestId('wizard-validate-button')).toBeInTheDocument();
+    await goToStep3('sk-check');
+    await waitFor(() =>
+      expect(mockTestConnection).toHaveBeenCalledWith('deepseek', 'sk-check', { strict: true })
+    );
+    // Never a second check for the same key (StrictMode / re-renders).
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
+    expect(mockTestConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows «Checking your key…» while the provider answers, with a quiet skip', async () => {
+    mockTestConnection.mockImplementationOnce(() => new Promise<never>(() => {}));
+    renderWizard();
+    await goToStep3('sk-slow');
+    await waitFor(() => screen.getByTestId('wizard-validating'));
     expect(screen.getByTestId('wizard-skip-validation')).toBeInTheDocument();
+    expect((screen.getByTestId('wizard-next') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('clicking Verificar calls testConnection with provider and key', async () => {
+  it('a working key shows success and enables Siguiente (one primary in the dialog)', async () => {
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-check' } });
-    await waitFor(() => expect(input.value).toBe('sk-check'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-validate-button'));
-    fireEvent.click(screen.getByTestId('wizard-validate-button'));
-    await waitFor(() => expect(mockTestConnection).toHaveBeenCalledWith('deepseek', 'sk-check'));
-  });
-
-  it('successful validation shows success message and enables Siguiente', async () => {
-    mockTestConnection.mockResolvedValueOnce({ success: true });
-    renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-ok' } });
-    await waitFor(() => expect(input.value).toBe('sk-ok'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-validate-button'));
-    fireEvent.click(screen.getByTestId('wizard-validate-button'));
+    await goToStep3('sk-ok');
     await waitFor(() => screen.getByTestId('wizard-validation-success'));
     const next = screen.getByTestId('wizard-next') as HTMLButtonElement;
     expect(next.disabled).toBe(false);
+    expect(screen.getByTestId('onboarding-wizard').querySelectorAll('.btn-primary')).toHaveLength(
+      1
+    );
   });
 
-  it('failed validation shows error with retry and skip options', async () => {
-    mockTestConnection.mockRejectedValueOnce(new Error('Invalid API key'));
+  it('a refused key says so in words, folds the provider text and offers retry and change', async () => {
+    mockTestConnection.mockRejectedValueOnce(
+      new Error('401 Incorrect API key provided: sk-bad***. You can find your API key at …')
+    );
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-bad' } });
-    await waitFor(() => expect(input.value).toBe('sk-bad'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-validate-button'));
-    fireEvent.click(screen.getByTestId('wizard-validate-button'));
+    await goToStep3('sk-bad');
     await waitFor(() => screen.getByTestId('wizard-validation-error'));
-    expect(screen.getByTestId('wizard-validation-error')).toHaveTextContent('Invalid API key');
+    const error = screen.getByTestId('wizard-validation-error');
+    expect(error).toHaveTextContent(/DeepSeek rejected the key/);
+    // The raw provider text is folded under «Details», never the sentence.
+    const details = error.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+    expect(details).toHaveTextContent('Incorrect API key provided');
     expect(screen.getByTestId('wizard-retry-validation')).toBeInTheDocument();
+    expect((screen.getByTestId('wizard-next') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('wizard-change-key'));
+    await waitFor(() => screen.getByTestId('api-key-input'));
   });
 
-  it('clicking Saltar (then Siguiente) advances to step 4 without successful validation', async () => {
+  it('a network failure reads as a connection problem, not as a bad key', async () => {
+    mockTestConnection.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-skip' } });
-    await waitFor(() => expect(input.value).toBe('sk-skip'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
+    await goToStep3('sk-net');
+    await waitFor(() => screen.getByTestId('wizard-validation-error'));
+    expect(screen.getByTestId('wizard-validation-error')).toHaveTextContent(
+      /couldn't reach DeepSeek/
+    );
+  });
+
+  it('Retry checks the key again', async () => {
+    mockTestConnection.mockRejectedValueOnce(new Error('timeout'));
+    renderWizard();
+    await goToStep3('sk-retry');
+    await waitFor(() => screen.getByTestId('wizard-validation-error'));
+    fireEvent.click(screen.getByTestId('wizard-retry-validation'));
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
+    expect(mockTestConnection).toHaveBeenCalledTimes(2);
+  });
+
+  it('«Continue without checking» (then Siguiente) advances to step 4', async () => {
+    mockTestConnection.mockRejectedValueOnce(new Error('boom'));
+    renderWizard();
+    await goToStep3('sk-skip');
     await waitFor(() => screen.getByTestId('wizard-skip-validation'));
     fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    // After Saltar, the Siguiente button is enabled (validationResult === "success").
     fireEvent.click(screen.getByTestId('wizard-next'));
     await waitFor(() => expect(screen.getByText(/choose your default model/i)).toBeInTheDocument());
   });
 
+  it('a stray click outside does not close the wizard once a key is typed', async () => {
+    const { onClose } = renderWizard();
+    fireEvent.click(screen.getByTestId('wizard-next'));
+    await waitFor(() => screen.getByTestId('api-key-input'));
+    fireEvent.click(screen.getByTestId('onboarding-wizard'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   // ── STEP 4: Default model ───────────────────────────────────────────────
 
-  it('step 4 auto-selects the first model of the connected provider', async () => {
+  it('step 4 auto-selects the first model of the connected provider, by its name only', async () => {
     renderWizard();
-    // Walk through steps quickly with skip validation
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-ok' } });
-    await waitFor(() => expect(input.value).toBe('sk-ok'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-model-select'));
+    await goToStep4('sk-ok');
     const select = screen.getByTestId('wizard-model-select') as HTMLSelectElement;
     expect(select.value).toBe('deepseek-chat');
+    // Never the raw provider id next to the model name.
+    expect(select.options[0]!.textContent).toBe('DeepSeek Chat');
   });
 
   it('step 4 shows the empty state when no models for the provider', async () => {
@@ -414,14 +514,8 @@ describe('OnboardingWizard', () => {
       searchModels: vi.fn(),
     });
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-ok' } });
-    await waitFor(() => expect(input.value).toBe('sk-ok'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
+    await goToStep3('sk-ok');
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
     fireEvent.click(screen.getByTestId('wizard-next'));
     await waitFor(() => screen.getByTestId('wizard-no-models'));
     const finish = screen.getByTestId('wizard-finish') as HTMLButtonElement;
@@ -431,37 +525,11 @@ describe('OnboardingWizard', () => {
   it('clicking Empezar a chatear calls onCompleted and onClose', async () => {
     const onCompleted = vi.fn();
     renderWizard({ onCompleted });
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-final' } });
-    await waitFor(() => expect(input.value).toBe('sk-final'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-model-select'));
+    await goToStep4('sk-final');
     fireEvent.click(screen.getByTestId('wizard-finish'));
     await waitFor(() => {
       expect(onCompleted).toHaveBeenCalledWith('deepseek', 'deepseek-chat');
     });
-  });
-
-  it('Empezar a chatear calls handleConnect (non-OAuth path)', async () => {
-    renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-final' } });
-    await waitFor(() => expect(input.value).toBe('sk-final'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-model-select'));
-    fireEvent.click(screen.getByTestId('wizard-finish'));
-    await waitFor(() => expect(mockHandleConnect).toHaveBeenCalledTimes(1));
-    expect(mockHandleConnect).toHaveBeenCalledWith('deepseek', 'sk-final', undefined);
   });
 });
 
@@ -473,72 +541,51 @@ describe('OnboardingWizard', () => {
 //  is populated when step 4 mounts.)
 
 describe('OnboardingWizard — connect on step 3 → 4 transition', () => {
-  it('step 3 Siguiente calls handleConnect with the typed API key', async () => {
-    renderWizard();
-    // Walk to step 3 quickly
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-transition' } });
-    await waitFor(() => expect(input.value).toBe('sk-transition'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
+  beforeEach(() => {
+    mockHandleConnect.mockReset();
+    mockTestConnection.mockReset();
+    mockHandleConnect.mockResolvedValue(undefined);
+    mockTestConnection.mockResolvedValue(undefined);
+    localStorage.setItem('token', 'test-token');
+  });
 
-    // The moment we click Siguiente on step 3, handleConnect is called.
-    mockHandleConnect.mockClear();
+  it('step 3 Siguiente calls handleConnect strictly with the typed API key', async () => {
+    renderWizard();
+    await goToStep3('sk-transition');
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
     fireEvent.click(screen.getByTestId('wizard-next'));
     await waitFor(() => expect(mockHandleConnect).toHaveBeenCalledTimes(1));
-    expect(mockHandleConnect).toHaveBeenCalledWith('deepseek', 'sk-transition', undefined);
+    expect(mockHandleConnect).toHaveBeenCalledWith('deepseek', 'sk-transition', undefined, {
+      strict: true,
+    });
   });
 
   it('step 3 Siguiente advances to step 4 after handleConnect resolves', async () => {
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-ok' } });
-    await waitFor(() => expect(input.value).toBe('sk-ok'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-model-select'));
+    await goToStep4('sk-ok');
   });
 
-  it("step 3 Siguiente shows 'Conectando…' while handleConnect is in-flight", async () => {
-    // Make handleConnect a never-resolving promise so we can check
-    // the intermediate loading state.
+  it("step 3 Siguiente shows 'Connecting…' while handleConnect is in-flight", async () => {
     mockHandleConnect.mockImplementationOnce(() => new Promise<never>(() => {}));
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
+    await goToStep3('sk-loading');
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
     fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-loading' } });
-    await waitFor(() => expect(input.value).toBe('sk-loading'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    // While in-flight, the button text changes to "Connecting…"
     await waitFor(() => expect(screen.getByTestId('wizard-next')).toHaveTextContent('Connecting…'));
   });
 
-  it('step 3 Siguiente stays on step 3 and shows error when handleConnect fails', async () => {
+  it('a failed connect stays on step 3 with one sentence and the server text folded', async () => {
     mockHandleConnect.mockRejectedValueOnce(new Error('API key rejected'));
     renderWizard();
-    fireEvent.click(screen.getByTestId('provider-card-deepseek'));
+    await goToStep3('sk-bad');
+    await waitFor(() => screen.getByTestId('wizard-validation-success'));
     fireEvent.click(screen.getByTestId('wizard-next'));
-    const input = (await screen.findByTestId('api-key-input')) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: 'sk-bad' } });
-    await waitFor(() => expect(input.value).toBe('sk-bad'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    await waitFor(() => screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-skip-validation'));
-    fireEvent.click(screen.getByTestId('wizard-next'));
-    // The step 3 still has the verify UI; submit error appears.
-    await waitFor(() => expect(screen.getByText(/API key rejected/i)).toBeInTheDocument());
-    // Did NOT advance to step 4.
+    await waitFor(() =>
+      expect(screen.getByTestId('wizard-submit-error')).toHaveTextContent(
+        "We couldn't save the connection"
+      )
+    );
+    expect(screen.getByText(/API key rejected/i).closest('details')).not.toBeNull();
     expect(screen.queryByTestId('wizard-model-select')).toBeNull();
   });
 });

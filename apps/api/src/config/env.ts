@@ -22,6 +22,9 @@ const EnvSchema = z.object({
   // Public path the refresh cookie is scoped to (see refresh-token.ts). "/auth"
   // for native dev; "/api/auth" when the API is proxied under an /api prefix.
   REFRESH_COOKIE_PATH: z.string().optional(),
+  // Public path of the short-lived Google OAuth binding cookie (see
+  // integrations/google/config.ts). Default "/api/integrations/google".
+  GOOGLE_INTEGRATION_COOKIE_PATH: z.string().optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
   FRONTEND_URL: z.string().url().optional(),
   // Optional: enables Google sign-in. The /auth/google route returns 503 if unset.
@@ -30,15 +33,57 @@ const EnvSchema = z.object({
   // be set; the /auth/github route returns 503 if either is missing. The
   // secret is only ever used server-side to exchange the auth code.
   GITHUB_CLIENT_ID: z.string().optional(),
+  // Optional: Google integration (Calendar, optional Gmail readonly) — separate
+  // from sign-in. Needs GOOGLE_INTEGRATION_ENABLED=true + GOOGLE_CLIENT_ID +
+  // GOOGLE_CLIENT_SECRET; otherwise the feature is hidden. Gmail's readonly
+  // scope is RESTRICTED by Google, so it has its own opt-in flag.
+  // See docs/google-integration.md.
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_INTEGRATION_ENABLED: z.string().optional(),
+  GOOGLE_GMAIL_ENABLED: z.string().optional(),
+  GOOGLE_INTEGRATION_REDIRECT_URI: z.string().url().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
   // SearXNG instance for the web_search tool. In docker compose, the service
   // name resolves to the container. In dev native, override with
   // SEARXNG_URL=http://localhost:8888 in your .env. If unset, the tool
   // returns a soft error and the model continues without search.
   SEARXNG_URL: z.string().url().default('http://searxng:8080'),
+  // create_file deliverables: per-file and per-user byte caps (defaults 5 MiB
+  // and 100 MiB). Files are stored in Postgres (table "Deliverable").
+  DELIVERABLE_MAX_BYTES: z.coerce.number().int().positive().optional(),
+  DELIVERABLE_USER_QUOTA_BYTES: z.coerce.number().int().positive().optional(),
+  // Directory with the built-in skill packs (default: apps/api/skills/builtin).
+  SKILLS_DIR: z.string().optional(),
+  // Outgoing email (docs/email.md): verification links and password reset.
+  // Unset = no email (self-host default; everything else keeps working).
+  // EMAIL_PROVIDER: "resend" | "disabled" (default: resend when both
+  // RESEND_API_KEY and EMAIL_FROM are set). The key is secret and never logged.
+  EMAIL_PROVIDER: z.enum(['resend', 'disabled', '']).optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/**
+ * The example values shipped in `.env.example`. They pass the length checks,
+ * but they are public (the repo is open source), so a production instance
+ * started with them would accept tokens anyone can forge. Production refuses
+ * to boot with any of them; dev and tests are unaffected.
+ */
+export const PLACEHOLDER_SECRETS: ReadonlySet<string> = new Set([
+  'change-this-to-a-secure-random-string-min-32-chars',
+  'another-secure-random-string-min-32-chars',
+  'change-this-to-a-secure-random-salt-min-16-chars',
+]);
+
+/** Names of the secrets still set to a public example value (production only). */
+export function placeholderSecrets(env: NodeJS.ProcessEnv = process.env): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  return (['JWT_SECRET', 'ENCRYPTION_SECRET', 'ENCRYPTION_SALT'] as const).filter((k) =>
+    PLACEHOLDER_SECRETS.has(env[k] ?? '')
+  );
+}
 
 /**
  * Validates process.env against the schema. On failure, prints every offending
@@ -51,6 +96,14 @@ export function validateEnv(): Env {
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
       .join('\n');
     console.error(`\n[ERROR] Invalid environment configuration:\n${issues}\n`);
+    process.exit(1);
+  }
+  const placeholders = placeholderSecrets();
+  if (placeholders.length > 0) {
+    console.error(
+      `\n[ERROR] ${placeholders.join(', ')} still use the public example value from .env.example. ` +
+        'Generate real secrets (openssl rand -hex 32) before running in production.\n'
+    );
     process.exit(1);
   }
   return parsed.data;

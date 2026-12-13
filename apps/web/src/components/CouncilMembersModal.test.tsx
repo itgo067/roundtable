@@ -66,10 +66,15 @@ describe('CouncilMembersModal', () => {
     expect(screen.getByLabelText('Close')).toBeInTheDocument();
   });
 
-  it('groups models by provider with colored dots', () => {
-    renderModal();
-    expect(screen.getByText('openai')).toBeInTheDocument();
-    expect(screen.getByText('anthropic')).toBeInTheDocument();
+  it('groups models by provider (brand names) with the family voice', () => {
+    const { container } = renderModal();
+    expect(screen.getByText('OpenAI')).toBeInTheDocument();
+    expect(screen.getByText('Anthropic')).toBeInTheDocument();
+    expect(screen.queryByText('openai')).not.toBeInTheDocument();
+    const dots = [...container.ownerDocument.querySelectorAll<HTMLElement>('.council-modal__dot')];
+    expect(dots.map((d) => d.style.backgroundColor)).toEqual(
+      expect.arrayContaining(['var(--voice-1)', 'var(--voice-2)'])
+    );
     expect(screen.getByText('GPT-4o')).toBeInTheDocument();
     expect(screen.getByText('Claude 3 Opus')).toBeInTheDocument();
   });
@@ -84,12 +89,9 @@ describe('CouncilMembersModal', () => {
     renderModal();
     const checkboxes = screen
       .getAllByRole('checkbox')
-      .filter((cb) => cb.getAttribute('type') === 'checkbox' && !cb.classList.contains('sr-only'));
+      .filter((cb) => cb.getAttribute('type') === 'checkbox');
     // Auto mode is on by default when no config, so first we need to turn it off
-    const autoToggle = screen
-      .getAllByRole('checkbox')
-      .find((cb) => cb.classList.contains('sr-only'));
-    if (autoToggle) fireEvent.click(autoToggle);
+    fireEvent.click(screen.getByRole('switch', { name: 'Use automatic selection' }));
 
     // Now select models
     const gpt4o = checkboxes.find((cb) => cb.closest('label')?.textContent?.includes('GPT-4o'));
@@ -107,7 +109,7 @@ describe('CouncilMembersModal', () => {
     // Auto toggle is on by default
     const checkboxes = screen
       .getAllByRole('checkbox')
-      .filter((cb) => cb.getAttribute('type') === 'checkbox' && !cb.classList.contains('sr-only'));
+      .filter((cb) => cb.getAttribute('type') === 'checkbox');
     expect(checkboxes.length).toBeGreaterThan(0);
     for (const cb of checkboxes) {
       expect(cb).toBeDisabled();
@@ -117,15 +119,12 @@ describe('CouncilMembersModal', () => {
   it('shows validation error when fewer than 2 models selected', async () => {
     renderModal();
     // Turn off auto
-    const autoToggle = screen
-      .getAllByRole('checkbox')
-      .find((cb) => cb.classList.contains('sr-only'));
-    if (autoToggle) fireEvent.click(autoToggle);
+    fireEvent.click(screen.getByRole('switch', { name: 'Use automatic selection' }));
 
     // Uncheck all but one
     const checkboxes = screen
       .getAllByRole('checkbox')
-      .filter((cb) => cb.getAttribute('type') === 'checkbox' && !cb.classList.contains('sr-only'));
+      .filter((cb) => cb.getAttribute('type') === 'checkbox');
     for (const cb of checkboxes) {
       if ((cb as HTMLInputElement).checked) fireEvent.click(cb);
     }
@@ -140,15 +139,12 @@ describe('CouncilMembersModal', () => {
   it('disables Guardar when manual selection is invalid', () => {
     renderModal();
     // Turn off auto
-    const autoToggle = screen
-      .getAllByRole('checkbox')
-      .find((cb) => cb.classList.contains('sr-only'));
-    if (autoToggle) fireEvent.click(autoToggle);
+    fireEvent.click(screen.getByRole('switch', { name: 'Use automatic selection' }));
 
     // Uncheck all
     const checkboxes = screen
       .getAllByRole('checkbox')
-      .filter((cb) => cb.getAttribute('type') === 'checkbox' && !cb.classList.contains('sr-only'));
+      .filter((cb) => cb.getAttribute('type') === 'checkbox');
     for (const cb of checkboxes) {
       if ((cb as HTMLInputElement).checked) fireEvent.click(cb);
     }
@@ -202,5 +198,39 @@ describe('CouncilMembersModal', () => {
     renderModal({ onClose });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('previews the automatic seats the API computed', () => {
+    renderModal({ autoIds: ['openai:gpt-4o', 'anthropic:claude-3-haiku'] });
+    const checked = (screen.getAllByRole('checkbox') as HTMLInputElement[]).filter(
+      (b) => b.checked
+    );
+    expect(checked).toHaveLength(2);
+    expect(screen.getByText('2 selected · min 2 · max 8')).toBeInTheDocument();
+  });
+
+  it('shows a saved seat of an inactive provider, labelled and not counted', () => {
+    renderModal({
+      providers: [
+        { id: 'openai', enabled: true },
+        { id: 'anthropic', enabled: true },
+        { id: 'deepseek', enabled: false },
+      ],
+      currentConfig: {
+        id: 'cfg-1',
+        userId: 'u-1',
+        modelIds: ['openai:gpt-4o', 'anthropic:claude-3-opus', 'deepseek:deepseek-v4-flash'],
+        mode: 'manual',
+        createdAt: '',
+        updatedAt: '',
+      },
+    });
+    expect(screen.getByText(/2 selected .* 1 not taking part/)).toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
+    const checked = (screen.getAllByRole('checkbox') as HTMLInputElement[]).filter(
+      (b) => b.checked
+    );
+    // Listed and checked = 3 (2 usable + 1 inactive, shown, not counted).
+    expect(checked).toHaveLength(3);
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../lib/api-client';
+import { friendlyError } from '../lib/settings-errors';
 import { storage } from '../lib/storage';
 
 export interface MemoryItem {
@@ -29,7 +30,7 @@ interface UseMemoryReturn {
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return friendlyError(error, fallback);
 }
 
 export function useMemory(): UseMemoryReturn {

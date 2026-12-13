@@ -1,8 +1,16 @@
 import { Router } from 'express';
+import { pairToolResult, settleToolCalls, type ToolCallEntry } from '../lib/tool-call-log';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/db';
-import { route } from '@chat/router';
-import type { ChatRequest, Message, ProviderPlugin } from '@chat/sdk';
+import type {
+  ChatRequest,
+  Message,
+  ProviderPlugin,
+  RoutingReason,
+  TaskType,
+  ToolSet,
+} from '@chat/sdk';
+import { estimateCostUsd } from '@chat/providers';
 import { ensureValidMessages } from '../lib/validate-messages';
 import { selectConfiguredProvider, selectAllConfiguredProviders } from '../lib/select-provider';
 import { authMiddleware, type AuthenticatedRequest } from '../middleware/auth';
@@ -11,12 +19,26 @@ import { uploadFiles, parseMultipartBody } from '../lib/multipart';
 import { generateConversationTitle } from '../lib/title';
 import { streamHub, type StreamSession } from '../lib/stream-hub';
 import type { RuntimeProviderCredential } from '../lib/provider-credentials';
-import { buildChatTools } from '../lib/chat-tools';
-import { getDefaultSandboxRunner } from '../lib/wasi-sandbox-runner';
-import { recallMemoriesForChat, withTemporalContext } from '../lib/context-message';
+import { buildChatToolsAsync, createToolContext, modeSuggestionState } from '../tools';
+import { promptLocale, withSystemContext } from '../tools/prompt-contributors';
+import { recallMemoriesForChat } from '../lib/context-message';
 import { PrismaMemoryRepository, type PrismaMemoryClient } from '../lib/memory-prisma';
 import { recordUsageEvent } from '../lib/usage-events';
+import { buildReceipt } from '../lib/run-receipt';
 import { extractMemoriesFromExchange, persistExtractedMemories } from '../lib/memory-extractor';
+import {
+  cleanAssistantText,
+  loadPlanState,
+  prepareAgentHistory,
+  singleModeMaxSteps,
+} from '../lib/agent-turn';
+import { reasonForModel, routeForUser, routedTaskOf } from '../lib/auto-routing';
+import {
+  countToolErrors,
+  isTaskType,
+  recordRegeneration,
+  recordTurnOutcome,
+} from '../services/router-learning';
 
 const router = Router();
 
@@ -146,6 +168,30 @@ function normalizeIncognitoPreference(
 
 const memoryRepository = new PrismaMemoryRepository(prisma as unknown as PrismaMemoryClient);
 
+/**
+ * Router learning: the user pressed «Regenerar», so the latest Auto-routed
+ * reply of the conversation (the one being replaced) gets a regeneration
+ * mark in the instance-wide aggregate. Ownership was verified by the caller.
+ */
+async function creditRegeneration(conversationId: string): Promise<void> {
+  try {
+    const last = await prisma.message.findFirst({
+      where: { conversationId, role: 'assistant' },
+      orderBy: { createdAt: 'desc' },
+      select: { providerId: true, modelId: true, routedTask: true },
+    });
+    if (last?.providerId && last.modelId && isTaskType(last.routedTask)) {
+      await recordRegeneration(prisma, {
+        provider: last.providerId,
+        modelId: last.modelId,
+        taskType: last.routedTask,
+      });
+    }
+  } catch {
+    // Best effort: learning never blocks a turn.
+  }
+}
+
 interface ChatGenerationContext {
   session: StreamSession;
   provider: ProviderPlugin;
@@ -178,7 +224,15 @@ interface ChatGenerationContext {
     provider: ProviderPlugin;
     credential: RuntimeProviderCredential;
     modelId: string;
+    /** Why Auto would run this candidate (re-announced on a swap). */
+    reason?: RoutingReason;
   }>;
+  /** Tools composed by the registry for this turn (`buildChatTools`). */
+  tools: ToolSet;
+  /** Why the primary was chosen (sent with `model.selected`). */
+  routingReason?: RoutingReason;
+  /** Auto's task type; set only when Auto chose the model (feeds router learning). */
+  routedTask?: TaskType;
 }
 
 /**
@@ -215,7 +269,30 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
   // Accumulated tool invocations (e.g. web_search). Each tool.result is paired
   // back to the most recent call with the same name (the AI SDK doesn't echo a
   // toolCallId in the SSE event today — same pairing the frontend uses).
-  const toolCalls: Array<{ name: string; args?: unknown; result?: unknown }> = [];
+  const toolCalls: ToolCallEntry[] = [];
+  // Router learning: one aggregated sample per finished Auto turn, credited
+  // to the model that actually answered. No user id, no content; skipped in
+  // incognito.
+  let answeringProviderId = provider.id;
+  let answeringModelId = modelId;
+  const learn = (outcome: 'done' | 'failed' | 'stopped') => {
+    if (!ctx.routedTask || incognito) return;
+    void recordTurnOutcome(
+      prisma,
+      { provider: answeringProviderId, modelId: answeringModelId, taskType: ctx.routedTask },
+      {
+        outcome,
+        toolErrors: countToolErrors(toolCalls),
+        latencyMs: Date.now() - startTime,
+        costUsd: estimateCostUsd(
+          answeringProviderId,
+          answeringModelId,
+          streamUsage?.inputTokens,
+          streamUsage?.outputTokens
+        ),
+      }
+    );
+  };
   let tokenCount = 0;
   let streamUsage:
     | { inputTokens?: number; outputTokens?: number; totalTokens?: number }
@@ -250,14 +327,10 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
       : { type: 'conversation.created', conversationId }
   );
 
-  // Build the tools once per request and pass them to the provider. When the
-  // provider yields tool-call/tool-result chunks, we publish them as dedicated
-  // SSE events so the UI can render the "searched the web" chip. The cast
-  // widens `Record<string, unknown>` to the SDK's ToolSet (Record<string,
-  // Tool>); the runtime shape is identical.
-  const tools = buildChatTools({
-    sandboxRunner: getDefaultSandboxRunner(),
-  }) as Parameters<ProviderPlugin['streamChat']>[3];
+  // Tools come from the registry (built by the route). When the provider
+  // yields tool-call/tool-result chunks, we publish them as dedicated SSE
+  // events so the UI can render the matching tool card.
+  const tools = Object.keys(ctx.tools).length > 0 ? ctx.tools : undefined;
 
   // Post-deploy #1 v2 (2026-06-18): the upstream "not a chat model" / 404 from
   // a phantom model (e.g. gpt-5.2-pro — listed in Models.dev but not actually
@@ -268,7 +341,10 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
   // swap silently as long as nothing has been streamed to the user yet — a
   // clean swap with zero duplicated tokens. Once any chunk has been emitted we
   // never retry (we'd duplicate output); the error is surfaced as-is.
-  const attempts = [{ provider, credential, modelId }, ...(ctx.fallbackCandidates ?? [])];
+  const attempts = [
+    { provider, credential, modelId, reason: ctx.routingReason },
+    ...(ctx.fallbackCandidates ?? []),
+  ];
   const maxAttempts = Math.min(attempts.length, MAX_MODEL_RETRIES + 1);
 
   let streamed = false; // flips true the moment we receive any chunk
@@ -280,6 +356,21 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
     // Record usage against whatever model actually ran (overwritten per chunk).
     usageProviderId = candidate.provider.id;
     usageModelId = candidate.modelId;
+    answeringProviderId = candidate.provider.id;
+    answeringModelId = candidate.modelId;
+
+    // Who answers this attempt, BEFORE the first token: with Auto the client
+    // shows the resolved model at once (a model can think for a long while
+    // before its first visible chunk). A fallback swap re-announces it.
+    // `reason` explains the pick (Auto chip tooltip); `messageId` is the
+    // persisted assistant message (thumbs up/down target).
+    streamHub.publish(session, {
+      type: 'model.selected',
+      provider: candidate.provider.id,
+      model: candidate.modelId,
+      ...(candidate.reason ? { reason: candidate.reason } : {}),
+      ...(assistantMessageId ? { messageId: assistantMessageId } : {}),
+    });
 
     let stream;
     try {
@@ -324,6 +415,7 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
         attemptsTried: attempt + 1,
       });
       streamHub.finish(session, 'error');
+      learn('failed');
       return;
     }
 
@@ -336,24 +428,41 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
         fullReasoning += chunk.reasoning ?? '';
         if (chunk.token) tokenCount++;
         if (chunk.isFinished && chunk.usage) streamUsage = chunk.usage;
-        if (chunk.toolCall) {
-          toolCalls.push({ name: chunk.toolCall.name, args: chunk.toolCall.args });
+        if (chunk.step) {
+          // Agentic loop progress (step 2, 3… of the tool loop).
+          streamHub.publish(session, {
+            type: 'agent.step',
+            step: chunk.step.index,
+            maxSteps: chunk.step.max,
+          });
+        } else if (chunk.toolPreparing) {
+          // The model is still writing this call's arguments: a lightweight
+          // note (name, and filename/format once readable), never the payload.
+          // Not persisted; it replays on resume like every other event.
+          const p = chunk.toolPreparing;
+          streamHub.publish(session, {
+            type: 'tool.preparing',
+            toolCallId: p.id,
+            name: p.name,
+            ...(p.filename ? { filename: p.filename } : {}),
+            ...(p.format ? { format: p.format } : {}),
+          });
+        } else if (chunk.toolCall) {
+          toolCalls.push({ name: chunk.toolCall.name, args: chunk.toolCall.args, at: Date.now() });
           streamHub.publish(session, {
             type: 'tool.call',
             name: chunk.toolCall.name,
             args: chunk.toolCall.args,
+            ...(chunk.toolCall.id ? { toolCallId: chunk.toolCall.id } : {}),
           });
         } else if (chunk.toolResult) {
-          const idx = toolCalls.map((c) => c.name).lastIndexOf(chunk.toolResult.name);
-          if (idx === -1) {
-            toolCalls.push({ name: chunk.toolResult.name, result: chunk.toolResult.result });
-          } else {
-            toolCalls[idx] = { ...toolCalls[idx]!, result: chunk.toolResult.result };
-          }
+          const ms = pairToolResult(toolCalls, chunk.toolResult.name, chunk.toolResult.result);
           streamHub.publish(session, {
             type: 'tool.result',
             name: chunk.toolResult.name,
             result: chunk.toolResult.result,
+            // How long the call took (the card's «Cómo se hizo»).
+            ...(ms !== undefined ? { ms } : {}),
           });
         } else {
           streamHub.publish(session, chunk);
@@ -367,8 +476,10 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
       // Explicit stop (abort): keep whatever was generated, end cleanly.
       if (signal.aborted) {
         log.info('chat stream: generation aborted');
-        if (fullContent) await flushPartial();
+        settleToolCalls(toolCalls, 'aborted');
+        if (fullContent || toolCalls.length) await flushPartial();
         streamHub.finish(session, 'done');
+        learn('stopped');
         return;
       }
       // Post-deploy #1 v2: this is where the upstream 404 / "not a chat model"
@@ -394,7 +505,8 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
         continue;
       }
       log.error({ err }, 'chat stream error');
-      if (fullContent) await flushPartial();
+      settleToolCalls(toolCalls, 'failed');
+      if (fullContent || toolCalls.length) await flushPartial();
       streamHub.publish(session, {
         error: err instanceof Error ? err.message : 'Stream interrupted',
         errorKind: classifyChatError(err),
@@ -402,6 +514,7 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
         attemptsTried: attempt + 1,
       });
       streamHub.finish(session, 'error');
+      learn('failed');
       return;
     }
   }
@@ -415,9 +528,39 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
   }
 
   if (signal.aborted) {
-    if (fullContent) await flushPartial();
+    settleToolCalls(toolCalls, 'aborted');
+    if (fullContent || toolCalls.length) await flushPartial();
+    // A stopped turn still cost what was generated:
+    // the provider's own count when it arrived, else an estimate.
+    if (fullContent || toolCalls.length || streamUsage) {
+      await recordUsageEvent(
+        userId,
+        'single',
+        {
+          provider: usageProviderId,
+          model: usageModelId,
+          inputTokens: streamUsage?.inputTokens,
+          outputTokens: streamUsage?.outputTokens ?? Math.ceil(fullContent.length / 4),
+          latencyMs: Date.now() - startTime,
+        },
+        log
+      );
+    }
     streamHub.finish(session, 'done');
+    learn('stopped');
     return;
+  }
+
+  // The turn is over: no persisted call may stay "in flight".
+  settleToolCalls(toolCalls, 'incomplete');
+
+  // Loop hygiene: drop fake tool payloads some models print as text instead of
+  // calling the tool. The live tokens already reached the client, so publish
+  // the cleaned text for it to replace the streamed one.
+  const cleanedContent = cleanAssistantText(fullContent, Object.keys(ctx.tools));
+  if (cleanedContent !== fullContent) {
+    fullContent = cleanedContent;
+    streamHub.publish(session, { type: 'assistant.content', content: fullContent });
   }
 
   const latencyMs = Date.now() - startTime;
@@ -437,6 +580,19 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
     log
   );
 
+  // The run's receipt (Recibo): who answered, tokens, estimated cost, time.
+  const receipt = buildReceipt(
+    [
+      {
+        provider: usageProviderId,
+        modelId: usageModelId,
+        inputTokens: estimatedInputTokens,
+        outputTokens: estimatedOutputTokens,
+      },
+    ],
+    latencyMs
+  );
+
   if (!incognito && assistantMessageId && conversationId) {
     try {
       await prisma.message.update({
@@ -445,34 +601,26 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
           content: fullContent,
           ...(fullReasoning ? { reasoning: fullReasoning } : {}),
           ...(toolCalls.length ? { toolCalls: toolCalls as object } : {}),
+          receipt: receipt as object,
           tokensUsed: streamUsage?.totalTokens ?? tokenCount,
           inputTokens: estimatedInputTokens,
           outputTokens: estimatedOutputTokens,
           latencyMs,
+          // After a silent fallback swap, the reply belongs to the model
+          // that actually answered (feedback credits that one).
+          providerId: answeringProviderId,
+          modelId: answeringModelId,
         },
       });
-
-      // For a brand-new conversation, replace the verbatim first-message title
-      // with a model-generated summary so the history is readable at a glance.
-      if (isNewConversation && userMessageContent && fullContent.trim()) {
-        const title = await generateConversationTitle(
-          provider,
-          modelId,
-          credential.apiKey,
-          userMessageContent,
-          fullContent,
-          signal
-        );
-        if (title) {
-          await prisma.conversation.update({ where: { id: conversationId }, data: { title } });
-          streamHub.publish(session, { type: 'title.updated', conversationId, title });
-        }
-      }
     } catch (persistErr) {
       log.error({ err: persistErr }, 'chat stream: finalize failed');
     }
   }
 
+  streamHub.publish(session, { type: 'run.receipt', receipt });
+
+  // The turn is over for the user NOW: the terminal event never waits on the
+  // title (a second model call) or anything else.
   streamHub.publish(
     session,
     incognito
@@ -480,6 +628,31 @@ async function runChatGeneration(ctx: ChatGenerationContext): Promise<void> {
       : { conversationId, isFinished: true }
   );
   streamHub.finish(session, 'done');
+  learn('done');
+
+  // For a brand-new conversation, replace the verbatim first-message title
+  // with a model-generated summary (in the background; the history picks it up).
+  if (
+    !incognito &&
+    conversationId &&
+    isNewConversation &&
+    userMessageContent &&
+    fullContent.trim()
+  ) {
+    void generateConversationTitle(
+      provider,
+      modelId,
+      credential.apiKey,
+      userMessageContent,
+      fullContent,
+      AbortSignal.timeout(20_000)
+    )
+      .then(async (title) => {
+        if (title)
+          await prisma.conversation.update({ where: { id: conversationId }, data: { title } });
+      })
+      .catch((err) => log.warn({ err }, 'chat stream: title generation failed'));
+  }
 
   maybeExtractMemories({
     messages,
@@ -600,7 +773,22 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
 
     if (!ensureValidMessages(messages, res)) return;
 
-    const decision = route(
+    // Ownership BEFORE the tools are built (they link files, browse runs and
+    // MCP calls to this conversation), as the streaming route does. Incognito
+    // never reads or links a conversation at all.
+    if (incognito) conversationId = undefined;
+    if (conversationId) {
+      const owned = await prisma.conversation.findFirst({
+        where: { id: conversationId, userId },
+        select: { id: true },
+      });
+      if (!owned) {
+        res.status(404).json({ error: 'Conversation not found' });
+        return;
+      }
+    }
+
+    const decision = await routeForUser(
       {
         messages,
         model:
@@ -608,7 +796,9 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
             ? parsedPreferences.forceModel
             : 'gpt-4o',
       },
-      parsedPreferences
+      parsedPreferences,
+      userId,
+      req.log
     );
 
     const selected = await selectConfiguredProvider(decision, userId);
@@ -639,19 +829,6 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
       logger: req.log,
     });
 
-    const request: ChatRequest = {
-      messages: withTemporalContext(messages, parsedPreferences, recalledMemories, new Date(), {
-        webSearch: true,
-        python: Boolean(getDefaultSandboxRunner()),
-      }),
-      model: selected.model.modelId,
-      temperature:
-        typeof parsedPreferences.temperature === 'number'
-          ? parsedPreferences.temperature
-          : undefined,
-      ...effort,
-    };
-
     // Propagate client disconnect to the provider so we stop generating (and
     // paying for) tokens nobody will read.
     const abortController = new AbortController();
@@ -659,12 +836,75 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
       if (!res.writableEnded) abortController.abort();
     });
 
-    const response = await provider.chat(request, credential.apiKey, abortController.signal);
+    // Same tool + prompt seams as the streaming route (no live stream here, so
+    // tool events are dropped).
+    const toolkit = await buildChatToolsAsync(
+      createToolContext({
+        userId,
+        mode: 'single',
+        conversationId,
+        abortSignal: abortController.signal,
+        preferences: parsedPreferences,
+        logger: req.log,
+      })
+    );
 
-    if (abortController.signal.aborted) return;
+    // Agent core: compact long histories, load the live plan.
+    const history = await prepareAgentHistory({
+      prisma,
+      userId,
+      conversationId,
+      incognito,
+      messages,
+      contextWindow: selected.model.contextWindow,
+      summarizer: { provider, modelId: selected.model.modelId, apiKey: credential.apiKey },
+      signal: abortController.signal,
+      logger: req.log,
+    });
+    const plan = await loadPlanState(
+      prisma,
+      userId,
+      incognito ? undefined : conversationId,
+      toolkit.activeModules,
+      req.log
+    );
+
+    const request: ChatRequest = {
+      messages: withSystemContext(history.messages, {
+        mode: 'single',
+        ...promptLocale(parsedPreferences),
+        memories: recalledMemories,
+        toolGuidance: toolkit.guidance,
+        plan,
+        modeSuggestion: modeSuggestionState(toolkit.activeModules),
+        historySummary: history.historySummary,
+      }),
+      model: selected.model.modelId,
+      temperature:
+        typeof parsedPreferences.temperature === 'number'
+          ? parsedPreferences.temperature
+          : undefined,
+      // No step cap for the browser agent: a turn that offers `browse` gets
+      // the high runaway bound instead (lib/agent-turn.ts).
+      maxToolSteps: singleModeMaxSteps(process.env, { browser: 'browse' in toolkit.tools }),
+      ...effort,
+    };
+
+    const rawResponse = await provider.chat(
+      request,
+      credential.apiKey,
+      abortController.signal,
+      Object.keys(toolkit.tools).length > 0 ? toolkit.tools : undefined
+    );
+    const response = {
+      ...rawResponse,
+      content: cleanAssistantText(rawResponse.content, Object.keys(toolkit.tools)),
+    };
 
     const latencyMs = Date.now() - startTime;
 
+    // Metered even when the client is gone: the provider already answered
+    // (and charged) the full call.
     await recordUsageEvent(
       userId,
       'single',
@@ -677,6 +917,8 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
       },
       req.log
     );
+
+    if (abortController.signal.aborted) return;
 
     if (incognito) {
       res.json({
@@ -740,6 +982,17 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
         inputTokens: response.inputTokens,
         outputTokens: response.outputTokens,
         latencyMs: response.latencyMs ?? latencyMs,
+        receipt: buildReceipt(
+          [
+            {
+              provider: response.provider,
+              modelId: response.model,
+              inputTokens: response.inputTokens,
+              outputTokens: response.outputTokens,
+            },
+          ],
+          latencyMs
+        ) as object,
       },
     });
 
@@ -771,7 +1024,7 @@ router.post('/', authMiddleware, uploadFiles, async (req: AuthenticatedRequest, 
       );
       res.status(422).json({
         error:
-          'No hay modelos de chat disponibles para esta solicitud. Conectá otro proveedor o cambiá el modelo.',
+          'No hay modelos de chat disponibles para esta solicitud. Conecta otro proveedor o cambia el modelo.',
       });
       return;
     }
@@ -829,7 +1082,7 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
 
     if (!ensureValidMessages(messages, res)) return;
 
-    const decision = route(
+    const decision = await routeForUser(
       {
         messages,
         model:
@@ -837,8 +1090,11 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
             ? parsedPreferences.forceModel
             : 'gpt-4o',
       },
-      parsedPreferences
+      parsedPreferences,
+      userId,
+      req.log
     );
+    const routedTask = routedTaskOf(decision);
     // Post-deploy #1 v2 (2026-06-18): resolve ALL configured candidates up
     // front in a single pass. The first is the primary; the rest feed the
     // runtime retry loop in runChatGeneration so the stream can swap to the
@@ -858,6 +1114,7 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
       provider: c.provider,
       credential: c.credential,
       modelId: c.model.modelId,
+      reason: reasonForModel(decision, c.model),
     }));
 
     const effort = resolveEffort(
@@ -868,6 +1125,12 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
     if ('error' in effort) {
       res.status(400).json({ error: effort.error });
       return;
+    }
+
+    // Router learning: a regenerate press counts against the reply it replaces
+    // (the previous Auto-routed assistant message of this conversation).
+    if (parsedPreferences.regenerate === true && !incognito && conversationId) {
+      await creditRegeneration(conversationId);
     }
 
     const { provider, credential } = selected;
@@ -928,22 +1191,10 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
               content: '',
               providerId: selected.model.provider,
               modelId: selected.model.modelId,
+              ...(routedTask ? { routedTask } : {}),
             },
           })
         : undefined;
-
-    const request: ChatRequest = {
-      messages: withTemporalContext(messages, parsedPreferences, recalledMemories, new Date(), {
-        webSearch: true,
-        python: Boolean(getDefaultSandboxRunner()),
-      }),
-      model: selected.model.modelId,
-      temperature:
-        typeof parsedPreferences.temperature === 'number'
-          ? parsedPreferences.temperature
-          : undefined,
-      ...effort,
-    };
 
     // Decouple the generation from this connection (P.1). The request is just
     // the FIRST subscriber: if it disconnects we only detach it, the generation
@@ -954,30 +1205,98 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
     streamHub.subscribe(session, res);
     req.on('close', () => streamHub.unsubscribe(session, res));
 
+    // Tools + system prompt through the agent seams (apps/api/src/tools).
+    // Tool events are published on the session so they also replay on resume.
+    const toolkit = await buildChatToolsAsync(
+      createToolContext({
+        userId,
+        mode: 'single',
+        conversationId: targetConversationId,
+        abortSignal: session.abort.signal,
+        preferences: parsedPreferences,
+        emit: (event) => streamHub.publish(session, { type: 'tool.event', ...event }),
+        logger: req.log,
+        vision:
+          selected.model.modalities?.includes('image') === true ||
+          selected.model.features?.includes('vision') === true,
+      })
+    );
+
+    // Agent core: compact long histories (publishes `context.compacted` so the
+    // UI can mark the summarized turns) and load the live plan.
+    const history = await prepareAgentHistory({
+      prisma,
+      userId,
+      conversationId: targetConversationId,
+      incognito,
+      messages,
+      contextWindow: selected.model.contextWindow,
+      summarizer: { provider, modelId: selected.model.modelId, apiKey: credential.apiKey },
+      signal: session.abort.signal,
+      logger: req.log,
+      onCompacted: (event) => streamHub.publish(session, event),
+    });
+    const plan = await loadPlanState(
+      prisma,
+      userId,
+      targetConversationId,
+      toolkit.activeModules,
+      req.log
+    );
+
+    const request: ChatRequest = {
+      messages: withSystemContext(history.messages, {
+        mode: 'single',
+        ...promptLocale(parsedPreferences),
+        memories: recalledMemories,
+        toolGuidance: toolkit.guidance,
+        plan,
+        modeSuggestion: modeSuggestionState(toolkit.activeModules),
+        historySummary: history.historySummary,
+      }),
+      model: selected.model.modelId,
+      temperature:
+        typeof parsedPreferences.temperature === 'number'
+          ? parsedPreferences.temperature
+          : undefined,
+      // No step cap for the browser agent: a turn that offers `browse` gets
+      // the high runaway bound instead (lib/agent-turn.ts).
+      maxToolSteps: singleModeMaxSteps(process.env, { browser: 'browse' in toolkit.tools }),
+      ...effort,
+    };
+
     // Fire-and-forget: runChatGeneration never throws (it routes all failures
     // through the hub) and ends subscribers via streamHub.finish. Post-deploy
     // #1 v2: passes the pre-resolved fallbackCandidates so the retry loop
     // can swap to the next model when the upstream rejects the primary with
     // 404 / "not a chat model".
-    void runChatGeneration({
-      session,
-      provider,
-      credential,
-      request,
-      messages,
-      preferences: parsedPreferences,
-      assistantMessageId: assistantMessage?.id,
-      userId,
-      modelId: selected.model.modelId,
-      conversationId: targetConversationId,
-      streamId,
-      incognito,
-      isNewConversation,
-      userMessageContent: lastUserMessage?.content ?? '',
-      startTime,
-      log: req.log,
-      fallbackCandidates,
-    });
+    // streamHub.guard: whatever happens inside (provider error mid-stream,
+    // invalid tool input, a throwing tool, a finalize failure), the session
+    // ends with a terminal event.
+    void streamHub.guard(session, () =>
+      runChatGeneration({
+        session,
+        provider,
+        credential,
+        request,
+        messages,
+        preferences: parsedPreferences,
+        assistantMessageId: assistantMessage?.id,
+        userId,
+        modelId: selected.model.modelId,
+        conversationId: targetConversationId,
+        streamId,
+        incognito,
+        isNewConversation,
+        userMessageContent: lastUserMessage?.content ?? '',
+        startTime,
+        log: req.log,
+        fallbackCandidates,
+        tools: toolkit.tools,
+        routingReason: reasonForModel(decision, selected.model),
+        routedTask,
+      })
+    );
   } catch (err) {
     if (isNoChatModelsError(err)) {
       req.log.warn(
@@ -987,7 +1306,7 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
       if (!res.headersSent) {
         res.status(422).json({
           error:
-            'No hay modelos de chat disponibles para esta solicitud. Conectá otro proveedor o cambiá el modelo.',
+            'No hay modelos de chat disponibles para esta solicitud. Conecta otro proveedor o cambia el modelo.',
         });
         return;
       }
@@ -999,7 +1318,7 @@ router.post('/stream', authMiddleware, uploadFiles, async (req: AuthenticatedReq
           errorProvider: streamProviderName,
           attemptsTried: 1,
           message:
-            'No hay modelos de chat disponibles para esta solicitud. Conectá otro proveedor o cambiá el modelo.',
+            'No hay modelos de chat disponibles para esta solicitud. Conecta otro proveedor o cambia el modelo.',
         })}\n\n`
       );
       res.end();

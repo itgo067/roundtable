@@ -10,7 +10,7 @@ export const SHORTCUT_SEARCH_EVENT = 'roundtable:shortcut-search';
  * Mounts at the Layout level. No props, no DOM output.
  *
  * Shortcuts:
- * - Cmd/Ctrl+K → dispatches `roundtable:shortcut-search` (SidebarSearch listens).
+ * - Cmd/Ctrl+K → dispatches `roundtable:shortcut-search` (the «Historial» drawer listens).
  * - `/` (outside text-entry elements) → focuses the composer.
  */
 export function KeyboardShortcutsController() {

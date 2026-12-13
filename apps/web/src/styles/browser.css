@@ -1,0 +1,49 @@
+/*
+ * The browser agent's «Navegador» card (components/tool-cards/BrowserCards.tsx;
+ * design system ProximaFase, «Agente con navegador»). The browser frame reuses
+ * Imagine's (.im-browser, styles/imagine.css): the bar with the address, then
+ * the live capture instead of an iframe. Nothing here is interactive: it is a
+ * picture of the cloud computer's screen.
+ */
+.nav .im-browser {
+  margin: 8px 0 10px;
+}
+.nav__live {
+  margin-left: auto;
+}
+.nav-frame__view {
+  position: relative;
+  /* Fixed height, full width: the capture is cropped from the top (a box
+     with aspect-ratio + max-height would shrink its width instead). */
+  height: clamp(12rem, 24vw, 18rem);
+  overflow: hidden;
+  background: var(--paper);
+}
+.nav-frame__view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.nav-frame__view .im-browser__empty {
+  height: 100%;
+}
+/* Ended: the last capture as a thumbnail. */
+.nav-frame[data-compact] .nav-frame__view {
+  height: 8.5rem;
+}
+.res__detail .nav-frame {
+  margin-top: 8px;
+}
+.nav-result__summary {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav__live i {
+    animation: none;
+  }
+}

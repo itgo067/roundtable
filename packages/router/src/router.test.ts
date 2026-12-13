@@ -63,6 +63,17 @@ describe('router', () => {
     expect(decision.multiModels).toHaveLength(2);
   });
 
+  it('routes by a task the caller already knows (Imagine roles), skipping the classifier', () => {
+    registerModel({ modelId: 'gpt-4o', provider: 'openai', modalities: ['text'], features: [] });
+    const decision = route(
+      { messages: [{ role: 'user', content: 'hola' }], model: '' },
+      {},
+      { task: 'coding' }
+    );
+    expect(decision.task?.primary).toBe('coding');
+    expect(decision.task?.signals).toEqual(['task:coding']);
+  });
+
   it("drops models excluded from 'single' out of default routing", () => {
     registerModel({ modelId: 'gpt-4o', provider: 'openai', modalities: ['text'], features: [] });
     // Embeddings are excludedFrom every use case in the capability matrix.

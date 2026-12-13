@@ -29,6 +29,18 @@ describe('useChatActions incognito request contract', () => {
     });
   });
 
+  it('forwards the UI locale so server tools and prompt know the language', () => {
+    const base = {
+      selectedModel: null,
+      multiMode: false,
+      effortSpec: null,
+      selectedEffort: 'default',
+      incognito: false,
+    };
+    expect(buildPrefs({ ...base, locale: 'en' }).locale).toBe('en');
+    expect(buildPrefs(base).locale).toBeUndefined();
+  });
+
   it('drops a persisted conversation id only for incognito requests', () => {
     expect(resolveRequestConversationId('conversation-1', true)).toBeUndefined();
     expect(resolveRequestConversationId('conversation-1', false)).toBe('conversation-1');
@@ -70,6 +82,22 @@ describe('useChatActions Mixin request contract', () => {
     expect(preferences.forceModel).toBeUndefined();
     expect(preferences.forceProvider).toBeUndefined();
   });
+
+  it("sends the mesa's own Council seats only in Council mode", () => {
+    const base = {
+      selectedModel: null,
+      mixinMode: false,
+      incognito: false,
+      effortSpec: null,
+      selectedEffort: 'default',
+      councilModelIds: ['openai:gpt-5', 'anthropic:claude-sonnet-4-5'],
+    };
+    expect(buildPrefs({ ...base, multiMode: true }).councilModelIds).toEqual([
+      'openai:gpt-5',
+      'anthropic:claude-sonnet-4-5',
+    ]);
+    expect(buildPrefs({ ...base, multiMode: false }).councilModelIds).toBeUndefined();
+  });
 });
 
 // ─── Onboarding UX gate (2026-06-14): defensive gate in handleSend ─────────
@@ -106,12 +134,12 @@ describe('useChatActions — send gate (no providers)', () => {
     });
 
     expect(setError).toHaveBeenCalledWith(
-      expect.stringMatching(/connect a provider in settings before sending/i)
+      expect.stringMatching(/connect a provider in settings/i)
     );
     expect(mockStartStream).not.toHaveBeenCalled();
   });
 
-  it('handleSend returns error message in Consejo mode with <2 providers', () => {
+  it('handleSend runs the Consejo with one provider (a model may sit twice; the API explains a Council it cannot seat)', () => {
     const setError = vi.fn();
     const mockStartStream = vi.fn();
 
@@ -151,9 +179,6 @@ describe('useChatActions — send gate (no providers)', () => {
       result.current.handleSend('asd');
     });
 
-    expect(setError).toHaveBeenCalledWith(
-      expect.stringMatching(/the council needs at least 2 connected providers/i)
-    );
-    expect(mockStartStream).not.toHaveBeenCalled();
+    expect(setError).not.toHaveBeenCalledWith(expect.stringMatching(/council needs/i));
   });
 });

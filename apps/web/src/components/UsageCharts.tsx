@@ -14,9 +14,17 @@ import {
   Scatter,
   ZAxis,
 } from 'recharts';
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UsageRow } from '../lib/usage-helpers';
-import { getProviderColor, formatTokens, formatLatency, formatCost } from '../lib/usage-helpers';
+import {
+  getProviderColor,
+  formatTokens,
+  formatLatency,
+  formatCost,
+  usageModelName,
+} from '../lib/usage-helpers';
+import { providerDisplayName } from '../lib/modes';
 
 /** Aggregated per-provider datum the bar chart consumes. */
 export interface ProviderDatum {
@@ -35,6 +43,34 @@ interface PieDatum {
   fill: string;
 }
 
+/**
+ * Charts do not animate: in this product only the agent's work moves (see the
+ * motion grammar in index.css), and figures should read at once.
+ *
+ * Shared chart chrome so every recharts surface (Usage and Admin) reads as one
+ * system in light and dark: hairline grid, meta-ink axes, a popover tooltip
+ * and tabular numerals.
+ */
+export const chartAxisTick = { fill: 'var(--text-3)', fontSize: 12 };
+export const chartGridStroke = 'var(--border)';
+export const chartTooltipStyle: CSSProperties = {
+  backgroundColor: 'var(--bg-elevated)',
+  border: '1px solid var(--border)',
+  borderRadius: 10,
+  boxShadow: 'var(--shadow-md)',
+  padding: '8px 12px',
+  fontSize: 12,
+  color: 'var(--text-1)',
+  fontVariantNumeric: 'tabular-nums',
+};
+export const chartTooltipLabelStyle: CSSProperties = {
+  color: 'var(--text-1)',
+  fontWeight: 600,
+  marginBottom: 4,
+};
+export const chartTooltipItemStyle: CSSProperties = { color: 'var(--text-2)', fontSize: 12 };
+export const chartLegendStyle: CSSProperties = { fontSize: 12, color: 'var(--text-2)' };
+
 export function ScatterTooltipContent({
   active,
   payload,
@@ -47,54 +83,43 @@ export function ScatterTooltipContent({
   const p = payload[0].payload;
   if (!p) return null;
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '12px',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        padding: '8px 12px',
-        fontSize: '12px',
-        color: 'var(--text-1)',
-        lineHeight: 1.5,
-        minWidth: '160px',
-      }}
-    >
-      <div style={{ fontWeight: 600, marginBottom: '4px', color: 'var(--text-1)' }}>
-        {p.displayName || `${p.providerId} · ${p.modelId}`}
+    <div className="chart-tip">
+      <div className="chart-tip__title">
+        {usageModelName(p) ?? providerDisplayName(p.providerId, t)}
       </div>
-      <div style={{ color: 'var(--text-2)' }}>
-        {t('usage.charts.scatterTooltip.latency')}{' '}
-        <span style={{ color: 'var(--text-1)' }}>{formatLatency(p.avgLatencyMs)}</span>
+      <div>
+        {t('usage.charts.scatterTooltip.latency')} <span>{formatLatency(p.avgLatencyMs)}</span>
       </div>
-      <div style={{ color: 'var(--text-2)' }}>
-        {t('usage.charts.scatterTooltip.tokens')}{' '}
-        <span style={{ color: 'var(--text-1)' }}>{formatTokens(p.totalTokens)}</span>
+      <div>
+        {t('usage.charts.scatterTooltip.tokens')} <span>{formatTokens(p.totalTokens)}</span>
       </div>
-      <div style={{ color: 'var(--text-2)' }}>
-        {t('usage.charts.scatterTooltip.requests')}{' '}
-        <span style={{ color: 'var(--text-1)' }}>{p.requestCount}</span>
+      <div>
+        {t('usage.charts.scatterTooltip.requests')} <span>{p.requestCount}</span>
       </div>
     </div>
   );
 }
 
+/** A chart in a panel: a plain title, an optional one-line note, the plot. */
 export function ChartCard({
   title,
+  note,
   children,
   className = '',
 }: {
   title: string;
+  note?: string;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div
-      className={`rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 ${className}`}
-    >
-      <h3 className="text-sm font-semibold text-[var(--text-1)] mb-4">{title}</h3>
+    <figure className={`panel panel--pad chart-card ${className}`}>
+      <figcaption className="chart-card__head">
+        <span className="section__title">{title}</span>
+        {note && <span className="chart-card__note">{note}</span>}
+      </figcaption>
       {children}
-    </div>
+    </figure>
   );
 }
 
@@ -103,54 +128,59 @@ export function TokensByProviderChart({ providerData }: { providerData: Provider
   const { t } = useTranslation();
   return (
     <ChartCard title={t('usage.charts.tokensByProvider')}>
-      <ResponsiveContainer width="100%" height={280}>
-        <BarChart data={providerData} barGap={0} barCategoryGap="20%">
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+      <ResponsiveContainer width="100%" height={260}>
+        {/* Drop the per-provider `fill`: recharts would paint both stacked
+            series in the provider colour instead of input vs output. */}
+        <BarChart
+          data={providerData.map(({ fill: _fill, ...rest }) => rest)}
+          barGap={0}
+          barCategoryGap="28%"
+        >
+          <CartesianGrid stroke={chartGridStroke} vertical={false} />
           <XAxis
             dataKey="providerId"
-            tick={{ fill: 'var(--text-3)', fontSize: 11 }}
-            axisLine={{ stroke: 'var(--border)' }}
+            tick={chartAxisTick}
+            axisLine={{ stroke: chartGridStroke }}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: 'var(--text-3)', fontSize: 11 }}
+            tick={chartAxisTick}
             axisLine={false}
             tickLine={false}
             tickFormatter={formatTokens}
+            width={48}
           />
           <Tooltip
             cursor={{ fill: 'var(--hover)' }}
-            contentStyle={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '12px',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-            }}
-            itemStyle={{ color: 'var(--text-1)', fontSize: 13 }}
+            contentStyle={chartTooltipStyle}
+            itemStyle={chartTooltipItemStyle}
+            labelStyle={chartTooltipLabelStyle}
             formatter={(value: unknown, name: unknown) => {
               const num = typeof value === 'number' ? value : 0;
               return [formatTokens(num), String(name ?? '')];
             }}
-            labelStyle={{ color: 'var(--text-2)', marginBottom: '4px' }}
           />
           <Legend
             iconType="circle"
             iconSize={8}
-            wrapperStyle={{ fontSize: 12, color: 'var(--text-2)', paddingTop: '16px' }}
+            wrapperStyle={{ ...chartLegendStyle, paddingTop: 12 }}
           />
           <Bar
+            isAnimationActive={false}
             dataKey="inputTokens"
             name={t('usage.charts.input')}
             stackId="a"
-            fill="#6366f1"
-            radius={[0, 0, 0, 0]}
+            fill="var(--rt-accent)"
+            maxBarSize={48}
           />
           <Bar
+            isAnimationActive={false}
             dataKey="outputTokens"
             name={t('usage.charts.output')}
             stackId="a"
-            fill="#8b5cf6"
+            fill="var(--rt-ink-3)"
             radius={[4, 4, 0, 0]}
+            maxBarSize={48}
           />
         </BarChart>
       </ResponsiveContainer>
@@ -163,45 +193,40 @@ export function CostDistributionChart({ pieData }: { pieData: PieDatum[] }) {
   const { t } = useTranslation();
   return (
     <ChartCard title={t('usage.charts.costDistribution')}>
-      <ResponsiveContainer width="100%" height={280}>
-        <PieChart>
-          <Pie
-            data={pieData}
-            dataKey="value"
-            nameKey="name"
-            cx="40%"
-            cy="50%"
-            innerRadius={60}
-            outerRadius={90}
-            paddingAngle={3}
-            strokeWidth={0}
-          >
-            {pieData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.fill} />
-            ))}
-          </Pie>
-          <Tooltip
-            contentStyle={{
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: '12px',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-            }}
-            formatter={(value: unknown, name: unknown) => {
-              const num = typeof value === 'number' ? value : 0;
-              return [formatCost(num), String(name)];
-            }}
-          />
-          <Legend
-            layout="vertical"
-            align="right"
-            verticalAlign="middle"
-            iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ fontSize: 12, color: 'var(--text-2)', lineHeight: '24px' }}
-          />
-        </PieChart>
-      </ResponsiveContainer>
+      {pieData.length === 0 ? (
+        <p className="chart-card__empty">{t('usage.charts.noCost')}</p>
+      ) : (
+        <ResponsiveContainer width="100%" height={260}>
+          <PieChart>
+            <Pie
+              isAnimationActive={false}
+              data={pieData}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="45%"
+              innerRadius={58}
+              outerRadius={86}
+              paddingAngle={2}
+              stroke="var(--bg-elevated)"
+              strokeWidth={2}
+            >
+              {pieData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.fill} />
+              ))}
+            </Pie>
+            <Tooltip
+              contentStyle={chartTooltipStyle}
+              itemStyle={chartTooltipItemStyle}
+              formatter={(value: unknown, name: unknown) => {
+                const num = typeof value === 'number' ? value : 0;
+                return [formatCost(num), String(name)];
+              }}
+            />
+            <Legend iconType="circle" iconSize={8} wrapperStyle={chartLegendStyle} />
+          </PieChart>
+        </ResponsiveContainer>
+      )}
     </ChartCard>
   );
 }
@@ -210,22 +235,22 @@ export function CostDistributionChart({ pieData }: { pieData: PieDatum[] }) {
 export function LatencyScatterChart({ rows }: { rows: UsageRow[] }) {
   const { t } = useTranslation();
   return (
-    <ChartCard title={t('usage.charts.latencyVsTokens')} className="mb-8">
-      <ResponsiveContainer width="100%" height={300}>
-        <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+    <ChartCard title={t('usage.charts.latencyVsTokens')} note={t('usage.charts.latencyNote')}>
+      <ResponsiveContainer width="100%" height={280}>
+        <ScatterChart margin={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+          <CartesianGrid stroke={chartGridStroke} />
           <XAxis
             type="number"
             dataKey="totalTokens"
             name={t('usage.charts.scatterTokens')}
-            tick={{ fill: 'var(--text-3)', fontSize: 11 }}
-            axisLine={{ stroke: 'var(--border)' }}
+            tick={chartAxisTick}
+            axisLine={{ stroke: chartGridStroke }}
             tickLine={false}
             tickFormatter={formatTokens}
             label={{
               value: t('usage.charts.scatterTokens'),
               position: 'insideBottom',
-              offset: -5,
+              offset: -10,
               fill: 'var(--text-3)',
               fontSize: 12,
             }}
@@ -234,29 +259,30 @@ export function LatencyScatterChart({ rows }: { rows: UsageRow[] }) {
             type="number"
             dataKey="avgLatencyMs"
             name={t('usage.charts.scatterLatency')}
-            tick={{ fill: 'var(--text-3)', fontSize: 11 }}
+            tick={chartAxisTick}
             axisLine={false}
             tickLine={false}
             tickFormatter={formatLatency}
-            label={{
-              value: t('usage.charts.scatterLatency'),
-              angle: -90,
-              position: 'insideLeft',
-              fill: 'var(--text-3)',
-              fontSize: 12,
-            }}
+            width={56}
           />
-          <ZAxis type="number" dataKey="requestCount" range={[60, 400]} />
+          <ZAxis type="number" dataKey="requestCount" range={[60, 360]} />
           <Tooltip
-            cursor={{ strokeDasharray: '3 3', stroke: 'var(--border)' }}
+            cursor={{ stroke: 'var(--border-strong)' }}
             content={<ScatterTooltipContent />}
+          />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ ...chartLegendStyle, paddingTop: 12 }}
           />
           {Array.from(new Set(rows.map((r) => r.providerId))).map((providerId) => (
             <Scatter
+              isAnimationActive={false}
               key={providerId}
-              name={providerId}
+              name={providerDisplayName(providerId, t)}
               data={rows.filter((r) => r.providerId === providerId)}
               fill={getProviderColor(providerId)}
+              fillOpacity={0.85}
             />
           ))}
         </ScatterChart>

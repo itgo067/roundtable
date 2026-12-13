@@ -1,0 +1,614 @@
+/* ---------- Imagine (design system ImagineEquipo / ImagineConstruyendo /
+   ImaginePublicado) ----------
+   The team's cards on the board, under the prose («Columna + tarjetas»):
+   Equipo (the Anillo with one seat per agent in its fixed voice; the active
+   one with a cobalt halo, done in ink, pending in the control line), Vista
+   previa (2 columns: the generated app inside a browser frame, so it never
+   reads as Roundtable's own UI), Plan, then Publicar / Publicado and GitHub.
+   Only the work moves: the halo and the running arc breathe while it runs;
+   reduced motion paints the state. */
+
+.im-team {
+  container-type: inline-size;
+}
+.im-team__top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.im-team__ring {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex: none;
+}
+.im-ring circle {
+  fill: none;
+}
+.im-arc {
+  stroke-width: 5;
+}
+.im-arc--done {
+  stroke: var(--ink);
+}
+.im-arc--run {
+  stroke: var(--cobalt);
+  animation: im-breathe 1.1s var(--ease-in-out) infinite alternate;
+}
+.im-arc--wait {
+  stroke: var(--control-line);
+}
+.im-arc--fail {
+  stroke: var(--danger);
+}
+.im-seat {
+  stroke: var(--elevated);
+  stroke-width: 3;
+}
+.im-seat--wait {
+  opacity: 0.35;
+}
+.im-seat--fail {
+  stroke: var(--danger);
+}
+.im-halo {
+  fill: none !important;
+  stroke: var(--cobalt);
+  stroke-width: 2.5;
+  animation: im-breathe 1.1s var(--ease-in-out) infinite alternate;
+}
+.im-loop {
+  fill: none;
+  stroke: var(--voice-3);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.im-team__c {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.im-team__c b {
+  max-width: 96px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.im-team__c .meta {
+  font-size: 12px;
+}
+.im-ags {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.im-ag {
+  display: grid;
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.im-ag i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  align-self: center;
+}
+.im-ag b {
+  font-weight: 600;
+}
+.im-ag .meta {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.im-ag em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--ink-meta);
+}
+.im-ag[data-s='wait'] {
+  opacity: 0.7;
+}
+.im-ag[data-s='done'] em {
+  color: var(--success);
+}
+.im-ag[data-s='run'] em {
+  font-weight: 600;
+  color: var(--cobalt-ink);
+}
+.im-ag[data-s='fail'] em {
+  font-weight: 600;
+  color: var(--danger);
+}
+.im-loopnote {
+  margin: 0;
+}
+
+/* Vista previa: the app in a browser frame. */
+.im-preview {
+  gap: 0.5rem;
+}
+.im-preview__tag {
+  display: flex;
+  align-items: center;
+}
+.im-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--ink-meta);
+}
+.im-live[data-live] {
+  color: var(--cobalt-ink);
+}
+.im-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cobalt);
+  animation: im-breathe 1.1s var(--ease-in-out) infinite alternate;
+}
+.im-browser {
+  overflow: hidden;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-md);
+}
+.im-browser__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--warm-neutral);
+  border-bottom: 1px solid var(--hairline);
+}
+.im-browser__bar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--control-line);
+}
+.im-browser__bar span {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: 12px;
+  color: var(--ink-meta);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.im-browser__view {
+  position: relative;
+  height: clamp(16rem, 42vh, 26rem);
+  background: #fff;
+}
+.im-browser__view iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.im-browser__empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: var(--paper);
+}
+.im-browser__shimmer {
+  width: 60%;
+  height: 0.75rem;
+  border-radius: 4px;
+}
+.im-changed {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  padding: 3px 8px;
+  border: 1px solid var(--cobalt-line);
+  border-radius: var(--radius-pill);
+  background: var(--cobalt-wash);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cobalt-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: im-fade 2.4s var(--ease-out) both;
+}
+.im-preview__foot {
+  margin: 0;
+}
+
+/* Publicado / GitHub */
+.im-url {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+  text-decoration: none;
+  word-break: break-all;
+}
+.im-url:hover {
+  text-decoration: underline;
+}
+.im-vers {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.im-vers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-row);
+}
+.im-vers li[data-on] {
+  background: var(--warm-neutral);
+}
+.im-vers__t {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.im-vers .link-btn {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--cobalt-ink);
+  cursor: pointer;
+}
+.im-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.im-gh__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.im-gh__next,
+.im-error {
+  margin: 0;
+}
+.im-error {
+  color: var(--danger);
+}
+.im-approve.bcard {
+  background: var(--bg-app);
+  border-color: var(--border-strong);
+}
+
+/* The spine: follow-ups and the run's summary line. */
+.im-followup {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.im-followup__note {
+  margin: 0;
+}
+.im-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-meta);
+}
+.im-receipt b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The honest limits line under the composer (ImagineEntrada). */
+.im-limits {
+  margin: 6px 0 0;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.mode-tile[data-off] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes im-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes im-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  15%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .im-arc--run,
+  .im-halo,
+  .im-live i,
+  .im-changed {
+    animation: none;
+  }
+}
+
+/* Te necesita: the run waits for the user's answer. The asking seat keeps
+   its cobalt halo, still: nothing works while it waits. */
+.im-arc--ask {
+  stroke: var(--cobalt);
+}
+.im-team[data-view='asking'] .im-halo {
+  animation: none;
+}
+.im-ag[data-s='ask'] em {
+  font-weight: 600;
+  color: var(--cobalt-ink);
+}
+
+/* ---------- Imagine v1.1: Revisa's checklist, supuestos, Decidí, Solo
+   preguntar (docs/imagine.md). Same card grammar as the rest of the board:
+   the tag line, one bold status, quiet meta. A failing claim reads in
+   danger, an unverified one in warning (never a pass), passing claims fold
+   away. ---------- */
+
+.im-checks__status {
+  margin: 0;
+}
+.im-checks[data-good] .im-checks__status b {
+  color: var(--success);
+}
+.im-claims {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.im-claim {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.im-claim__mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.im-claim[data-s='pass'] .im-claim__mark {
+  background: var(--success-wash);
+  color: var(--success);
+}
+.im-claim[data-s='fail'] .im-claim__mark {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+.im-claim[data-s='unknown'] .im-claim__mark {
+  background: var(--warning-wash);
+  color: var(--warning);
+}
+.im-claim__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.im-claim__title {
+  font-size: var(--rt-text-sm);
+  overflow-wrap: anywhere;
+}
+.im-claim__detail {
+  overflow-wrap: anywhere;
+}
+.im-checks__ok summary,
+.im-assume summary {
+  cursor: pointer;
+  list-style: none;
+}
+.im-checks__ok summary::-webkit-details-marker,
+.im-assume summary::-webkit-details-marker {
+  display: none;
+}
+.im-checks__ok summary::before {
+  content: '▸ ';
+}
+.im-checks__ok[open] summary::before {
+  content: '▾ ';
+}
+.im-checks__ok[open] summary {
+  margin-bottom: 6px;
+}
+
+/* «N supuestos» under the Plan. */
+.im-assume {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.im-assume summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+}
+.im-assume summary:hover {
+  color: var(--text-1);
+}
+.im-assume ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.im-assume li {
+  display: grid;
+  gap: 1px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  font-size: var(--rt-text-sm);
+}
+.im-assume li[data-sev='high'] {
+  border-left-color: var(--warning);
+}
+
+/* Decidí: what the team chose for the user, one tap to change it. */
+.im-decided__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.im-decided__list li {
+  display: grid;
+  gap: 3px;
+}
+.im-decided__choice {
+  margin: 0;
+  font-weight: 600;
+}
+.im-decided__why {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--rt-text-sm);
+}
+.im-decided__opts {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.im-decided__opts .chip {
+  height: 1.75rem;
+  border: 1px solid var(--control-line);
+  background: var(--paper);
+  cursor: pointer;
+}
+.im-decided__opts .chip:hover:not(:disabled) {
+  border-color: var(--cobalt);
+  color: var(--cobalt-ink);
+}
+.im-decided__opts .chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.im-decided__opts .chip[aria-pressed='true'] {
+  border-color: var(--cobalt);
+  background: var(--cobalt-wash);
+  color: var(--cobalt-ink);
+}
+.im-decided__opts .chip:disabled:not([aria-pressed='true']) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Solo preguntar (+ the project's «Decídelo tú» switch). */
+.im-ask__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.im-ask__q {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--rt-text-sm);
+}
+.im-ask__a {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: var(--rt-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.im-ask__form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.im-ask__form .input {
+  flex: 1;
+  min-width: 0;
+}
+.im-decide {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.im-decide input {
+  margin-top: 3px;
+  accent-color: var(--cobalt);
+}
+.im-decide > span {
+  display: grid;
+  gap: 1px;
+  font-size: var(--rt-text-sm);
+}
+
+/*
+ * The self-test frame: loaded, never seen, never focusable. It sits OVER the
+ * preview, fully transparent, instead of off-screen with visibility: hidden:
+ * Chrome throttles hidden / off-screen cross-origin frames and never runs
+ * their requestAnimationFrame (measured 2026-11-11: 0 callbacks in 1.5 s vs
+ * 91 in view), so a self-test that waited for a frame never reported.
+ */
+.im-browser__view iframe.im-selftest {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

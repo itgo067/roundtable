@@ -1,0 +1,109 @@
+/* tasks: stage-2 screen styles. Built only from the primitives in index.css and the brand tokens. */
+
+/* Pendientes: reminders, notes and the daily briefing */
+.tasks__tabs {
+  margin-bottom: 1.5rem;
+}
+.tasks__count {
+  min-width: 1.125rem;
+  padding: 0 0.3rem;
+  border-radius: var(--rt-radius-pill);
+  background: var(--bg-surface-2);
+  color: var(--text-2);
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+  text-align: center;
+}
+.tasks__notice {
+  margin-bottom: 1rem;
+}
+.tasks__group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.tasks__group .tnum {
+  color: var(--text-3);
+  font-weight: var(--rt-weight-regular);
+}
+.tasks [data-group='overdue'] .tasks__group {
+  color: var(--warning);
+}
+
+.task-row__text {
+  font-size: var(--rt-text-sm);
+  line-height: 1.5;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+.task-row__text--note {
+  white-space: pre-wrap;
+}
+.task-row[data-group='past'] .task-row__text {
+  color: var(--text-2);
+}
+.task-row[data-status='cancelled'] .task-row__text {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+.task-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.task-row__flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-3);
+}
+
+.briefing {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.briefing__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 0;
+  border-block: 1px solid var(--border);
+}
+.briefing__grid {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .briefing__grid {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+  .briefing__wide {
+    grid-column: 1 / -1;
+  }
+}
+.briefing__history {
+  display: grid;
+  gap: 0.25rem;
+}
+.briefing__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Six tabs on a phone: fill the width and tighten the padding so all of them
+   stay visible (Contactos was cut off at 390 px). */
+@media (max-width: 480px) {
+  .tasks__tabs {
+    display: flex;
+    width: 100%;
+  }
+  .tasks__tabs .segmented__option {
+    flex: 1 1 auto;
+    padding: 0 0.4rem;
+  }
+}

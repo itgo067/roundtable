@@ -11,3 +11,11 @@
  * to preserve the native/desktop experience.
  */
 export const CODEX_ENABLED = import.meta.env.VITE_CODEX_ENABLED !== 'false';
+
+/**
+ * Imagine (4th mode: a team of agents plans, builds, reviews and publishes a
+ * project). It exists in code but stays hidden until its phase ships: the
+ * mode selector and the agent's mode suggestions only offer it when
+ * VITE_IMAGINE_ENABLED=true. Default off.
+ */
+export const IMAGINE_ENABLED = import.meta.env.VITE_IMAGINE_ENABLED === 'true';

@@ -20,8 +20,42 @@ export function rankMixinModels(models: ModelCapability[]): ModelCapability[] {
   );
 }
 
-export function selectMixinModels(models: ModelCapability[]): ModelCapability[] {
-  return rankMixinModels(models).slice(0, MAX_MIXIN_MODELS);
+/**
+ * The Mixin group. With `seated` (the models the user sat at the mesa, as
+ * "provider:modelId"), only those that are still eligible take part, in the
+ * user's order; the same model may sit several times (each seat answers as
+ * its own instance; seat ids in lib/seats.ts). When none of them is eligible
+ * (a provider disconnected since), the automatic group, ranked from
+ * `autoPool` (default: `models`), is used instead so the request still runs.
+ */
+export function selectMixinModels(
+  models: ModelCapability[],
+  seated?: readonly string[] | null,
+  autoPool: ModelCapability[] = models
+): ModelCapability[] {
+  if (seated && seated.length > 0) {
+    const byKey = new Map(models.map((m) => [`${m.provider}:${m.modelId}`, m]));
+    const picked = seated
+      .map((key) => byKey.get(key))
+      .filter((m): m is ModelCapability => Boolean(m));
+    if (picked.length > 0) return picked.slice(0, MAX_MIXIN_MODELS);
+  }
+  return rankMixinModels(autoPool).slice(0, MAX_MIXIN_MODELS);
+}
+
+/**
+ * Reads the seats a mesa sent (`preferences.mixinModelIds`, or
+ * `preferences.councilModelIds` for the Council): a list of
+ * "provider:modelId", or null.
+ */
+export function seatedMixinModels(
+  preferences: Record<string, unknown>,
+  key: 'mixinModelIds' | 'councilModelIds' | 'imagineModelIds' = 'mixinModelIds'
+): string[] | null {
+  const raw = preferences[key];
+  if (!Array.isArray(raw)) return null;
+  const ids = raw.filter((x): x is string => typeof x === 'string' && x.includes(':'));
+  return ids.length > 0 ? ids : null;
 }
 
 /**
@@ -42,7 +76,7 @@ export function stripImagesForTextOnly(messages: Message[], imageCount: number):
     const notice = hadImage
       ? `\n\n[Nota: el usuario adjuntó ${imageCount} ${
           imageCount === 1 ? 'imagen' : 'imágenes'
-        } que vos no podés ver. Otros modelos con visión las analizarán; no afirmes que no se adjuntó imagen.]`
+        } que tú no puedes ver. Otros modelos con visión las analizarán; no afirmes que no se adjuntó imagen.]`
       : '';
     return {
       ...message,
@@ -74,4 +108,39 @@ export function buildMixinSynthesisPrompt(
     '',
     contributions,
   ].join('\n');
+}
+
+/** Longest member answer kept for the Mixing frame (the UI shows ~2 lines,
+ *  the rest behind «Ver más»). */
+export const MAX_MEMBER_ANSWER_CHARS = 4000;
+
+/** One seat's own answer in a Mixing turn, as the frame shows it and as it
+ *  is persisted (`Message.mixinMembers`). `modelId` is the SEAT id (the model
+ *  id for a model's first seat, «modelId#n» after; lib/seats.ts), `model` the
+ *  real model (older messages have none: their seat id is the model id). */
+export interface MixinMember {
+  modelId: string;
+  model?: string;
+  provider: string;
+  /** Catalogue display name when known (the UI prettifies the id otherwise). */
+  name?: string;
+  answer?: string;
+  failed?: boolean;
+}
+
+export function mixinMember(
+  model: Pick<ModelCapability, 'modelId' | 'provider' | 'name'>,
+  answer: string | null,
+  seatId: string = model.modelId
+): MixinMember {
+  const base = {
+    modelId: seatId,
+    ...(seatId !== model.modelId ? { model: model.modelId } : {}),
+    provider: model.provider,
+    ...(model.name ? { name: model.name } : {}),
+  };
+  const text = (answer ?? '').trim();
+  return !text
+    ? { ...base, failed: true }
+    : { ...base, answer: text.slice(0, MAX_MEMBER_ANSWER_CHARS) };
 }

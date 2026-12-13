@@ -101,87 +101,42 @@ function renderRegisterPage2() {
   );
 }
 
-describe('RegisterPage — auth-ui visual polish', () => {
+describe('RegisterPage — stage-2 auth system', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  // ── T2: Capability 2 — Focus ring ──────────────────────────────────────────
-
-  describe('Cap 2 — Focus ring (input-dark on all inputs)', () => {
-    it('2.3 all 3 inputs have input-dark class', () => {
-      renderRegisterPage2();
-      const inputs = document.querySelectorAll('input');
-      expect(inputs).toHaveLength(3);
-      inputs.forEach((input) => {
-        expect(input.className).toContain('input-dark');
-      });
-    });
+  it('labels all three fields and uses the system input', () => {
+    renderRegisterPage2();
+    for (const label of ['Email', 'Password', 'Confirm password']) {
+      expect(screen.getByLabelText(label)).toHaveClass('input');
+    }
   });
 
-  // ── T4: Capability 4 — Serif title ─────────────────────────────────────────
-
-  describe('Cap 4 — Serif title', () => {
-    it('4.4 h1 has font-serif class', () => {
-      renderRegisterPage2();
-      const h1 = screen.getByRole('heading', { level: 1 });
-      expect(h1.className).toContain('font-serif');
-    });
-
-    it('4.5 h1 displays the register title text', () => {
-      renderRegisterPage2();
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Create account');
-    });
+  it('describes the password rule next to the field', () => {
+    renderRegisterPage2();
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      'Use at least 8 characters.'
+    );
   });
 
-  // ── T5: Capability 5 — Background dot pattern ──────────────────────────────
-
-  describe('Cap 5 — Background dot pattern (auth-bg)', () => {
-    it('5.4 renders a wrapper with data-testid="auth-bg" and auth-bg class', () => {
-      renderRegisterPage2();
-      const bg = screen.getByTestId('auth-bg');
-      expect(bg).toBeInTheDocument();
-      expect(bg.className).toContain('auth-bg');
-    });
+  it('shows the register title as the h1 inside the column', () => {
+    renderRegisterPage2();
+    const column = screen.getByTestId('auth-card');
+    expect(within(column).getByRole('heading', { level: 1 })).toHaveTextContent('Create account');
+    expect(column.querySelector('form')).not.toBeNull();
   });
 
-  // ── T7: Capability 6 — Form spacing (RegisterPage) ─────────────────────────
-
-  describe('Cap 6 — Compact form spacing (RegisterPage)', () => {
-    it('7.1 form has the tighter space-y-4 class', () => {
-      renderRegisterPage2();
-      const formEl = document.querySelector('form')!;
-      expect(formEl.className).toContain('space-y-4');
+  it('marks the confirmation invalid when the passwords differ', () => {
+    renderRegisterPage2();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@b.co' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
+      target: { value: 'password124' },
     });
-
-    it('7.2 auth-header uses the tighter mb-7 class (not the tall mb-10)', () => {
-      renderRegisterPage2();
-      const header = screen.getByTestId('auth-header');
-      expect(header.className).toContain('mb-7');
-      expect(header.className).not.toContain('mb-10');
-    });
-  });
-
-  // ── T8: Capability 1 — Glass card on RegisterPage ──────────────────────────
-
-  describe('Cap 1 — Glass card (auth-card on RegisterPage)', () => {
-    it('8.1 renders a wrapper with data-testid="auth-card"', () => {
-      renderRegisterPage2();
-      expect(screen.getByTestId('auth-card')).toBeInTheDocument();
-    });
-
-    it('8.2 auth-card has the auth-card CSS class', () => {
-      renderRegisterPage2();
-      const card = screen.getByTestId('auth-card');
-      expect(card.className).toContain('auth-card');
-    });
-
-    it('8.3 form is inside the auth-card', () => {
-      renderRegisterPage2();
-      const card = screen.getByTestId('auth-card');
-      const formEl = within(card).getByRole('button', { name: /create account/i });
-      expect(formEl).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match');
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true');
   });
 });
 
@@ -219,25 +174,42 @@ describe('RegisterPage — onboarding flag on created', () => {
   });
 });
 
-// ─── Cap 7: Brand accent alignment ────────────────────────────────────────────
-// The sign-in link must use the brand accent (indigo) class, not Tailwind blue,
-// so the auth pages align with the rest of the product.
+describe('RegisterPage — switch link', () => {
+  it('links back to sign in', () => {
+    renderRegisterPage2();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+});
 
-describe('RegisterPage — Cap 7 brand accent alignment', () => {
+describe('RegisterPage — landing attribution', () => {
+  const visit = '0b1f6a7e-4c2d-4e8f-9a10-1234567890ab';
+
+  beforeEach(() => {
+    mockNavigate.mockReset();
+    mockApiPost.mockReset();
+    sessionStorage.clear();
+  });
+
   afterEach(() => {
-    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
-  it('7.1 the sign-in link uses the auth-link accent class', () => {
-    renderRegisterPage2();
-    const link = screen.getByRole('link');
-    expect(link.className).toContain('auth-link');
+  it('sends the landing visit (`?lv=`) as `ref` and keeps it for the tab', async () => {
+    window.history.replaceState(null, '', `/register?lv=${visit}`);
+    mockApiPost.mockResolvedValueOnce({ token: 'tok', created: true });
+    renderRegisterPage();
+    fillAndSubmit();
+    await waitFor(() => expect(mockApiPost).toHaveBeenCalled());
+    expect(mockApiPost.mock.calls[0]![1]).toMatchObject({ ref: visit });
+    expect(sessionStorage.getItem('r8e-signup-ref')).toBe(visit);
   });
 
-  it('7.2 the sign-in link does NOT use hardcoded Tailwind blue', () => {
-    renderRegisterPage2();
-    const link = screen.getByRole('link');
-    expect(link.className).not.toContain('text-blue-400');
-    expect(link.className).not.toContain('text-blue-300');
+  it('sends no `ref` without a visit and ignores malformed values', async () => {
+    window.history.replaceState(null, '', '/register?lv=%3Cscript%3E');
+    mockApiPost.mockResolvedValueOnce({ token: 'tok', created: true });
+    renderRegisterPage();
+    fillAndSubmit();
+    await waitFor(() => expect(mockApiPost).toHaveBeenCalled());
+    expect(mockApiPost.mock.calls[0]![1]).not.toHaveProperty('ref');
   });
 });

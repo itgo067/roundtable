@@ -8,25 +8,79 @@ datasource db {
 }
 
 model User {
-  id             String           @id @default(uuid())
-  email          String           @unique
-  passwordHash   String?          // null for OAuth-only accounts (e.g. Google, GitHub)
-  googleId       String?          @unique // Google account subject (sub claim)
-  githubId       String?          @unique // GitHub account id (numeric, stored as decimal string for SQLite compat — Postgres keeps it as text)
-  name           String?          // full name from the OAuth profile or self-entered
-  displayName    String?          // how the user wants to be called (preferred name / nickname)
-  country        String?          // ISO 3166-1 alpha-2 country code (self-reported)
-  timezone       String?          // IANA timezone (e.g. "America/Argentina/Buenos_Aires")
-  language       String?          // preferred UI language (e.g. "en", "es") — synced to localStorage on login
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  conversations  Conversation[]
-  providers      ProviderConfig[]
-  councilConfig  CouncilConfig?
-  refreshTokens  RefreshToken[]
-  activeModels   ActiveModelsConfig[]
-  usageEvents    UsageEvent[]
-  memories       Memory[]
+  id                    String                @id @default(uuid())
+  email                 String                @unique
+  passwordHash          String? // null for OAuth-only accounts (e.g. Google, GitHub)
+  googleId              String?               @unique // Google account subject (sub claim)
+  githubId              String?               @unique // GitHub account id (numeric, stored as decimal string for SQLite compat — Postgres keeps it as text)
+  emailVerifiedAt       DateTime? // when the account proved it owns `email` (verification link, password reset, or Google/GitHub with that email). Null = unverified; accounts linked to Google/GitHub before this column existed count as verified (lib/email-verification.ts)
+  name                  String? // full name from the OAuth profile or self-entered
+  displayName           String? // how the user wants to be called (preferred name / nickname)
+  country               String? // ISO 3166-1 alpha-2 country code (self-reported)
+  timezone              String? // IANA timezone (e.g. "America/Argentina/Buenos_Aires")
+  language              String? // preferred UI language (e.g. "en", "es") — synced to localStorage on login
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  conversations         Conversation[]
+  providers             ProviderConfig[]
+  councilConfig         CouncilConfig?
+  refreshTokens         RefreshToken[]
+  activeModels          ActiveModelsConfig[]
+  usageEvents           UsageEvent[]
+  ladderAttempts        ImagineLadderAttempt[]
+  memories              Memory[]
+  googleConnection      GoogleConnection?
+  skills                Skill[]
+  deliverables          Deliverable[]
+  mcpServers            McpServer[]
+  conversationPlans     ConversationPlan[]
+  conversationSummaries ConversationSummary[]
+  reminders             Reminder[]
+  notes                 Note[]
+  notifications         Notification[]
+  briefingSettings      BriefingSettings?
+  suggestionDismissals  SuggestionDismissal[]
+  events                Event[]
+  taskLists             TaskList[]
+  tasks                 Task[]
+  contacts              Contact[]
+  pushSubscriptions     PushSubscription[]
+  imagineProjects       ImagineProject[]
+  mcpOAuthFlows         McpOAuthFlow[]
+  emailTokens           EmailToken[]
+}
+
+/// Single-use tokens sent by email (docs/email.md): «verify» (confirm the
+/// address, 24 h) and «reset» (password reset, 1 h). Only the sha256 of the
+/// token is stored; the raw value lives in the link. `email` is the address
+/// the token was issued for: it must still match the account when used.
+model EmailToken {
+  id        String    @id @default(uuid())
+  userId    String
+  purpose   String // 'verify' | 'reset'
+  tokenHash String    @unique
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+}
+
+/// Home suggestions the user dismissed, by stable key («followup:file:<id>»,
+/// «needs_you:conversation:<id>»), type-level mutes («kind:<kind>») and the
+/// global switch («all»). A dismissed key never comes back for that entity.
+model SuggestionDismissal {
+  id        String   @id @default(uuid())
+  userId    String
+  key       String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
 }
 
 model RefreshToken {
@@ -35,8 +89,8 @@ model RefreshToken {
   tokenHash  String    @unique // sha256 of the opaque token — never store the raw value
   expiresAt  DateTime
   revokedAt  DateTime? // set on rotation or logout
-  userAgent  String?   // browser user-agent string captured on login
-  ip         String?   // client IP captured on login (trusted proxy header)
+  userAgent  String? // browser user-agent string captured on login
+  ip         String? // client IP captured on login (trusted proxy header)
   lastSeenAt DateTime  @default(now()) // updated on each authenticated request that uses this session
   createdAt  DateTime  @default(now())
 
@@ -46,15 +100,19 @@ model RefreshToken {
 }
 
 model ProviderConfig {
-  id             String   @id @default(uuid())
-  userId         String
-  providerId     String
+  id              String   @id @default(uuid())
+  userId          String
+  providerId      String
   encryptedApiKey String
   maskedKey       String
-  isActive       Boolean  @default(true)
-  options        String?  // JSON string with provider options (baseURL, headers, endpoint, etc.)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  isActive        Boolean  @default(true)
+  // User switch «Activo / Inactivo»: an inactive provider keeps its key and
+  // its model selection, but its models leave every picker, Auto, Consejo,
+  // Mezcla and Imagine until re-enabled. Distinct from disconnecting.
+  enabled         Boolean  @default(true)
+  options         String? // JSON string with provider options (baseURL, headers, endpoint, etc.)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -75,36 +133,80 @@ model Conversation {
   // Declared here as Unsupported so the Prisma client never tries to write it.
   searchTsv Unsupported("tsvector")? @map("search_tsv")
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages Message[]
+  deliverables   Deliverable[]
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages       Message[]
+  plan           ConversationPlan?
+  summaries      ConversationSummary[]
+  imagineProject ImagineProject?
 
   @@index([userId, deletedAt])
 }
 
 model Message {
-  id             String       @id @default(uuid())
+  id             String   @id @default(uuid())
   conversationId String
   role           String
   content        String
   attachments    Json?
   reasoning      String?
   toolCalls      Json?
-  modality       String       @default("text")
+  modality       String   @default("text")
   providerId     String?
   modelId        String?
   inputTokens    Int?
   outputTokens   Int?
   tokensUsed     Int?
   latencyMs      Int?
-  createdAt      DateTime     @default(now())
+  /// The user's thumbs up/down on an assistant reply: "up" | "down" | null.
+  feedback       String?
+  /// Auto's task type for this reply (null when the user picked the model).
+  /// Lets feedback and regenerations credit the right RouterStat row.
+  routedTask     String?
+  /// Mixing: each model's own answer ({ modelId, provider, name?, answer?,
+  /// failed? }[]), shown as the rows of the Mixing frame. Null elsewhere and
+  /// on Mixing replies saved before it existed.
+  mixinMembers   Json?
+  /// The run's receipt (Recibo): { models: [{ provider, modelId, inputTokens,
+  /// outputTokens, costUsd | null, local? }], inputTokens, outputTokens,
+  /// costUsd | null, durationMs }. Null on replies saved before it.
+  receipt        Json?
+  /// Imagine: the run's team, plan, reviews, follow-ups, version and publish
+  /// state ({ projectId, phase, team[], plan[], version?, publish?, … }).
+  /// Null elsewhere.
+  imagine        Json?
+  createdAt      DateTime @default(now())
 
   // Full-text search column — GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED.
   // Prisma cannot model GENERATED columns; the column is created in the raw migration.
   // Declared here as Unsupported so the Prisma client never tries to write it.
-  searchTsv      Unsupported("tsvector")? @map("search_tsv")
+  searchTsv Unsupported("tsvector")? @map("search_tsv")
 
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  councilTurn    CouncilTurn?
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  councilTurn  CouncilTurn?
+}
+
+/// Auto's learning layer: instance-wide aggregates per (provider, model, task
+/// type). Never per user, never content. Counters are floats because they
+/// decay exponentially (half-life 14 days) on every increment.
+model RouterStat {
+  id            String   @id @default(uuid())
+  provider      String
+  modelId       String
+  taskType      String
+  n             Float    @default(0)
+  successes     Float    @default(0)
+  failures      Float    @default(0)
+  stopped       Float    @default(0)
+  thumbsUp      Float    @default(0)
+  thumbsDown    Float    @default(0)
+  regenerations Float    @default(0)
+  toolErrors    Float    @default(0)
+  sumLatencyMs  Float    @default(0)
+  sumCost       Float    @default(0)
+  updatedAt     DateTime @default(now())
+
+  @@unique([provider, modelId, taskType])
 }
 
 model CapabilityEntry {
@@ -124,43 +226,46 @@ model CapabilityEntry {
 
 // Council (Consejo) deliberation persistence
 model CouncilTurn {
-  id             String         @id @default(uuid())
-  messageId      String         @unique
+  id             String   @id @default(uuid())
+  messageId      String   @unique
   conversationId String
   winnerModelId  String
   tallyFor       Int
   tallyTotal     Int
   consensus      Boolean
   answer         String
-  confidence     String?        // aggregated confidence: 'high' | 'medium' | 'low'
-  searchSources  Json?          // shared web_search results across the council
-  deliberationMs Int?           // total wall time of the deliberation
-  createdAt      DateTime       @default(now())
+  confidence     String? // aggregated confidence: 'high' | 'medium' | 'low'
+  searchSources  Json? // shared web_search results across the council
+  deliberationMs Int? // total wall time of the deliberation
+  createdAt      DateTime @default(now())
 
-  voices         CouncilVoice[]
-  message        Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  voices  CouncilVoice[]
+  message Message        @relation(fields: [messageId], references: [id], onDelete: Cascade)
 }
 
 model CouncilVoice {
-  id              String      @id @default(uuid())
+  id              String   @id @default(uuid())
   turnId          String
   modelId         String
   provider        String
   displayName     String
   approachLabel   String
-  angle           String?     // assigned perspective for Round 1 (e.g. 'pragmatic', 'robust')
-  vote            String      // 'for' | 'changed' | 'against'
-  proposalText    String?     // Round 1: full proposal markdown
-  sources         Json?       // Round 1: cited web_search sources
-  debateText      String?     // Round 2: comparative evaluation of all proposals
-  voteReason      String?     // Round 3: why this model voted as it did
-  voteImprovement String?     // Round 3: improvement this model wants in the final answer
-  confidence      String?     // Round 3: 'high' | 'medium' | 'low'
-  risk            String?     // Round 3: main risk of the chosen base
-  reasoning       String?     // thinking trace captured during proposal generation
-  createdAt       DateTime    @default(now())
+  angle           String? // assigned perspective for Round 1 (e.g. 'pragmatic', 'robust')
+  vote            String // 'for' | 'changed' | 'against'
+  /// Round 3: the proposal (its author's modelId) this model voted for, so
+  /// La Ronda draws each vote as an arc. Null on turns saved before it.
+  targetModelId   String?
+  proposalText    String? // Round 1: full proposal markdown
+  sources         Json? // Round 1: cited web_search sources
+  debateText      String? // Round 2: comparative evaluation of all proposals
+  voteReason      String? // Round 3: why this model voted as it did
+  voteImprovement String? // Round 3: improvement this model wants in the final answer
+  confidence      String? // Round 3: 'high' | 'medium' | 'low'
+  risk            String? // Round 3: main risk of the chosen base
+  reasoning       String? // thinking trace captured during proposal generation
+  createdAt       DateTime @default(now())
 
-  turn            CouncilTurn @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  turn CouncilTurn @relation(fields: [turnId], references: [id], onDelete: Cascade)
 }
 
 model CouncilConfig {
@@ -190,9 +295,11 @@ model ActiveModelsConfig {
   @@unique([userId, providerId])
 }
 
+/// Usage metrics (privacy policy §7): kept while the account exists; when
+/// it is deleted the row stays anonymous (`userId` null) for aggregates.
 model UsageEvent {
   id           String   @id @default(uuid())
-  userId       String
+  userId       String?
   providerId   String
   modelId      String
   inputTokens  Int      @default(0)
@@ -201,9 +308,43 @@ model UsageEvent {
   mode         String   @default("single") // "single" | "council" | "mixin"
   createdAt    DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+/// One attempt of an Imagine factory task on a step of the model ladder
+/// (apps/api/src/imagine/factory/orchestrator/ladder.ts): which model and
+/// effort, how it ended, tokens, estimated cost and time. A usage metric
+/// (privacy policy §7): anonymous (`userId` null) when the account is deleted.
+model ImagineLadderAttempt {
+  id           String   @id @default(uuid())
+  userId       String?
+  runId        String
+  taskId       String
+  /// The task's line of work (the planned task its corrections descend from).
+  rootTaskId   String
+  role         String
+  /// The Auto task type the role is routed by (coding, reasoning…).
+  task         String
+  step         Int?
+  steps        Int?
+  provider     String
+  modelId      String
+  effort       String?
+  /// Why the task climbed to this step (null: its starting step).
+  climbed      String?
+  /// accepted | rejected | failed | model_error
+  outcome      String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costUsd      Float?
+  durationMs   Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, role, createdAt])
 }
 
 model Memory {
@@ -219,4 +360,815 @@ model Memory {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, updatedAt])
+}
+
+// Google integration (Calendar / Gmail) — separate from "Sign in with Google".
+// One row per user. Tokens are encrypted with @chat/crypto (AES-256-GCM); the
+// plaintext never touches the database. See docs/google-integration.md.
+model GoogleConnection {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  accessTokenEnc  String
+  refreshTokenEnc String
+  expiresAt       DateTime
+  scopes          String // space-separated scopes Google actually granted
+  googleEmail     String?
+  connectedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// User-defined skill: a named markdown instruction pack the model can load with
+// `load_skill` (built-in skills ship as files in apps/api/skills/builtin).
+model Skill {
+  id           String   @id @default(uuid())
+  userId       String
+  name         String // slug, unique per user (e.g. "weekly-report")
+  description  String // one line, shown in the model's skill catalog
+  instructions String // full markdown instructions returned by load_skill
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId, updatedAt])
+}
+
+// File produced by the `create_file` tool. Bytes live in Postgres (bytea) so a
+// self-hosted instance needs no extra volume; size is capped per file and per
+// user (DELIVERABLE_MAX_BYTES / DELIVERABLE_USER_QUOTA_BYTES).
+model Deliverable {
+  id             String   @id @default(uuid())
+  userId         String
+  conversationId String?
+  filename       String
+  format         String // md | txt | csv | json | html | docx | pdf
+  mimeType       String
+  size           Int
+  data           Bytes
+  createdAt      DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, conversationId, createdAt])
+}
+
+/// A remote MCP server (Streamable HTTP / SSE) one user connected in
+/// Settings > MCP. Never shared between users: every query filters by userId.
+model McpServer {
+  id                String    @id @default(uuid())
+  userId            String
+  name              String // display name
+  slug              String // [a-z0-9_]; namespaces tools as mcp__<slug>__<tool>
+  url               String
+  transport         String    @default("auto") // auto | streamable-http | sse
+  authType          String    @default("none") // none | bearer | header
+  authHeaderName    String? // header name when authType = header
+  encryptedSecret   String? // bearer token / header value, AES-256-GCM (@chat/crypto)
+  maskedSecret      String?
+  enabled           Boolean   @default(true)
+  toolsCache        Json? // last tools/list result: [{ name, description, inputSchema, annotations }]
+  toolsFetchedAt    DateTime?
+  disabledTools     String[]  @default([]) // tool names the user switched off
+  autoApprovedTools String[]  @default([]) // non-read-only tools the model may call without review
+  lastError         String?
+  /// Entry of the connectors directory (apps/api/src/lib/mcp/directory.ts) it came from; null for custom servers.
+  catalogId         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauth McpOAuthGrant?
+
+  @@unique([userId, slug])
+  @@index([userId])
+}
+
+/// OAuth client this instance holds with an MCP authorization server, obtained
+/// by dynamic client registration (RFC 7591). Shared by every user of the
+/// instance; one per (authorization server, redirect URI). See docs/connectors.md.
+model McpOAuthClient {
+  id                      String    @id @default(uuid())
+  /// Authorization server URL (issuer) found by discovery.
+  authServerUrl           String
+  redirectUri             String
+  clientId                String
+  /// AES-256-GCM (@chat/crypto); null for public clients (PKCE only).
+  clientSecretEnc         String?
+  clientSecretExpiresAt   DateTime?
+  tokenEndpointAuthMethod String?
+  createdAt               DateTime  @default(now())
+
+  grants McpOAuthGrant[]
+
+  @@unique([authServerUrl, redirectUri])
+}
+
+/// One OAuth authorization in progress (the popup). Single use; expires in 10
+/// minutes. Only the SHA-256 of the state is stored; the PKCE verifier is
+/// encrypted.
+model McpOAuthFlow {
+  id              String   @id @default(uuid())
+  stateHash       String   @unique
+  userId          String
+  catalogId       String?
+  name            String
+  serverUrl       String
+  /// Reconnecting an existing server (its tokens are replaced).
+  serverId        String?
+  clientRowId     String
+  authServerUrl   String
+  /// Authorization server metadata (RFC 8414) found by discovery.
+  metadata        Json
+  resource        String?
+  scope           String?
+  codeVerifierEnc String
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Tokens of an MCP server connected with OAuth (McpServer.authType = "oauth").
+/// Encrypted at rest; refreshed before they expire; revoked on disconnect.
+model McpOAuthGrant {
+  id              String    @id @default(uuid())
+  serverId        String    @unique
+  clientRowId     String
+  authServerUrl   String
+  /// Authorization server metadata (token, revocation endpoints...).
+  metadata        Json
+  resource        String?
+  scope           String?
+  accessTokenEnc  String
+  refreshTokenEnc String?
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  server McpServer      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  client McpOAuthClient @relation(fields: [clientRowId], references: [id], onDelete: Cascade)
+}
+
+/// Connectors directory, automatic part: remote MCP servers found in the
+/// official MCP Registry and probed by the daily sync (lib/mcp/registry.ts).
+/// Instance-wide (no user data). Listed while `lastOkAt` is recent.
+model McpRegistryServer {
+  /// Directory id (`reg:<slug>`), stored on McpServer.catalogId.
+  id           String    @id
+  /// Registry name (reverse-DNS, e.g. `io.example/mcp`).
+  registryName String    @unique
+  name         String
+  description  String
+  category     String
+  url          String    @unique
+  /// `streamable-http` or `sse`.
+  transport    String
+  /// `oauth` (dynamic client registration) or `none` (no auth needed).
+  auth         String?
+  websiteUrl   String?
+  /// Source icon (https raster) served by GET /mcp/directory/:id/icon.
+  iconUrl      String?
+  version      String?
+  /// Last probe passed.
+  ok           Boolean   @default(false)
+  lastError    String?
+  /// Last probe; null = not probed yet (each run probes a bounded batch).
+  checkedAt    DateTime?
+  lastOkAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([lastOkAt])
+}
+
+// Agent core (track agent-core, 2026-11-08) ------------------------------------
+
+/// Live checklist the model keeps with the `todo_write` tool. One row per
+/// conversation (last write wins). Always filtered by userId.
+model ConversationPlan {
+  id             String   @id @default(uuid())
+  userId         String
+  conversationId String   @unique
+  /// [{ id, content, status: 'pending' | 'in_progress' | 'done' }]
+  items          Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Cached summary of the older turns of a conversation (context compaction).
+/// `prefixHash` fingerprints the exact summarized prefix of the history, so a
+/// summary is reused only while that prefix is unchanged (an edit/regenerate
+/// of an older turn invalidates it). `lastMessageId` is the id of the last
+/// summarized message when it could be matched to the stored history.
+model ConversationSummary {
+  id             String   @id @default(uuid())
+  userId         String
+  conversationId String
+  prefixHash     String
+  coveredCount   Int
+  lastMessageId  String?
+  summary        String
+  modelId        String?
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, prefixHash])
+  @@index([userId, conversationId])
+}
+
+/// Assistant: scheduled reminder. `dueAt` is stored in UTC; the worker turns a
+/// due row into a Notification (see docs/worker.md).
+model Reminder {
+  id             String     @id @default(uuid())
+  userId         String
+  text           String
+  dueAt          DateTime
+  status         String     @default("pending") // pending | delivered | cancelled | failed
+  timezone       String? // IANA zone the time was resolved in (display only)
+  conversationId String? // conversation the reminder was created from, if any
+  deliveredAt    DateTime?
+  attempts       Int        @default(0)
+  lastError      String?
+  /// Native assistant (2026-11-09): recurrence (RRULE subset, see
+  /// assistant/domain/recurrence.ts). `dueAt` is always the next occurrence.
+  rrule          String?
+  /// Skipped occurrences (original due instants).
+  exdates        DateTime[] @default([])
+  /// «Posponer»: delivered again at this instant, once.
+  snoozedUntil   DateTime?
+  /// Native assistant phase 2 (2026-11-10): the person it is about («llamar a Marta»).
+  contactId      String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact       Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  notes         Note[]
+  notifications Notification[]
+
+  @@index([status, dueAt])
+  @@index([userId, status, dueAt])
+}
+
+/// Assistant: user-owned note (optionally linked to a reminder).
+model Note {
+  id         String   @id @default(uuid())
+  userId     String
+  content    String
+  reminderId String?
+  /// Native assistant phase 2 (2026-11-10): lower-case tags without «#».
+  tags       String[] @default([])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder Reminder? @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+/// In-app notification inbox (reminders, daily briefing, system notices).
+model Notification {
+  id             String    @id @default(uuid())
+  userId         String
+  kind           String    @default("reminder") // reminder | briefing | system
+  title          String
+  body           String
+  reminderId     String?
+  conversationId String? // deep link target (e.g. the briefing conversation)
+  dedupeKey      String?   @unique // idempotency key (reminder:<id>, briefing:<userId>:<day>)
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder Reminder? @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+/// Native assistant: an agenda event owned by one user. `start` is the UTC
+/// instant of the first occurrence (all-day: local midnight of the day in
+/// `timezone`); `rrule` + `exdates` describe the series (one expansion module:
+/// apps/api/src/assistant/domain/recurrence.ts).
+model Event {
+  id             String     @id @default(uuid())
+  userId         String
+  title          String
+  notes          String?
+  location       String?
+  start          DateTime
+  end            DateTime?
+  allDay         Boolean    @default(false)
+  timezone       String
+  rrule          String?
+  exdates        DateTime[] @default([])
+  /// Minutes before each occurrence to alert, e.g. [10, 1440].
+  alertsMin      Int[]      @default([])
+  contactId      String?
+  /// Mesa it was created from (never set for incognito).
+  conversationId String?
+  source         String     @default("native") // native | google (phase 3)
+  externalId     String?
+  status         String     @default("confirmed") // confirmed | cancelled
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  overrides EventOverride[]
+
+  @@index([userId, start])
+  @@index([status, start])
+}
+
+/// One occurrence of a recurring event that was moved or retitled.
+model EventOverride {
+  id            String    @id @default(uuid())
+  eventId       String
+  originalStart DateTime
+  start         DateTime
+  end           DateTime?
+  title         String?
+  createdAt     DateTime  @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, originalStart])
+}
+
+/// Native assistant: a named list of tasks («Compras», «Lecturas»).
+model TaskList {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@unique([userId, name])
+}
+
+/// Native assistant: a to-do (optionally in a list, optionally a subtask).
+model Task {
+  id             String    @id @default(uuid())
+  userId         String
+  listId         String?
+  parentId       String?
+  title          String
+  notes          String?
+  /// Due instant (all-day: local midnight of the day in `timezone`).
+  dueAt          DateTime?
+  dueAllDay      Boolean   @default(false)
+  timezone       String?
+  priority       Int       @default(0) // 0 none, 1 low, 2 medium, 3 high
+  status         String    @default("pending") // pending | done
+  completedAt    DateTime?
+  conversationId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  list     TaskList? @relation(fields: [listId], references: [id], onDelete: Cascade)
+  parent   Task?     @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks Task[]    @relation("Subtasks")
+
+  @@index([userId, status, dueAt])
+  @@index([listId])
+}
+
+/// Native assistant: a person in the user's address book. `birthday` is a
+/// calendar date; an unknown year is stored as 1604 (Apple's vCard
+/// convention, see apps/api/src/assistant/domain/contacts.ts).
+model Contact {
+  id             String    @id @default(uuid())
+  userId         String
+  name           String
+  aliases        String[]  @default([])
+  phones         String[]  @default([])
+  emails         String[]  @default([])
+  birthday       DateTime? @db.Date
+  notes          String?
+  /// Mesa it was created from (never set for incognito).
+  conversationId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminders Reminder[]
+
+  @@index([userId, name])
+}
+
+/// A browser's Web Push subscription (one per browser endpoint). The keys
+/// are the browser's public encryption keys, not secrets of the user; the
+/// worker sends only a short title and the notification id.
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Opt-in daily briefing settings (one row per user).
+model BriefingSettings {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  enabled     Boolean  @default(false)
+  time        String   @default("08:00") // local HH:mm
+  timezone    String   @default("UTC") // IANA zone
+  providerId  String? // optional model pin; null = default routing
+  modelId     String?
+  lastSentDay String? // YYYY-MM-DD (local) of the last delivered briefing
+  lastError   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([enabled])
+}
+
+// ─── Imagine ─────────────────────────────────────────────────────────────────
+// A project a team of agents builds in a mesa (static web app: HTML/CSS/JS).
+// Each build pass is a version (its files as JSON); publishing points the
+// project's slug at one version. Runs are kept for the cloud-time line under
+// the composer. See docs/imagine.md.
+
+model ImagineProject {
+  id               String    @id @default(uuid())
+  userId           String
+  conversationId   String    @unique
+  title            String
+  /// Assigned on the first publish; unique across the instance.
+  slug             String?   @unique
+  /// The version served at the slug; null when not published.
+  publishedVersion Int?
+  publishedAt      DateTime?
+  /// Runs of the current request that stalled or failed in a row; a new
+  /// user request resets it («Reintentar» does not).
+  notWorkingStreak Int       @default(0)
+  /// «Decídelo tú»: the team decides instead of asking (and says so).
+  decideForMe      Boolean   @default(false)
+  /// «Solo preguntar»: the last Q&As about the project [{ q, a, at }].
+  asks             Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  versions     ImagineVersion[]
+  runs         ImagineRun[]
+
+  @@index([userId, createdAt])
+}
+
+model ImagineVersion {
+  id        String   @id @default(uuid())
+  projectId String
+  n         Int
+  /// { path: content }[] as [{ path, content }]
+  files     Json
+  /// Total bytes of the files.
+  size      Int
+  /// The one-line change («Construye cambió el calendario»).
+  change    String?
+  /// SHA-256 of the sorted file set (the kept check, the stall guard).
+  digest    String?
+  /// The typed checks of this version (ImagineCheck[]), when reviewed.
+  checks    Json?
+  createdAt DateTime @default(now())
+
+  project ImagineProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, n])
+  @@index([projectId, digest])
+}
+
+model ImagineRun {
+  id         String   @id @default(uuid())
+  projectId  String
+  userId     String
+  status     String // running | done | failed | stopped
+  durationMs Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  project ImagineProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  factory ImagineFactoryState?
+
+  @@index([userId, createdAt])
+}
+
+/// The Imagine factory's run state (orchestrator checkpoints; docs/imagine.md,
+/// «Fábrica: orquestador»): plan, task DAG, statuses, evidence, approvals and
+/// budget as one JSON document, so a run survives an API restart.
+model ImagineFactoryState {
+  runId     String   @id
+  userId    String
+  /// planning | running | paused | awaiting_approval | done | failed | cancelled | budget_exhausted
+  status    String
+  /// Bumped on every saved change.
+  revision  Int      @default(0)
+  state     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  run ImagineRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+/// One cloud-browser run of the `browse` tool (docs/browser-agent.md). Its time
+/// counts toward the same monthly cloud minutes as Imagine (lib/cloud-time.ts).
+model BrowserRun {
+  id             String    @id @default(uuid())
+  userId         String
+  conversationId String?
+  status         String // running | done | failed | stopped
+  steps          Int       @default(0)
+  durationMs     Int       @default(0)
+  createdAt      DateTime  @default(now())
+  endedAt        DateTime?
+
+  @@index([userId, createdAt])
+}
+
+/// The user's computer (docs/computer.md): a cache of what the computer
+/// service reports, for Ajustes → Computadora and the daily reaper. No relation to User
+/// on purpose: when an account goes, the row stays until the reaper has
+/// deleted the computer and its volume.
+/// «Usa tu agente» (openspec/changes/use-your-agent): the coding-agent CLIs
+/// in the person's computer they turned on in Providers. The orchestrator
+/// decides which one does what. Only the switch: Roundtable never stores
+/// the agents' credentials.
+model FactoryAgentPrefs {
+  userId    String   @id
+  /// Agent ids turned on (claude-code, codex).
+  enabled   String[] @default([])
+  updatedAt DateTime @updatedAt
+}
+
+model UserComputer {
+  userId       String    @id
+  planId       String?
+  state        String // absent | creating | running | stopped
+  containerId  String?
+  volume       String?
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// One awake period of a user's cloud computer (docs/computer.md, «Hours»):
+/// opened on wake, closed on sleep / wipe / delete or by the reconciler when
+/// the provider says it is no longer running (closed at `lastSeenAt`, the last
+/// time the API saw it awake). Awake seconds per calendar month (UTC) are the
+/// overlap of these rows with the month. No foreign key to "User" on purpose
+/// (usage records outlive a deleted account; the reaper uses them to find the
+/// user of a leftover volume).
+model ComputerSession {
+  id         String    @id @default(cuid())
+  userId     String
+  planId     String?
+  provider   String
+  persistent Boolean   @default(true)
+  startedAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  endedAt    DateTime?
+  /// sleep | idle | cap | wiped | deleted | reconciled
+  endReason  String?
+
+  @@index([userId, startedAt])
+  @@index([endedAt])
+}
+
+// Admin (private cloud admin module; the app itself only reads
+// AccountSuspension through the optional module) --------------------------------
+// No relation to "User" on purpose: these tables never change "User", and an
+// audit row outlives the account it talks about.
+
+/// An account suspended for misuse (fair use). One row while suspended;
+/// reactivating deletes it (AdminAuditLog keeps the history). While the row
+/// exists the account cannot sign in or call the API.
+model AccountSuspension {
+  userId          String   @id
+  /// mining | attacks | scanning | spam | abuse | other
+  reason          String
+  /// Optional details for the team (never shown to other users).
+  note            String?
+  /// The owner's published Imagine apps were taken down with the suspension.
+  appsUnpublished Boolean  @default(false)
+  suspendedById   String
+  createdAt       DateTime @default(now())
+}
+
+/// Admin roles by e-mail (lower-case). ADMIN_EMAILS stays the bootstrap owner
+/// list (always owner); rows here add owners, admins and support (read-only).
+model AdminRole {
+  email       String   @id
+  /// owner | admin | support
+  role        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// An admin's TOTP second factor. `secret` is encrypted (packages/crypto);
+/// `lastStep` is the last accepted time step, so a code is never reused.
+model AdminTotp {
+  userId    String    @id
+  secret    String
+  enabledAt DateTime?
+  lastStep  Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+/// One-time recovery codes of an admin's 2FA; only a keyed hash is stored.
+model AdminRecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// A panel session opened with the second factor (httpOnly cookie; only the
+/// sha256 of the token is stored). Shorter than the app session: idle and
+/// absolute limits in code. `stepUpAt` is the last fresh code, required again
+/// for destructive actions.
+model AdminSession {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  stepUpAt   DateTime?
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// «Confiar en este equipo»: after a code, the panel may skip the code prompt
+/// on this browser for 30 days (httpOnly cookie scoped to the admin API; only
+/// the sha256 of the token is stored). It never counts as a step-up.
+/// `credentialTag` is a hash of the account's password hash when trust was
+/// granted: a new password invalidates the device. Revoking deletes the row.
+model AdminTrustedDevice {
+  id            String   @id @default(uuid())
+  userId        String
+  tokenHash     String   @unique
+  credentialTag String
+  userAgent     String?
+  createdAt     DateTime @default(now())
+  lastUsedAt    DateTime @default(now())
+  expiresAt     DateTime
+
+  @@index([userId])
+}
+
+/// Every admin action: who, what, on what, why, when and from where. Never
+/// user content.
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String
+  actorEmail  String
+  action      String
+  targetType  String?
+  targetId    String?
+  reason      String?
+  meta        Json?
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@index([actorUserId, createdAt])
+}
+
+/// First-party product analytics of the landing (cookieless, no third
+/// party): `visitId` is a random id per browser tab (sessionStorage);
+/// `visitorHash` a one-way hash of IP + user agent with a salt that rotates
+/// every day (unique visitors per day; not reversible, not linkable across
+/// days). No IP or user agent stored: country and approximate city (local
+/// GeoIP), device, system, browser, referrer domain and campaign tags. Kept
+/// 13 months.
+model AnalyticsEvent {
+  id          String   @id @default(uuid())
+  visitId     String
+  visitorHash String?
+  /// page_view | section_view | cta_click | nav_click | faq_open | engaged | scroll_depth
+  type        String
+  /// Section, button or question key (never free text).
+  name        String?
+  path        String?
+  lang        String?
+  /// Referrer domain only.
+  referrer    String?
+  /// Channel (google, instagram, direct…) or utm_source.
+  source      String?
+  medium      String?
+  campaign    String?
+  country     String?
+  city        String?
+  device      String?
+  os          String?
+  browser     String?
+  /// Seconds visible (engaged) or scroll depth % (scroll_depth).
+  value       Int?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitId])
+  @@index([type, createdAt])
+}
+
+/// Where an account came from (landing attribution): the landing visit that
+/// led to the sign-up and its source. One row per account that came with one.
+model UserSignupSource {
+  userId    String   @id
+  visitId   String?
+  source    String?
+  medium    String?
+  campaign  String?
+  referrer  String?
+  country   String?
+  city      String?
+  device    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Days an account used the app (UTC), marked once per account and day when a
+/// signed-in request arrives, with the country, approximate city and device of
+/// that request. For active users, the map and cohorts.
+model UserActivityDay {
+  userId  String
+  day     DateTime @db.Date
+  country String?
+  city    String?
+  device  String?
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+/// The day's random salt of AnalyticsEvent.visitorHash; deleted after two
+/// days, so yesterday's hashes can no longer be recomputed.
+model AnalyticsSalt {
+  day       String   @id
+  salt      String
+  createdAt DateTime @default(now())
+}
+
+/// Sign-ins and new sessions, for security, abuse and multi-account checks:
+/// full IP and user agent (kept IP_RETENTION_DAYS, 90 by default, then
+/// erased by the retention job; the country, city and device stay). Never
+/// joined with conversation content.
+model LoginEvent {
+  id        String   @id @default(uuid())
+  userId    String
+  /// password | google | github | refresh | register
+  method    String
+  ip        String?
+  userAgent String?
+  country   String?
+  city      String?
+  device    String?
+  os        String?
+  browser   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([ip])
+  @@index([createdAt])
 }

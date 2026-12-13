@@ -7,11 +7,13 @@ import { validateBody } from '../middleware/validate';
 const router = Router();
 
 const ContentSchema = z.string().trim().min(1).max(2_000);
-const TagsSchema = z
+const TagListSchema = z
   .array(z.string().trim().min(1).max(50))
   .max(20)
-  .default([])
   .transform((tags) => [...new Set(tags.map((tag) => tag.toLowerCase()))]);
+// Zod 4 applies `.default()` even inside `.optional()`, so the defaulted variant
+// is only used where an absent field really means "no tags" (create).
+const TagsSchema = TagListSchema.default([]);
 
 const CreateMemorySchema = z
   .object({
@@ -23,7 +25,7 @@ const CreateMemorySchema = z
 const UpdateMemorySchema = z
   .object({
     content: ContentSchema.optional(),
-    tags: TagsSchema.optional(),
+    tags: TagListSchema.optional(),
   })
   .strict()
   .refine((input) => input.content !== undefined || input.tags !== undefined, {

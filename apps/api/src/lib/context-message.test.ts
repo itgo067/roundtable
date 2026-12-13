@@ -8,8 +8,12 @@ import {
   buildToolGuidanceSystemMessage,
   recallMemoriesForChat,
   shouldRecallMemories,
-  withTemporalContext,
 } from './context-message';
+import { withSystemContext } from '../tools/prompt-contributors';
+import { runPythonModule } from '../tools/run-python';
+import type { ToolGuidance } from '../tools/types';
+
+const pythonGuidance = runPythonModule.guidance as ToolGuidance;
 
 // A fixed instant so the tests are deterministic regardless of when they run.
 // 2026-06-12T19:30:00Z is 14:30 in America/Guayaquil (UTC-5) and 04:30 the next
@@ -29,13 +33,17 @@ function memory(id: string, content: string): MemoryRecord {
 }
 
 describe('buildPersonaSystemMessage', () => {
-  it('sets a natural, concise, solve-first persona', () => {
+  it('sets a terse orchestrating-agent persona', () => {
     const msg = buildPersonaSystemMessage();
     expect(msg.role).toBe('system');
-    expect(msg.content.length).toBeGreaterThan(0);
-    // Tone guardrails that fix the "robotic" behavior.
-    expect(msg.content).toMatch(/concis/i);
-    expect(msg.content).toMatch(/natural/i);
+    expect(msg.content).toMatch(/agente orquestador/i);
+    expect(msg.content).toMatch(/cortas y directas/i);
+    // The reported bug: it justified why it needed the time before asking.
+    expect(msg.content).toMatch(/sin explicar para qué la necesitas/i);
+    expect(msg.content).toMatch(/español neutro/i);
+    expect(msg.content).toMatch(/nunca asumas/i);
+    // Brevity must not block explanations the user explicitly asks for.
+    expect(msg.content).toMatch(/si el usuario pide que expliques/i);
   });
 
   it('forbids reciting capabilities/tools unless explicitly asked', () => {
@@ -116,37 +124,43 @@ describe('buildMemoryContext', () => {
   });
 });
 
-describe('withTemporalContext', () => {
+describe('withSystemContext', () => {
   it('prepends ephemeral temporal and memory system messages without mutating chat history', () => {
     const messages: Message[] = [{ role: 'user', content: '¿Qué recuerdas de mi proyecto?' }];
     const original = structuredClone(messages);
 
-    const result = withTemporalContext(
-      messages,
-      { timezone: 'America/Guayaquil' },
-      [memory('memory-1', 'Está construyendo Roundtable')],
-      INSTANT
-    );
+    const result = withSystemContext(messages, {
+      mode: 'single',
+      timezone: 'America/Guayaquil',
+      memories: [memory('memory-1', 'Está construyendo Roundtable')],
+      now: INSTANT,
+    });
 
     // The persona is the foundational system message, so it always goes first;
-    // temporal context and memory follow it.
-    expect(result.map((message) => message.role)).toEqual(['system', 'system', 'system', 'user']);
-    expect(result[0]?.content).toMatch(/concis|natural/i);
+    // temporal context, the truthfulness rules and memory follow it.
+    expect(result.map((message) => message.role)).toEqual([
+      'system',
+      'system',
+      'system',
+      'system',
+      'user',
+    ]);
+    expect(result[0]?.content).toMatch(/agente orquestador/i);
     expect(result[1]?.content).toContain('America/Guayaquil');
-    expect(result[2]?.content).toContain('Está construyendo Roundtable');
+    expect(result[2]?.content).toMatch(/idioma del usuario/);
+    expect(result[3]?.content).toContain('Está construyendo Roundtable');
     expect(messages).toEqual(original);
   });
 
-  it('keeps persona + temporal context when recall is empty', () => {
-    const result = withTemporalContext(
-      [{ role: 'user', content: 'Hola' }],
-      { timezone: 'UTC' },
-      [],
-      INSTANT
-    );
+  it('keeps persona + temporal context (+ truthfulness) when recall is empty', () => {
+    const result = withSystemContext([{ role: 'user', content: 'Hola' }], {
+      mode: 'single',
+      timezone: 'UTC',
+      now: INSTANT,
+    });
 
-    expect(result.map((message) => message.role)).toEqual(['system', 'system', 'user']);
-    expect(result[0]?.content).toMatch(/concis|natural/i);
+    expect(result.map((message) => message.role)).toEqual(['system', 'system', 'system', 'user']);
+    expect(result[0]?.content).toMatch(/agente orquestador/i);
     expect(result[1]?.content).toContain('Zona horaria: UTC');
   });
 });
@@ -178,29 +192,29 @@ describe('buildToolGuidanceSystemMessage', () => {
   });
 });
 
-describe('withTemporalContext — tool guidance', () => {
+describe('withSystemContext — tool guidance', () => {
   it('injects tool guidance after temporal context when tools are available', () => {
-    const result = withTemporalContext(
-      [{ role: 'user', content: 'Hola' }],
-      { timezone: 'UTC' },
-      [],
-      INSTANT,
-      { python: true }
-    );
-    expect(result.map((m) => m.role)).toEqual(['system', 'system', 'system', 'user']);
-    expect(result[0]?.content).toMatch(/concis|natural/i);
+    const result = withSystemContext([{ role: 'user', content: 'Hola' }], {
+      mode: 'single',
+      timezone: 'UTC',
+      now: INSTANT,
+      toolGuidance: [pythonGuidance],
+    });
+    expect(result.map((m) => m.role)).toEqual(['system', 'system', 'system', 'system', 'user']);
+    expect(result[0]?.content).toMatch(/agente orquestador/i);
     expect(result[1]?.content).toContain('Zona horaria: UTC');
     expect(result[2]?.content).toContain('run_python');
+    expect(result[3]?.content).toMatch(/nunca digas que algo está listo/);
   });
 
-  it('adds no tool guidance when no tools are passed (persona + temporal only)', () => {
-    const result = withTemporalContext(
-      [{ role: 'user', content: 'Hola' }],
-      { timezone: 'UTC' },
-      [],
-      INSTANT
-    );
-    expect(result.map((m) => m.role)).toEqual(['system', 'system', 'user']);
+  it('adds no tool guidance when no tools are passed (persona + temporal + truthfulness)', () => {
+    const result = withSystemContext([{ role: 'user', content: 'Hola' }], {
+      mode: 'single',
+      timezone: 'UTC',
+      now: INSTANT,
+    });
+    expect(result.map((m) => m.role)).toEqual(['system', 'system', 'system', 'user']);
+    expect(result.map((m) => m.content).join('\n')).not.toContain('run_python');
   });
 });
 

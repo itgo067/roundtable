@@ -9,7 +9,12 @@ import { useTranslation } from 'react-i18next';
 import { storage } from '../lib/storage';
 import { apiGet } from '../lib/api-client';
 import { mapPersistedCouncilInfo } from '../lib/chat-page-helpers';
-import type { ChatMessage, CouncilInfo, MultiInfo } from '../types/chat';
+import { markSummarizedBefore } from '../lib/context-compaction';
+import { legacyReceipt } from '../lib/receipt';
+import { parseReceipt } from './useSSE';
+import { parseImagineState } from '../lib/imagine';
+import { parseFactoryState } from '../lib/imagine-factory';
+import type { ChatMessage, CouncilInfo, MixinMember, MultiInfo } from '../types/chat';
 import type { Attachment } from '@chat/sdk';
 
 interface LoaderArgs {
@@ -22,7 +27,14 @@ interface LoaderArgs {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   setLoadingConversation: React.Dispatch<React.SetStateAction<boolean>>;
   resumeStream: (id: string) => void;
+  /**
+   * Holds the persisted in-progress turn dropped for a resume, so it can be
+   * restored if the generation already finished (stream.inactive).
+   */
+  droppedTurnRef?: { current: ChatMessage | null };
   stopStream: () => void;
+  /** Bumped by «Reintentar» when the mesa could not be loaded. */
+  reloadKey?: number;
 }
 
 interface PersistedMessage {
@@ -35,12 +47,26 @@ interface PersistedMessage {
   reasoning?: string | null;
   toolCalls?: Array<{ name: string; args?: unknown; result?: unknown }> | null;
   councilTurn?: Parameters<typeof mapPersistedCouncilInfo>[0]['councilTurn'];
+  /** Mixing: each model's own answer (null on older replies). */
+  mixinMembers?: MixinMember[] | null;
+  feedback?: 'up' | 'down' | null;
+  /** Auto's task type when Auto picked the model (null: the user did). */
+  routedTask?: string | null;
+  /** The run's receipt (null on replies saved before it). */
+  receipt?: unknown;
+  /** Imagine: the run's saved state (null elsewhere). */
+  imagine?: unknown;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  latencyMs?: number | null;
 }
 
 interface PersistedConversation {
   title?: string;
   isStreaming?: boolean;
   messages: PersistedMessage[];
+  /** Latest context compaction: how many leading messages were summarized. */
+  contextCompaction?: { summarizedCount: number } | null;
 }
 
 export function useConversationLoader({
@@ -54,6 +80,8 @@ export function useConversationLoader({
   setLoadingConversation,
   resumeStream,
   stopStream,
+  droppedTurnRef,
+  reloadKey = 0,
 }: LoaderArgs): void {
   const { t } = useTranslation();
   useEffect(() => {
@@ -89,6 +117,17 @@ export function useConversationLoader({
             reasoning: m.reasoning ?? undefined,
             toolCalls: m.toolCalls ?? undefined,
             councilInfo: mapPersistedCouncilInfo({ councilTurn: m.councilTurn ?? null }),
+            mixinMembers: Array.isArray(m.mixinMembers) ? m.mixinMembers : undefined,
+            ...(m.feedback ? { feedback: m.feedback } : {}),
+            // Whether Auto picked this reply's model («Auto · X»), per reply.
+            ...(m.role === 'assistant' && m.routedTask !== undefined
+              ? { routed: Boolean(m.routedTask) }
+              : {}),
+            // The run's receipt; older replies get one from their own tokens.
+            receipt: parseReceipt(m.receipt) ?? legacyReceipt(m),
+            ...(m.imagine ? { imagine: parseImagineState(m.imagine) ?? undefined } : {}),
+            // The factory's run is saved on the same field (its own shape).
+            ...(m.imagine ? { imagineFactory: parseFactoryState(m.imagine) ?? undefined } : {}),
           }));
 
           // If a generation is still running in the background (the user left
@@ -101,7 +140,9 @@ export function useConversationLoader({
               ? hydratedMessages.slice(0, -1)
               : hydratedMessages;
 
-          setMessages(visibleMessages);
+          setMessages(
+            markSummarizedBefore(visibleMessages, data.contextCompaction?.summarizedCount ?? 0)
+          );
           setConversationId(id);
           setConversationTitleState(data.title ?? null);
           setMultiInfo(null);
@@ -112,6 +153,12 @@ export function useConversationLoader({
                   ?.councilInfo ?? null)
           );
 
+          if (droppedTurnRef) {
+            droppedTurnRef.current =
+              visibleMessages.length < hydratedMessages.length
+                ? hydratedMessages[hydratedMessages.length - 1]!
+                : null;
+          }
           if (resuming) {
             // Re-attach to the live stream. If the backend has since finished,
             // it replies stream.inactive and the hook exits quietly.
@@ -121,7 +168,12 @@ export function useConversationLoader({
       })
       .catch((err) => {
         if (aborted) return;
-        setError(err instanceof Error ? err.message : t('chat.errors.loadConversationFailed'));
+        const status = (err as { status?: number } | null)?.status;
+        // Always words a person can act on: the raw message («HTTP 500»,
+        // «Failed to fetch») is never shown.
+        setError(
+          status === 404 ? t('chat.errors.mesaGone') : t('chat.errors.loadConversationFailed')
+        );
         setMessages([]);
       })
       .finally(() => {
@@ -141,5 +193,5 @@ export function useConversationLoader({
     // resumeStream is stable enough for our purposes; re-running this loader on
     // every render would refetch the conversation in a loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeConversationId]);
+  }, [routeConversationId, reloadKey]);
 }

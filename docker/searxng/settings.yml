@@ -526,7 +526,6 @@ engines:
   - name: bing
     engine: bing
     shortcut: bi
-    disabled: true
     # base_url: https://cn.bing.com  # for instances hosted in China
 
   - name: bing images
@@ -1712,7 +1711,6 @@ engines:
     categories: [general, web]
     shortcut: ps
     timeout: 4.0
-    disabled: true
 
   - name: presearch images
     engine: presearch
@@ -1793,7 +1791,6 @@ engines:
     engine: qwant
     shortcut: qw
     categories: [general, web]
-    disabled: true
 
   - name: qwant news
     qwant_categ: news
@@ -2183,7 +2180,6 @@ engines:
   - name: yahoo
     engine: yahoo
     shortcut: yh
-    disabled: true
 
   - name: yahoo news
     engine: yahoo_news
@@ -2416,7 +2412,6 @@ engines:
     shortcut: mjk
     engine: mojeek
     categories: [general, web]
-    disabled: true
 
   - name: mojeek images
     shortcut: mjkimg

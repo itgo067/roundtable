@@ -78,6 +78,28 @@ export const PYTHON_IMPORT_ALLOWLIST: ReadonlySet<string> = new Set([
   'typing',
   'dataclasses',
   'numbers',
+  // Pure computation and encoding, all part of the standard library (a model
+  // reaching for hashlib/struct was refused with «only stdlib», which they are).
+  'hashlib',
+  'hmac',
+  'secrets',
+  'struct',
+  'base64',
+  'binascii',
+  'zlib',
+  'csv',
+  'io',
+  'html',
+  'uuid',
+  'calendar',
+  'copy',
+  'pprint',
+  'difflib',
+  'colorsys',
+  'graphlib',
+  'contextlib',
+  'abc',
+  'types',
 ]);
 
 export interface ImportCheck {
@@ -163,7 +185,7 @@ export async function runPython(
   if (!imports.ok) {
     return {
       stdout: '',
-      error: `Blocked imports (only stdlib is allowed in this sandbox): ${imports.blocked.join(', ')}`,
+      error: `Import not available in this sandbox (no network, files or third-party packages): ${imports.blocked.join(', ')}. Available: ${[...PYTHON_IMPORT_ALLOWLIST].join(', ')}.`,
     };
   }
 

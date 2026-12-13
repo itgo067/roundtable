@@ -54,7 +54,7 @@ jobs:
 
       # Typecheck dedicado (`tsc --noEmit` por app) — corre SIN caché de turbo
       # para que la regresión de tipos no quede enmascarada por un `dist/` viejo.
-      # Si falla acá, falla el job aunque `pnpm build` (cacheado) siga verde.
+      # Si falla aquí, falla el job aunque `pnpm build` (cacheado) siga verde.
       - name: Typecheck
         run: pnpm typecheck
 

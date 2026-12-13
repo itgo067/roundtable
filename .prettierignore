@@ -5,3 +5,8 @@
 pnpm-lock.yaml
 packages/db/prisma/migrations/**
 *.md
+.claude/
+# Impeccable tool state (generated)
+**/.impeccable/questions/**
+# Imagine factory contracts: kept byte-identical to openspec/changes/imagine-factory/design.md §3
+apps/api/src/imagine/factory/types.ts

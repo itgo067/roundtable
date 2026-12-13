@@ -1,4 +1,4 @@
-import type { ToolSet as AiToolSet } from 'ai';
+import type { LanguageModel, ToolSet as AiToolSet } from 'ai';
 import type { ZodType } from 'zod';
 
 // Re-export the AI SDK's ToolSet so the SDK package remains the single
@@ -42,6 +42,11 @@ export interface ChatRequest {
   effort?: string;
   variant?: string;
   variantOptions?: Record<string, unknown>;
+  /**
+   * Upper bound on agentic tool-call rounds for this request (only used when
+   * tools are passed). Defaults to the provider package's `MAX_TOOL_STEPS`.
+   */
+  maxToolSteps?: number;
 }
 
 export interface ChatResponse {
@@ -71,10 +76,22 @@ export interface ChatChunk {
   token: string;
   /** Reasoning/thinking delta, when the model streams a chain-of-thought. */
   reasoning?: string;
-  /** Emitted when the model invokes a tool. Carries the tool name and parsed args. */
-  toolCall?: { name: string; args: unknown };
+  /** Emitted when the model invokes a tool. Carries the tool name and parsed args
+   *  (and the SDK's tool call id, when known, to pair it with `toolPreparing`). */
+  toolCall?: { name: string; args: unknown; id?: string };
+  /**
+   * Emitted while the model is still WRITING a tool call's arguments (before
+   * `toolCall`): once when the call starts, and again when a cheap field becomes
+   * readable from the partial JSON (`filename` / `format`). Never the payload.
+   */
+  toolPreparing?: { id: string; name: string; filename?: string; format?: string };
   /** Emitted when a tool's execute function returns. Carries the tool name and result. */
   toolResult?: { name: string; result: unknown };
+  /**
+   * Emitted when the agentic loop starts a new step after the first one
+   * (1-based step number, and the step cap of the request).
+   */
+  step?: { index: number; max: number };
   model: string;
   provider: string;
   isFinished: boolean;
@@ -91,6 +108,31 @@ export interface ModelCapability {
   modalities: Modality[];
   features: Feature[];
   contextWindow?: number;
+  /**
+   * Optional catalogue metadata (models.dev) used by Auto to profile the
+   * model: display name, family (e.g. `claude-haiku`), release date
+   * (`YYYY-MM-DD`) and price in USD per million tokens. Absent when the
+   * registry was loaded from the DB cache; Auto then falls back to name
+   * heuristics and neutral scores.
+   */
+  name?: string;
+  family?: string;
+  releaseDate?: string;
+  cost?: { input: number; output: number };
+}
+
+/**
+ * The AI SDK model behind a provider plugin, with the options its calls
+ * need (effort, `store: false` on the Codex backend, Anthropic's max
+ * tokens). For callers that drive their own `streamText` tool loop (the
+ * Imagine factory runtime) instead of `chat` / `streamChat`.
+ */
+export interface LanguageModelHandle {
+  model: LanguageModel;
+  providerOptions?: Record<string, Record<string, unknown>>;
+  defaults?: { temperature?: number; maxOutputTokens?: number };
+  /** The endpoint only accepts streamed calls (ChatGPT/Codex backend). */
+  streamOnly?: boolean;
 }
 
 export interface ProviderPlugin {
@@ -120,6 +162,8 @@ export interface ProviderPlugin {
     apiKey: string,
     signal?: AbortSignal
   ): Promise<StructuredResponse<T>>;
+  /** The AI SDK model for `modelId` (see LanguageModelHandle). Optional. */
+  languageModel?(modelId: string, apiKey: string): LanguageModelHandle;
 }
 
 export interface UserPreference {
@@ -133,10 +177,67 @@ export interface UserPreference {
   councilMembers?: string[]; // ["provider:modelId", ...]
 }
 
+/**
+ * Task types Auto recognises in a request. The strengths table
+ * (packages/router/src/model-strengths.ts) scores every model per task type.
+ */
+export type TaskType =
+  | 'chat'
+  | 'writing'
+  | 'documents'
+  | 'coding'
+  | 'reasoning'
+  | 'research'
+  | 'data'
+  | 'vision'
+  | 'assistant'
+  | 'translation'
+  | 'summarization';
+
+/** What the classifier read from the request (no content is kept). */
+export interface TaskClassification {
+  primary: TaskType;
+  secondary: TaskType[];
+  /** Short machine cues that fired, e.g. `deliverable:pdf`, `attachment:image`. */
+  signals: string[];
+}
+
+/**
+ * Why a model was chosen. `key` is a stable i18n-ready code
+ * (`auto.<task>.<basis>`); `summary` is a ready-to-show one-liner in ES and EN.
+ */
+export interface RoutingReason {
+  code: 'auto' | 'forced-model' | 'forced-provider' | 'text-fallback';
+  key: string;
+  task?: TaskType;
+  secondary?: TaskType[];
+  /**
+   * best-value: cleared the task's quality bar with the best value;
+   * strongest: nobody cleared the bar, so the strongest available;
+   * explore: bounded exploration of an under-used model (simple tasks only);
+   * forced: the user picked the model.
+   */
+  basis?: 'best-value' | 'strongest' | 'explore' | 'forced';
+  /** Effective strength (0-10) of the chosen model for this task. */
+  strength?: number;
+  /** Quality bar (0-10) of the task. */
+  bar?: number;
+  /** Strengths-table profile that matched (e.g. `Claude Haiku`), or `metadata`. */
+  profile?: string;
+  /** Instance-wide usage samples that adjusted the score (0 = prior only). */
+  learnedFrom?: number;
+  signals?: string[];
+  summary?: { es: string; en: string };
+}
+
 export interface RoutingDecision {
   primary: ModelCapability;
   fallbacks: ModelCapability[];
   multiModels?: ModelCapability[];
+  /** Why `primary` was chosen. */
+  reason?: RoutingReason;
+  /** Auto only: the request's task classification (to explain other candidates). */
+  task?: TaskClassification;
 }
 
 // ── API response contracts shared between backend and frontend ──
@@ -173,17 +274,50 @@ export interface UserProvider {
   providerId: string;
   maskedKey: string;
   isActive: boolean;
+  /** «Activo / Inactivo»: false keeps the key but takes its models out of everything. */
+  enabled?: boolean;
   options?: string;
+}
+
+/** «N de M activos» for one connected provider (`GET /providers/connected`). */
+export interface ProviderModelSummary {
+  id: string;
+  enabled: boolean;
+  /** Chat models the provider offers. */
+  total: number;
+  /** Of those, how many the user keeps active. */
+  active: number;
+  /** No saved selection: every model is active, also future ones. */
+  allActive: boolean;
+}
+
+/** Who Consejo / Mezcla seat on their own ("provider:modelId"). */
+export interface AutoSeatsPreview {
+  council: string[];
+  mixin: string[];
+  /** Models Mezcla could use (it seats at most 8). */
+  mixinEligible: number;
 }
 
 // ── Council / Consejo deliberativo ──
 
 export interface CouncilMember {
+  /**
+   * The SEAT id: the model id for a model's first seat, «modelId#n» when the
+   * same model sits again (apps/api/src/lib/seats.ts). Votes, proposals and
+   * the winner reference seats by this id.
+   */
   modelId: string;
+  /** The real model behind the seat (absent on older turns: strip «#n»). */
+  model?: string;
   provider: string;
   displayName: string;
   color: string;
   tier?: 'strong' | 'light';
+  /** The seat's angle id (each seat its own). */
+  angle?: string;
+  /** Runs on Créditos Roundtable (cloud edition). */
+  credits?: boolean;
 }
 
 export interface CouncilVote {
@@ -262,10 +396,30 @@ export type StreamEvent =
       confidence?: 'high' | 'medium' | 'low';
     }
   | { type: 'council.answer.delta'; textDelta: string }
-  | { type: 'council.answer.done' }
+  /** `summary`: the decision in 1-3 sentences (the Council frame's Síntesis). */
+  | { type: 'council.answer.done'; summary?: string }
   // --- Mixin ---
   | { type: 'mixin.start'; modelCount: number; totalEligibleCount: number; capped: boolean }
-  | { type: 'mixin.member.error'; modelId: string }
+  /** One seat's own answer in a Mixing turn (a row of the Mixing frame).
+   *  `modelId` is the seat id, `model` the real model when they differ. */
+  | {
+      type: 'mixin.member';
+      modelId: string;
+      model?: string;
+      provider: string;
+      name?: string;
+      answer?: string;
+      failed?: boolean;
+    }
+  | {
+      type: 'mixin.member.error';
+      modelId: string;
+      model?: string;
+      provider?: string;
+      /** `INSUFFICIENT_CREDITS`: the seat could not take part (no Créditos). */
+      code?: string;
+      message?: string;
+    }
   | { type: 'mixin.done'; modelCount: number }
   // --- errores / fallback ---
   | {
@@ -279,4 +433,6 @@ export type StreamEvent =
   | { type: 'turn.done' }
   // --- tool calling (any provider, any mode) ---
   | { type: 'tool.call'; name: string; args: unknown }
-  | { type: 'tool.result'; name: string; result: unknown };
+  | { type: 'tool.result'; name: string; result: unknown }
+  // Custom event pushed by a tool while it runs (apps/api/src/tools ToolContext.emit).
+  | { type: 'tool.event'; tool?: string; name: string; data?: unknown };

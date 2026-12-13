@@ -1,13 +1,16 @@
 # Roundtable
 
-Full-stack TypeScript monorepo with React frontend, Node.js/Express API, and PostgreSQL persistence. Supports multiple AI providers with capability-based routing, Council-style multi-model deliberation, SSE streaming, JWT auth, Google Sign-In, encrypted API key storage, and OpenAI Codex/ChatGPT Plus OAuth.
+![Roundtable's Council: three models (Claude, DeepSeek, GPT) propose answers to one question, debate, vote, and the winning proposal is chosen](docs/media/roundtable-demo.gif)
+
+Free, open-source (AGPL-3.0) multi-model AI chat and agent by [wonder.red](https://wonder.red). Full-stack TypeScript monorepo with React frontend, Node.js/Express API, PostgreSQL persistence and a Redis-backed worker. Supports multiple AI providers with capability-based routing (bring your own API keys), Council-style multi-model deliberation, agent tools (plans, notes, reminders, MCP servers, skills, downloadable files, Google Calendar), SSE streaming, JWT auth, Google Sign-In, encrypted secret storage, and OpenAI Codex/ChatGPT Plus OAuth.
 
 ## Architecture
 
 ```
 apps/
   web/       React + Vite frontend
-  api/       Express backend
+  api/       Express backend + BullMQ worker (src/worker.ts)
+  landing/   Astro marketing site (r8e.org)
 packages/
   sdk/       Provider plugin interface & shared types
   providers/ OpenAI, Anthropic, Google, OpenAI-compatible adapters
@@ -63,15 +66,25 @@ Docker keeps the legacy default database name `chatia` unless `POSTGRES_DB` is s
 | Conversation search (Postgres FTS over titles + message content; ⌘K overlay) | ✅ |
 | Encrypted API key storage (AES-256-GCM) | ✅ |
 | OpenAI Codex / ChatGPT Plus OAuth | ✅ |
-| Capability-based routing with fallbacks | ✅ |
+| **Auto** routing: task type × model strengths with a quality bar and best value, explainable, learns from instance-wide usage (aggregates only) — [docs/auto-router.md](docs/auto-router.md) | ✅ |
 | Rate limiting + input validation | ✅ |
 | Health checks (`/health` + `/ready`) | ✅ |
 | Graceful shutdown | ✅ |
 | Structured logging (pino + pino-http) | ✅ |
 | **Image attachments** (preview persisted in the conversation) | ✅ |
 | **Reasoning / thinking** (collapsible block, when the model streams it) | ✅ |
-| **Web search** (`web_search` tool offered to all providers; sources persisted + shown ChatGPT-style with favicons) | ✅ |
-| Backend tests (380) + Frontend tests (288) + Packages (77: providers 30 + router 45 + crypto 2) | ✅ **745 total** |
+| **Web search** (`web_search` tool offered to all providers; sources persisted and shown with favicons) | ✅ |
+| **Agent tools** (pluggable registry, prompt contributors and tool cards — see [docs/agent-tools.md](docs/agent-tools.md)) | ✅ |
+| **Live plan checklist** (`todo_write`), loop guards (repeated calls, per-tool timeouts, leaked tool payloads) and **context compaction** for long chats | ✅ |
+| **Notes, reminders and in-app notifications** + opt-in daily briefing (worker + Redis — [docs/worker.md](docs/worker.md)) | ✅ |
+| **Remote MCP servers** per user with SSRF guard and per-call approval ([docs/mcp.md](docs/mcp.md)) | ✅ |
+| **Browser agent** (`browse`): operates websites in an isolated cloud browser, live in the Mesa; logging in, forms and payments always ask — behind `BROWSER_AGENT_ENABLED` ([docs/browser-agent.md](docs/browser-agent.md)) | ✅ (off by default) |
+| **Computer**: one small isolated Linux computer per user (Node, Python, git, filtered egress), sized by resources; created, slept and woken on a separate Docker box — behind `COMPUTER_SERVICE_URL` ([docs/computer.md](docs/computer.md)) | ✅ (off by default) |
+| **Skills** (built-in + user-defined, `/skill` in the composer — [docs/skills.md](docs/skills.md)) | ✅ |
+| **Downloadable files** (md, txt, csv, json, html, docx, pdf with Unicode fonts — [docs/deliverables.md](docs/deliverables.md)) | ✅ |
+| **Google Calendar** (and optional Gmail read-only) per user — [docs/google-integration.md](docs/google-integration.md) | ✅ |
+| Agent actions **ask instead of assuming** missing details (day, time, duration, format…) | ✅ |
+| Tests: API 1012 + Web 655 + packages (providers 58, router 105, sdk 14, crypto 2) + landing 20 | ✅ **1866 total** |
 | **Playwright E2E** in CI (docker-compose stack) | ✅ |
 | Coverage (vitest v8) | ✅ (72% API, 50% Web) |
 
@@ -105,6 +118,19 @@ Docker keeps the legacy default database name `chatia` unless `POSTGRES_DB` is s
 | `PORT` | API port (default 4000) |
 | `NODE_ENV` | `development` \| `production` \| `test` |
 | `WEB_URL` / `FRONTEND_URL` | CORS origins + OAuth redirect target |
+| `REDIS_URL` | Redis for the worker (reminders, briefing). Empty disables delivery; the API still works |
+| `GOOGLE_INTEGRATION_ENABLED` / `GOOGLE_CLIENT_SECRET` | Enable Google Calendar integration (see docs/google-integration.md) |
+| `GOOGLE_GMAIL_ENABLED` | Gmail read-only (restricted Google scope; default `false`) |
+| `MCP_*` | MCP limits and `MCP_ALLOW_PRIVATE_NETWORKS` (self-host only) — see docs/mcp.md |
+| `EDITION` | `self_host` (default) or `desktop`. Roundtable has no payments: every model runs on your own keys, subscriptions or local models — see docs/editions.md |
+| `DELETED_CONVERSATION_DAYS` / `COMPUTER_SESSION_DAYS` | Data retention: a deleted mesa is erased for good after 30 days; computer hours records after 400 |
+| `REQUIRE_EMAIL_VERIFICATION` / `IMAGINE_MAX_PUBLISHED_APPS` | Fair-use settings for a public instance (verified email before a computer; published apps per person) |
+| `MCP_OAUTH_REDIRECT_URI` / `MCP_OAUTH_COOKIE_PATH` | Connectors directory OAuth (defaults derive from `WEB_URL`) — see docs/connectors.md |
+| `BROWSER_AGENT_ENABLED` / `BROWSER_SERVICE_URL` / `BROWSER_SERVICE_TOKEN` | Browser agent and its isolated service (off by default) — see docs/browser-agent.md |
+| `COMPUTER_SERVICE_URL` / `COMPUTER_SERVICE_TOKEN` / `COMPUTER_POOL_ENABLED` | Computer service and its per-user pool (off by default) — see docs/computer.md |
+| `DELIVERABLE_MAX_BYTES` / `DELIVERABLE_USER_QUOTA_BYTES` / `SKILLS_DIR` | File and skill limits — see docs/deliverables.md, docs/skills.md |
+
+Full list with defaults: [`.env.example`](.env.example).
 
 The API validates all required vars at boot and aborts with a clear message if any is missing or too short.
 
@@ -171,6 +197,7 @@ POST /chat/stream  { messages, conversationId?, model?, provider? }
 POST /chat/multi   { messages, conversationId?, preferences? }
 → SSE events: council.start, round.start, voice.proposal, vote.cast,
               council.decision, council.answer.delta, council.answer.done
+              (council.answer.done carries `summary`: the decision in 1–3 sentences)
 ```
 
 The **Council mode** selects, for each connected provider, a **strong** and a **light** model whenever possible. Those models deliberate in 3 rounds:
@@ -180,7 +207,7 @@ The **Council mode** selects, for each connected provider, a **strong** and a **
    and contribute methodology around the others' visual analysis
 2. **Debate** — models compare proposals and identify the best common base
 3. **Vote** — each model votes for the strongest base and contributes one improvement
-4. **Synthesis** — the final answer integrates the winning base plus the best improvements from the rest of the council
+4. **Synthesis** — the final answer integrates the winning base plus the best improvements from the rest of the council. It OPENS with the decision in 1–3 sentences (one plain paragraph, sent as `summary` and shown alone as the frame's «Síntesis»), then the full development only when the question needs it. It never invents participants or counts: the council is exactly the models that sat in it, and other numbers appear only if the user asked for them (`buildSynthesisPrompt`, `splitCouncilAnswer` in `apps/api/src/lib/council.ts`).
 
 Results are persisted in `CouncilTurn` + `CouncilVoice` tables. The UI shows round progress, collapsible proposal details, provider logos, and a styled final synthesis. Image attachments are previewed inside the composer instead of above it.
 
@@ -188,7 +215,9 @@ Results are persisted in `CouncilTurn` + `CouncilVoice` tables. The UI shows rou
 
 ```
 POST /chat/mixin  { messages, conversationId?, preferences: { mixinMode: true } }
-→ SSE token stream plus persistence and background resume through the shared stream hub
+→ SSE: mixin.start { modelCount }, mixin.member { modelId, provider, name?, answer?, failed? }
+       (each model's own answer as it lands), mixin.member.error, then the synthesized
+       token stream, mixin.done; persistence and background resume through the shared stream hub
 ```
 
 **Mixing** is a third mode, separate from Single and Council. It runs all connected,
@@ -199,7 +228,10 @@ warns that parallel calls can take longer and consume more tokens. Image attachm
 routed by capability — vision members receive them, text-only members get the images
 stripped plus a notice (so they don't claim "no image attached"); the same applies to the
 synthesizer. It also respects PDF attachments, incognito, memory, conversation
-persistence, generated titles and usage tracking.
+persistence, generated titles and usage tracking. Each model's own answer (capped at
+4000 characters) is saved on the reply as `Message.mixinMembers` (JSON, nullable;
+migration `20261109130000_mixin_members`), so the Mixing frame shows its rows after a
+reload; replies saved before it render without rows.
 
 ### Council Members Configuration
 

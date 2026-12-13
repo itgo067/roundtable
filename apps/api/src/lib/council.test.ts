@@ -15,6 +15,8 @@ import {
   aggregateConfidence,
   needsCurrentData,
   unwrapWholeAnswerFence,
+  splitCouncilAnswer,
+  buildSynthesisReviewPrompt,
   COUNCIL_ANGLES,
 } from './council';
 
@@ -282,6 +284,28 @@ describe('validateCouncilConfig', () => {
     expect(result.error).toBeUndefined();
   });
 
+  it('keeps OpenRouter ids that carry their own colon (`:free`)', () => {
+    const result = validateCouncilConfig(
+      ['openrouter:meta-llama/llama-3.3-70b-instruct:free', 'deepseek:deepseek-chat'],
+      new Set(['openrouter', 'deepseek']),
+      [
+        { provider: 'openrouter', modelId: 'meta-llama/llama-3.3-70b-instruct:free' },
+        { provider: 'deepseek', modelId: 'deepseek-chat' },
+      ]
+    );
+    expect(result.valid).toBe(true);
+    expect(result.validModels).toHaveLength(2);
+  });
+
+  it('drops the seats of a provider that is not active (disabled or disconnected)', () => {
+    const result = validateCouncilConfig(
+      ['openai:gpt-4o', 'deepseek:deepseek-chat', 'anthropic:claude-3-sonnet'],
+      connected,
+      textModels
+    );
+    expect(result.validModels).toEqual(['openai:gpt-4o', 'deepseek:deepseek-chat']);
+  });
+
   it('rejects fewer than 2 models', () => {
     const result = validateCouncilConfig(['openai:gpt-4o'], connected, textModels);
     expect(result.valid).toBe(false);
@@ -308,14 +332,38 @@ describe('validateCouncilConfig', () => {
     expect(result.validModels).toEqual(['openai:gpt-4o', 'deepseek:deepseek-chat']);
   });
 
-  it('rejects when fewer than 2 providers remain after filtering', () => {
+  it('holds with seats of one provider (the «2 providers» rule is gone, 2026-11-11)', () => {
     const result = validateCouncilConfig(
       ['openai:gpt-4o', 'openai:gpt-4o-mini', 'anthropic:claude-3-sonnet'],
       connected,
       textModels
     );
-    expect(result.valid).toBe(false);
-    expect(result.error).toContain('al menos 2 proveedores');
+    expect(result.valid).toBe(true);
+    expect(result.validModels).toEqual(['openai:gpt-4o', 'openai:gpt-4o-mini']);
+  });
+
+  it('seats the same model several times, each with its own seat id and angle', () => {
+    const result = validateCouncilConfig(
+      ['openai:gpt-4o', 'openai:gpt-4o', 'openai:gpt-4o'],
+      connected,
+      textModels
+    );
+    expect(result.valid).toBe(true);
+    expect(result.validModels).toHaveLength(3);
+    const members = buildCouncilMembersFromConfig(result.validModels, textModels);
+    expect(members.map((m) => m.seatId)).toEqual(['gpt-4o', 'gpt-4o#2', 'gpt-4o#3']);
+    expect(members.every((m) => m.modelId === 'gpt-4o')).toBe(true);
+    const angles = assignCouncilAngles(members);
+    expect(new Set(angles.values()).size).toBe(3);
+    expect(angles.get('gpt-4o#2')).toBeDefined();
+  });
+
+  it('a vote for a repeated seat resolves to that exact seat, never its first seat', () => {
+    const seats = ['gpt-4o', 'gpt-4o#2', 'gpt-4o#3'];
+    expect(resolveVoteTarget('gpt-4o#2', seats)).toBe('gpt-4o#2');
+    expect(resolveVoteTarget('[gpt-4o#3]', seats)).toBe('gpt-4o#3');
+    expect(resolveVoteTarget('gpt-4o', seats)).toBe('gpt-4o');
+    expect(resolveVoteTarget('', seats)).toBeNull();
   });
 
   it('rejects when fewer than 2 valid models remain after filtering', () => {
@@ -472,7 +520,7 @@ describe('council prompts carry conversation context (#6)', () => {
       2
     );
     expect(prompt).toMatch(/2 im[aá]genes/i);
-    expect(prompt).toContain('no tenés capacidad visual');
+    expect(prompt).toContain('no tienes capacidad visual');
     // It must explicitly tell the model NOT to claim there is no image.
     expect(prompt).toMatch(/no se adjunt[oó] imagen/i);
   });
@@ -518,5 +566,48 @@ describe('council prompts carry conversation context (#6)', () => {
     );
     expect(prompt).toContain('cache LRU');
     expect(prompt).toContain('NO encierres toda la respuesta en un bloque de código');
+  });
+});
+
+describe('the Council synthesis: a short decision, then the full answer only if needed', () => {
+  it('asks to open with a 1–3 sentence synthesis and never to invent participants', () => {
+    const prompt = buildSynthesisPrompt(
+      'Dame la decisión consensuada',
+      'a',
+      'Base',
+      [{ modelId: 'a', vote: 'a', reason: 'r', improvement: 'i' }],
+      [
+        { modelId: 'a', content: '...' },
+        { modelId: 'b', content: '...' },
+      ]
+    );
+    expect(prompt).toContain('EMPEZAR con la síntesis');
+    expect(prompt).toContain('1 a 3 oraciones');
+    // The real size of the council, and participants only from the question.
+    expect(prompt).toContain('exactamente 2 modelos');
+    expect(prompt).toContain('solo si el usuario los pidió en su pregunta');
+    expect(prompt).not.toContain('Título corto');
+    expect(buildSynthesisReviewPrompt('x', ['m'])).toContain('Conserva su primer párrafo');
+  });
+
+  it('splits the summary (first prose paragraph, ≤ 3 sentences) from the rest', () => {
+    const answer =
+      '# Plan anual\n\nLanza el plan anual con descuento. Pruébalo antes con un grupo pequeño.\n\n## Por qué\n\n| a | b |\n|---|---|\n| 1 | 2 |';
+    const { summary, body } = splitCouncilAnswer(answer);
+    expect(summary).toBe('Lanza el plan anual con descuento. Pruébalo antes con un grupo pequeño.');
+    expect(body).toContain('# Plan anual');
+    expect(body).toContain('## Por qué');
+    expect(body).not.toContain('Lanza el plan');
+  });
+
+  it('a short answer is all summary; old long paragraphs keep every sentence in the body', () => {
+    expect(splitCouncilAnswer('Sí, hazlo ya.')).toEqual({ summary: 'Sí, hazlo ya.', body: '' });
+    // A title above the summary is not a body of its own.
+    expect(splitCouncilAnswer('## Decisión\n\nSí, hazlo ya.').body).toBe('');
+    const long = 'Uno. Dos. Tres. Cuatro.\n\nMás detalle.';
+    const split = splitCouncilAnswer(long);
+    expect(split.summary).toBe('Uno. Dos. Tres.');
+    expect(split.body).toContain('Cuatro.');
+    expect(split.body).toContain('Más detalle.');
   });
 });

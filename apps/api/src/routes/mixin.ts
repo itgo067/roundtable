@@ -1,24 +1,40 @@
 import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { findCapableModels, isUseCaseEligible } from '@chat/router';
+import { isUseCaseEligible } from '@chat/router';
+import { availableCapabilities, loadUserModelScope } from '../lib/model-availability';
+import {
+  loadOwnCredentials,
+  ownRunnable,
+  resolveSeatRunners,
+  runnerKey,
+  seatReceiptUsage,
+  seatUsage,
+  type SeatRunner,
+} from '../lib/seat-providers';
+import { withSeatIds } from '../lib/seats';
 import type { Message, ModelCapability, ProviderPlugin, StreamEvent } from '@chat/sdk';
 import { prisma } from '../lib/db';
 import { authMiddleware, type AuthenticatedRequest } from '../middleware/auth';
-import {
-  resolveProviderCredential,
-  type RuntimeProviderCredential,
-} from '../lib/provider-credentials';
-import { getProvider } from '../lib/provider-registry';
 import { uploadFiles, parseMultipartBody } from '../lib/multipart';
 import { ensureValidMessages } from '../lib/validate-messages';
-import { buildMixinSynthesisPrompt, selectMixinModels, stripImagesForTextOnly } from '../lib/mixin';
+import {
+  buildMixinSynthesisPrompt,
+  mixinMember,
+  selectMixinModels,
+  seatedMixinModels,
+  stripImagesForTextOnly,
+} from '../lib/mixin';
 import { unwrapWholeAnswerFence } from '../lib/council';
 import { generateConversationTitle } from '../lib/title';
 import { streamHub } from '../lib/stream-hub';
-import { recallMemoriesForChat, withTemporalContext } from '../lib/context-message';
+import { recallMemoriesForChat } from '../lib/context-message';
+import { buildChatToolsAsync, createToolContext } from '../tools';
+import { promptLocale, withSystemContext } from '../tools/prompt-contributors';
 import { PrismaMemoryRepository, type PrismaMemoryClient } from '../lib/memory-prisma';
 import { extractMemoriesFromExchange, persistExtractedMemories } from '../lib/memory-extractor';
-import { recordUsageEvent, type UsageSource } from '../lib/usage-events';
+import { recordUsageEvent } from '../lib/usage-events';
+import { buildReceipt, type ReceiptUsage } from '../lib/run-receipt';
+import { cleanAssistantText, minContextWindow, prepareAgentHistory } from '../lib/agent-turn';
 
 const router = Router();
 const mixinMemoryRepository = new PrismaMemoryRepository(prisma as unknown as PrismaMemoryClient);
@@ -53,16 +69,6 @@ function normalizeIncognitoPreference(
   };
 }
 
-function filterActiveModels(
-  models: ModelCapability[],
-  activeByProvider: Map<string, string[]>
-): ModelCapability[] {
-  return models.filter((model) => {
-    const active = activeByProvider.get(model.provider);
-    return !active || active.length === 0 || active.includes(model.modelId);
-  });
-}
-
 function titleFrom(messages: Message[]): string {
   return messages.find((message) => message.role === 'user')?.content.slice(0, 50) || 'Mezcla';
 }
@@ -70,7 +76,7 @@ function titleFrom(messages: Message[]): string {
 function maybeExtractMixinMemories({
   messages,
   provider,
-  credential,
+  apiKey,
   modelId,
   userId,
   conversationId,
@@ -80,7 +86,7 @@ function maybeExtractMixinMemories({
 }: {
   messages: Message[];
   provider: ProviderPlugin;
-  credential: RuntimeProviderCredential;
+  apiKey: string;
   modelId: string;
   userId: string;
   conversationId?: string;
@@ -94,7 +100,7 @@ function maybeExtractMixinMemories({
     const extracted = await extractMemoriesFromExchange({
       provider,
       modelId,
-      apiKey: credential.apiKey,
+      apiKey,
       userId,
       conversationId,
       messages,
@@ -150,48 +156,38 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
       if (!existing) return sendSSEError(res, 'Conversation not found');
     }
 
-    const [providerConfigs, activeConfigs] = await Promise.all([
-      prisma.providerConfig.findMany({ where: { userId, isActive: true } }),
-      prisma.activeModelsConfig.findMany({
-        where: { userId },
-        select: { providerId: true, modelIds: true },
-      }),
-    ]);
-
-    const credentials = new Map<string, RuntimeProviderCredential>();
-    await Promise.all(
-      providerConfigs.map(async (config) => {
-        try {
-          credentials.set(config.providerId, await resolveProviderCredential(config, prisma));
-        } catch (err) {
-          req.log.warn(
-            { err, providerId: config.providerId },
-            'Mixin: provider credential unavailable'
-          );
-        }
-      })
+    // The user's own keys: connected AND enabled providers only (an
+    // «Inactivo» provider never runs).
+    const credentials = await loadOwnCredentials(userId, (providerId, err) =>
+      req.log.warn({ err, providerId }, 'Mixin: provider credential unavailable')
     );
 
-    const activeByProvider = new Map(
-      activeConfigs.map((config) => [config.providerId, config.modelIds])
+    // The user's usable models (lib/model-availability), narrowed to those
+    // whose adapter resolves with the stored credential.
+    const scope = await loadUserModelScope(userId);
+    const ownModels = availableCapabilities(
+      scope,
+      (model) =>
+        ownRunnable(credentials, model) &&
+        isUseCaseEligible(model.provider, model.modelId, 'single')
     );
-    const eligibleModels = filterActiveModels(
-      findCapableModels(['text'], []).filter((model) => {
-        const credential = credentials.get(model.provider);
-        return Boolean(
-          credential &&
-          getProvider(model.provider, credential.options) &&
-          isUseCaseEligible(model.provider, model.modelId, 'single')
-        );
-      }),
-      activeByProvider
-    );
-    const mixinModels = selectMixinModels(eligibleModels);
+    const eligibleModels = ownModels;
+    const autoModels = ownModels;
+    // The models the user sat at the mesa (Mezcla), else the automatic group.
+    const seated = seatedMixinModels(preferences);
+    // Each seat is its own instance: the same model may sit several times,
+    // told apart by its seat id (lib/seats.ts). Hand-picked seats may use
+    // any usable model; the automatic group only what Auto may use.
+    const mixinModels = withSeatIds(selectMixinModels(eligibleModels, seated, autoModels));
+    // Who runs each seat: the user's key for its provider.
+    const runners = await resolveSeatRunners(userId, mixinModels, credentials);
+    const runnerOf = (m: { provider: string; modelId: string }): SeatRunner | undefined =>
+      runners.get(runnerKey(m));
 
     if (mixinModels.length === 0) {
       return sendSSEError(
         res,
-        'No hay modelos de chat activos disponibles para Mezcla. Revisá tus proveedores y modelos activos en Settings.'
+        'No hay modelos de chat activos disponibles para Mezcla. Revisa tus proveedores y modelos activos en Settings.'
       );
     }
 
@@ -241,8 +237,8 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
         emit({
           type: 'mixin.start',
           modelCount: mixinModels.length,
-          totalEligibleCount: eligibleModels.length,
-          capped: eligibleModels.length > mixinModels.length,
+          totalEligibleCount: (seated ? eligibleModels : autoModels).length,
+          capped: !seated && autoModels.length > mixinModels.length,
         });
         emit(
           incognito
@@ -257,12 +253,51 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
           preferences,
           logger: req.log,
         });
-        const generationMessages = withTemporalContext(
-          messages,
-          preferences,
-          recalledMemories,
-          new Date()
+        // Tools + system prompt through the agent seams (apps/api/src/tools).
+        // Members may call tools; the synthesis step only merges answers, so it
+        // gets neither tools nor tool guidance.
+        const toolkit = await buildChatToolsAsync(
+          createToolContext({
+            userId,
+            mode: 'mixin',
+            conversationId: targetConversationId,
+            abortSignal: session.abort.signal,
+            preferences,
+            emit: (event) => emit({ type: 'tool.event', ...event }),
+            logger: req.log,
+          })
         );
+        const memberTools = Object.keys(toolkit.tools).length > 0 ? toolkit.tools : undefined;
+        const toolNames = Object.keys(toolkit.tools);
+        // Agent core: compact long histories against the smallest context
+        // window among the members; the lead model writes the summary.
+        const lead = mixinModels[0]!;
+        const leadRunner = runnerOf(lead);
+        const history = await prepareAgentHistory({
+          prisma,
+          userId,
+          conversationId: targetConversationId,
+          incognito,
+          messages,
+          contextWindow: minContextWindow(mixinModels),
+          summarizer: leadRunner
+            ? { provider: leadRunner.provider, modelId: lead.modelId, apiKey: leadRunner.apiKey }
+            : undefined,
+          signal: session.abort.signal,
+          logger: req.log,
+          onCompacted: (event) => emit(event as unknown as Record<string, unknown>),
+        });
+        const promptInput = {
+          mode: 'mixin' as const,
+          ...promptLocale(preferences),
+          memories: recalledMemories,
+          historySummary: history.historySummary,
+        };
+        const generationMessages = withSystemContext(history.messages, {
+          ...promptInput,
+          toolGuidance: toolkit.guidance,
+        });
+        const synthesisBaseMessages = withSystemContext(history.messages, promptInput);
         // Route images by capability: vision members get `generationMessages`
         // as-is; text-only members get a variant with image parts stripped (some
         // providers throw on them) plus a notice so they don't claim "no image".
@@ -270,41 +305,59 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
           (att) => att.type === 'image'
         ).length;
         const textOnlyMessages = stripImagesForTextOnly(generationMessages, imageCount);
+        const synthesisTextOnly = stripImagesForTextOnly(synthesisBaseMessages, imageCount);
         const startTime = Date.now();
         let totalInputTokens = 0;
         let totalOutputTokens = 0;
-        const accountUsage = async (source: UsageSource) => {
+        // Every model call of the run, for its receipt (Recibo).
+        const usages: ReceiptUsage[] = [];
+        // One usage row per call, one receipt row per SEAT.
+        const accountUsage = async (
+          seat: { provider: string; modelId: string; seatId: string },
+          response: Parameters<typeof seatUsage>[0]
+        ) => {
+          const source = seatUsage(response);
           totalInputTokens += source.inputTokens ?? 0;
           totalOutputTokens += source.outputTokens ?? 0;
+          usages.push(seatReceiptUsage(source, { seatId: seat.seatId }));
           await recordUsageEvent(userId, 'mixin', source, req.log);
         };
 
         const settled = await Promise.all(
           mixinModels.map(async (model) => {
-            const credential = credentials.get(model.provider)!;
-            const provider = getProvider(model.provider, credential.options);
-            if (!provider) return null;
+            const runner = runnerOf(model);
+            if (!runner) return null;
             try {
               const canSeeImages = imageCount > 0 && model.modalities.includes('image');
-              const response = await provider.chat(
+              const response = await runner.provider.chat(
                 {
                   messages: canSeeImages ? generationMessages : textOnlyMessages,
                   model: model.modelId,
                 },
-                credential.apiKey,
-                session.abort.signal
+                runner.apiKey,
+                session.abort.signal,
+                memberTools
               );
-              await accountUsage({
-                provider: response.provider,
-                model: response.model,
-                inputTokens: response.inputTokens,
-                outputTokens: response.outputTokens,
-                latencyMs: response.latencyMs,
-              });
-              return { model, provider, credential, response };
+              await accountUsage(model, response);
+              const content = cleanAssistantText(response.content, toolNames);
+              // Each seat's own answer lands in the frame as it arrives.
+              emit({ type: 'mixin.member', ...mixinMember(model, content, model.seatId) });
+              return {
+                model,
+                runner,
+                response: { ...response, content },
+              };
             } catch (err) {
-              req.log.warn({ err, modelId: model.modelId }, 'Mixin: independent response failed');
-              emit({ type: 'mixin.member.error', modelId: model.modelId });
+              req.log.warn(
+                { err, modelId: model.modelId, seat: model.seatId },
+                'Mixin: independent response failed'
+              );
+              emit({
+                type: 'mixin.member.error',
+                modelId: model.seatId,
+                model: model.modelId,
+                provider: model.provider,
+              });
               return null;
             }
           })
@@ -313,9 +366,8 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
           (
             result
           ): result is {
-            model: ModelCapability;
-            provider: ProviderPlugin;
-            credential: RuntimeProviderCredential;
+            model: ModelCapability & { seatId: string };
+            runner: SeatRunner;
             response: Awaited<ReturnType<ProviderPlugin['chat']>>;
           } => result !== null
         );
@@ -330,44 +382,50 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
           return;
         }
 
-        const synthesizer = successes[0]!;
+        // Every model's own answer, in the frame's order, for a reload.
+        const members = mixinModels.map((model, i) =>
+          mixinMember(model, settled[i] ? settled[i]!.response.content : null, model.seatId)
+        );
+        // The highest-ranked seat that answered writes the synthesis.
+        const writers = [successes[0]!];
+        let synthesizer = writers[0]!;
         let finalAnswer = unwrapWholeAnswerFence(synthesizer.response.content);
-        const synthSeesImages = imageCount > 0 && synthesizer.model.modalities.includes('image');
-        try {
-          const synthesis = await synthesizer.provider.chat(
-            {
-              messages: [
-                ...(synthSeesImages ? generationMessages : textOnlyMessages),
-                {
-                  role: 'user',
-                  content: buildMixinSynthesisPrompt(
-                    successes.map(({ model, response }) => ({
-                      provider: model.provider,
-                      modelId: model.modelId,
-                      content: response.content,
-                    }))
-                  ),
-                },
-              ],
-              model: synthesizer.model.modelId,
-            },
-            synthesizer.credential.apiKey,
-            session.abort.signal
-          );
-          await accountUsage({
-            provider: synthesis.provider,
-            model: synthesis.model,
-            inputTokens: synthesis.inputTokens,
-            outputTokens: synthesis.outputTokens,
-            latencyMs: synthesis.latencyMs,
-          });
-          finalAnswer = unwrapWholeAnswerFence(synthesis.content) || finalAnswer;
-        } catch (err) {
-          req.log.warn(
-            { err, modelId: synthesizer.model.modelId },
-            'Mixin: synthesis failed, using lead response'
-          );
+        const synthesisPrompt = buildMixinSynthesisPrompt(
+          successes.map(({ model, response }) => ({
+            provider: model.provider,
+            modelId: model.seatId,
+            content: response.content,
+          }))
+        );
+        for (const writer of writers) {
+          const synthSeesImages = imageCount > 0 && writer.model.modalities.includes('image');
+          try {
+            const synthesis = await writer.runner.provider.chat(
+              {
+                messages: [
+                  ...(synthSeesImages ? synthesisBaseMessages : synthesisTextOnly),
+                  { role: 'user', content: synthesisPrompt },
+                ],
+                model: writer.model.modelId,
+              },
+              writer.runner.apiKey,
+              session.abort.signal
+            );
+            await accountUsage(writer.model, synthesis);
+            synthesizer = writer;
+            finalAnswer =
+              unwrapWholeAnswerFence(synthesis.content) ||
+              unwrapWholeAnswerFence(writer.response.content);
+            break;
+          } catch (err) {
+            req.log.warn(
+              { err, modelId: writer.model.modelId },
+              'Mixin: synthesis failed, using lead response'
+            );
+            break;
+          }
         }
+        finalAnswer = cleanAssistantText(finalAnswer, toolNames);
         if (!finalAnswer.trim()) finalAnswer = 'No se pudo generar una respuesta.';
 
         for (const token of finalAnswer.split(/(\s+)/)) {
@@ -376,6 +434,7 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
         }
 
         const latencyMs = Date.now() - startTime;
+        const receipt = buildReceipt(usages, latencyMs);
         if (!incognito && targetConversationId) {
           await prisma.message.create({
             data: {
@@ -384,18 +443,20 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
               content: finalAnswer,
               providerId: 'mixin',
               modelId: synthesizer.model.modelId,
+              mixinMembers: members as unknown as object,
               inputTokens: totalInputTokens || null,
               outputTokens: totalOutputTokens || null,
               tokensUsed: totalInputTokens + totalOutputTokens || null,
               latencyMs,
+              receipt: receipt as object,
             },
           });
 
           if (isNewConversation && finalAnswer.trim()) {
             const title = await generateConversationTitle(
-              synthesizer.provider,
+              synthesizer.runner.provider,
               synthesizer.model.modelId,
-              synthesizer.credential.apiKey,
+              synthesizer.runner.apiKey,
               lastUserMessage?.content ?? '',
               finalAnswer,
               session.abort.signal
@@ -410,6 +471,7 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
           }
         }
 
+        emit({ type: 'run.receipt', receipt });
         emit({ type: 'mixin.done', modelCount: successes.length });
         emit(
           incognito
@@ -420,8 +482,8 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
 
         maybeExtractMixinMemories({
           messages,
-          provider: synthesizer.provider,
-          credential: synthesizer.credential,
+          provider: synthesizer.runner.provider,
+          apiKey: synthesizer.runner.apiKey,
           modelId: synthesizer.model.modelId,
           userId,
           conversationId: targetConversationId,
@@ -438,7 +500,8 @@ async function handleMixinRequest(req: AuthenticatedRequest, res: Response): Pro
         });
         streamHub.finish(session, 'error');
       }
-    })();
+      // Never leave the session running without a terminal event.
+    })().finally(() => streamHub.settle(session));
   } catch (err) {
     req.log.error({ err }, 'Mixin: fatal error');
     if (!res.writableEnded)
