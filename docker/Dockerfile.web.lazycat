@@ -2,10 +2,9 @@
 # Dockerfile.web.lazycat — Lazycat build variant for the React frontend
 # ============================================================================
 
-FROM docker.1ms.run/library/node:24-slim AS builder
+FROM node:24-slim AS builder
 
-RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g; s|security.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
-    && apt-get update \
+RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         openssl \
         ca-certificates \
@@ -14,7 +13,7 @@ RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g; s|security.debian.org|mirrors
         g++ \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm config set registry https://registry.npmmirror.com && npm install -g pnpm@9.0.0
+RUN npm install -g pnpm@9.0.0
 
 WORKDIR /app
 
@@ -53,10 +52,9 @@ ENV VITE_LAZYCAT_AUTH_ENABLED=${VITE_LAZYCAT_AUTH_ENABLED}
 
 RUN pnpm turbo run build --filter @chat/web
 
-FROM docker.1ms.run/library/nginx:alpine AS production
+FROM nginx:alpine AS production
 
-RUN sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|g' /etc/apk/repositories \
-    && apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates
 
 RUN rm -rf /usr/share/nginx/html/*
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
