@@ -34,7 +34,10 @@ export async function verifyGoogleIdentity(
       const info = await client.getTokenInfo(input.accessToken);
       const aud = (info as { aud?: string; azp?: string }).aud;
       if (aud !== clientId) return null;
-      if (!info.sub || !info.email || info.email_verified !== true) return null;
+      // Google's tokeninfo endpoint answers email_verified as the STRING "true"
+      // (the ID token carries a boolean); accept both, nothing else.
+      const verified = (info as { email_verified?: unknown }).email_verified;
+      if (!info.sub || !info.email || (verified !== true && verified !== 'true')) return null;
       let name: string | undefined;
       try {
         const res = await fetchImpl('https://openidconnect.googleapis.com/v1/userinfo', {

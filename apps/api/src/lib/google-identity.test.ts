@@ -21,6 +21,17 @@ describe('verifyGoogleIdentity (own «Continuar con Google» button)', () => {
     expect(id).toEqual({ sub: 'g1', email: 'ana@example.com', email_verified: true, name: 'Ana' });
   });
 
+  it('accepts Google tokeninfo as it really answers: email_verified is the STRING "true"', async () => {
+    vi.spyOn(OAuth2Client.prototype, 'getTokenInfo').mockResolvedValue({
+      aud: 'our-client',
+      sub: 'g1',
+      email: 'ana@example.com',
+      email_verified: 'true',
+    } as never);
+    const id = await verifyGoogleIdentity({ accessToken: 't' }, 'our-client', okUserinfo);
+    expect(id).toEqual({ sub: 'g1', email: 'ana@example.com', email_verified: true, name: 'Ana' });
+  });
+
   it('refuses a token minted for another app (token substitution)', async () => {
     vi.spyOn(OAuth2Client.prototype, 'getTokenInfo').mockResolvedValue({
       aud: 'someone-else',
@@ -38,6 +49,13 @@ describe('verifyGoogleIdentity (own «Continuar con Google» button)', () => {
       sub: 'g1',
       email: 'ana@example.com',
       email_verified: false,
+    } as never);
+    expect(await verifyGoogleIdentity({ accessToken: 't' }, 'our-client', okUserinfo)).toBeNull();
+    spy.mockResolvedValueOnce({
+      aud: 'our-client',
+      sub: 'g1',
+      email: 'ana@example.com',
+      email_verified: 'false',
     } as never);
     expect(await verifyGoogleIdentity({ accessToken: 't' }, 'our-client', okUserinfo)).toBeNull();
     spy.mockRejectedValueOnce(new Error('invalid_token'));
