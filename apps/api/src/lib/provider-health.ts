@@ -1,6 +1,33 @@
 import { prisma } from './db';
 import { getProvider } from './provider-registry';
 import { resolveProviderCredential } from './provider-credentials';
+import { getModel } from '@chat/router';
+import { isActiveInSelection, loadUserModelScope, providerChatModels } from './model-availability';
+
+/**
+ * The model the liveness probe talks to: one the user can actually use
+ * (an active chat model of that provider), the cheapest known first. The
+ * probe used to take the catalogue's first entry — for OpenRouter or OpenAI
+ * often an image, embedding or unreleased model — so a perfectly good key
+ * showed as failing (a red «Conectado»). Null when the user has no usable
+ * model there.
+ */
+export function pickProbeModel(
+  modelIds: readonly string[],
+  costOf: (modelId: string) => number | undefined
+): string | null {
+  if (modelIds.length === 0) return null;
+  let best = modelIds[0]!;
+  let bestCost = costOf(best) ?? Number.POSITIVE_INFINITY;
+  for (const id of modelIds.slice(1)) {
+    const cost = costOf(id) ?? Number.POSITIVE_INFINITY;
+    if (cost < bestCost) {
+      best = id;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
 
 /** Health status for a single provider. `checkedAt` is epoch ms. */
 export interface ProviderHealth {
@@ -74,13 +101,16 @@ const realChecker: HealthChecker = async (userId, providerId) => {
     const provider = getProvider(providerId, credential.options);
     if (!provider) return { ok: false, error: 'Provider not available' };
 
-    await provider.chat(
-      {
-        messages: [{ role: 'user', content: 'Hi' }],
-        model: provider.getCapabilities()[0]?.modelId ?? '',
-      },
-      credential.apiKey
-    );
+    const scope = await loadUserModelScope(userId);
+    const usable = providerChatModels(providerId)
+      .map((m) => m.id)
+      .filter((id) => isActiveInSelection(scope.activeByProvider, providerId, id));
+    const model =
+      pickProbeModel(usable, (id) => getModel(providerId, id)?.cost?.input) ??
+      provider.getCapabilities()[0]?.modelId ??
+      '';
+
+    await provider.chat({ messages: [{ role: 'user', content: 'Hi' }], model }, credential.apiKey);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Health check failed' };

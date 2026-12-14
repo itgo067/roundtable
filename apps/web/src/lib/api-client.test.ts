@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiGet, apiStream, searchConversations } from './api-client';
+import { ApiError, apiGet, apiStream, cacheScopeOf, searchConversations } from './api-client';
 import { storage } from './storage';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -144,5 +144,74 @@ describe('api-client — conversation search', () => {
     await searchConversations('mitochondria');
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/conversations/search?q=mitochondria');
+  });
+});
+
+describe('api-client — a mutation invalidates its whole resource', () => {
+  it('PATCH /providers/x and PUT /providers/active-models/x make /providers/connected stale', () => {
+    expect(cacheScopeOf('/providers/deepseek')).toBe('/providers');
+    expect(cacheScopeOf('/providers/active-models/anthropic')).toBe('/providers');
+    expect('/providers/connected'.startsWith(cacheScopeOf('/providers/deepseek'))).toBe(true);
+  });
+
+  it('keeps unrelated resources cached', () => {
+    expect(cacheScopeOf('/council/config')).toBe('/council');
+    expect('/providers/connected'.startsWith(cacheScopeOf('/council/config'))).toBe(false);
+    expect(cacheScopeOf('/memory?x=1')).toBe('/memory');
+  });
+});
+
+describe('api-client — suspended account', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    storage.remove('token');
+  });
+
+  it('keeps the error code and body, signs out and goes to /login?suspended=1', async () => {
+    storage.set('token', 'tok');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse({ error: 'Tu cuenta está suspendida.', code: 'ACCOUNT_SUSPENDED' }, 403)
+        )
+    );
+    const go = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        pathname: '/',
+        set href(v: string) {
+          go(v);
+        },
+      },
+    });
+    try {
+      const err = (await apiGet('/conversations').catch((e: unknown) => e)) as ApiError;
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.status).toBe(403);
+      expect(err.code).toBe('ACCOUNT_SUSPENDED');
+      expect(err.message).toBe('Tu cuenta está suspendida.');
+      expect(err.body).toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
+      expect(storage.get('token')).toBeNull();
+      expect(go).toHaveBeenCalledWith('/login?suspended=1');
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original });
+    }
+  });
+
+  it('a plain 403 keeps the session', async () => {
+    storage.set('token', 'tok');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(jsonResponse({ error: 'Forbidden' }, 403))
+    );
+    const err = (await apiGet('/admin/x').catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBe(403);
+    expect(err.code).toBeUndefined();
+    expect(storage.get('token')).toBe('tok');
   });
 });

@@ -1,7 +1,8 @@
 /**
  * Cross-hook event for "incognito mode toggled".
  *
- * Emitted by ChatPage (and the new IncognitoTopBar) on every transition.
+ * Emitted by ChatPage on every transition (the «+» menu switch or the
+ * composer's «Incógnito ×» chip).
  * Subscribed by ConversationList so the sidebar can dim its conversation
  * list and render a notice without going through prop drilling.
  *

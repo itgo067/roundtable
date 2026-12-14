@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { getAdminEmails } from './env';
+import { getAdminEmails, placeholderSecrets } from './env';
 
 const OLD_ENV = process.env;
 
@@ -56,5 +56,31 @@ describe('getAdminEmails', () => {
     expect(result.size).toBe(2);
     expect(result.has('admin@example.com')).toBe(true);
     expect(result.has('another@test.com')).toBe(true);
+  });
+});
+
+describe('placeholderSecrets', () => {
+  const example = {
+    JWT_SECRET: 'change-this-to-a-secure-random-string-min-32-chars',
+    ENCRYPTION_SECRET: 'another-secure-random-string-min-32-chars',
+    ENCRYPTION_SALT: 'change-this-to-a-secure-random-salt-min-16-chars',
+  };
+  it('flags the .env.example values in production', () => {
+    expect(placeholderSecrets({ ...example, NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toEqual(
+      ['JWT_SECRET', 'ENCRYPTION_SECRET', 'ENCRYPTION_SALT']
+    );
+  });
+  it('ignores dev / test and real secrets', () => {
+    expect(
+      placeholderSecrets({ ...example, NODE_ENV: 'development' } as NodeJS.ProcessEnv)
+    ).toEqual([]);
+    expect(
+      placeholderSecrets({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'a'.repeat(64),
+        ENCRYPTION_SECRET: 'b'.repeat(64),
+        ENCRYPTION_SALT: 'c'.repeat(32),
+      } as NodeJS.ProcessEnv)
+    ).toEqual([]);
   });
 });

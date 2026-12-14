@@ -25,6 +25,8 @@ interface SearXngRawResult {
 interface SearXngRawResponse {
   query?: string;
   results?: SearXngRawResult[];
+  /** [engine, reason] pairs SearXNG could not reach (CAPTCHA, 429, timeout). */
+  unresponsive_engines?: Array<[string, string]>;
 }
 
 const TIMEOUT_MS = 8000;
@@ -47,6 +49,20 @@ const SEARXNG_REQUEST_HEADERS = {
  * whether to surface it to the model as a soft-failure result.
  */
 export async function webSearch(
+  query: string,
+  opts: { limit?: number; retryDelayMs?: number } = {}
+): Promise<WebSearchResponse> {
+  const first = await webSearchOnce(query, opts);
+  // Every engine refused at once (cold start, a CAPTCHA wave): one quiet retry
+  // usually lands on engines that recovered.
+  if (first.error && /busy/i.test(first.error)) {
+    await new Promise((r) => setTimeout(r, opts.retryDelayMs ?? 1500));
+    return webSearchOnce(query, opts);
+  }
+  return first;
+}
+
+async function webSearchOnce(
   query: string,
   opts: { limit?: number } = {}
 ): Promise<WebSearchResponse> {
@@ -93,6 +109,16 @@ export async function webSearch(
         url: r.url,
         snippet: (r.content ?? '').slice(0, 500),
       }));
+    // Zero results because the upstream engines refused (rate limit, CAPTCHA)
+    // is an outage, not «nothing exists»: say so, so the model stops retrying.
+    if (results.length === 0 && (raw.unresponsive_engines?.length ?? 0) > 0) {
+      return {
+        query,
+        results,
+        took_ms: Date.now() - start,
+        error: 'Search engines are busy right now (rate limited). Do not retry this turn.',
+      };
+    }
     return { query, results, took_ms: Date.now() - start };
   } catch (err) {
     logger.warn({ tool: 'web_search', query, err: String(err) }, 'web_search: network/timeout');

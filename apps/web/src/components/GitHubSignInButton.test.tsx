@@ -145,43 +145,30 @@ describe('GitHubSignInButton', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 
-  // ─── T3: OAuth hover scale ──────────────────────────────────────────────────
+  // ─── T3: system OAuth button ─────────────────────────────────────────────
 
-  describe('T3 — OAuth hover scale classes', () => {
-    it('3.1 button has hover:scale-[1.02] class', () => {
+  describe('T3 — system OAuth button', () => {
+    it('3.1 is a full-width system OAuth button with an accessible name', () => {
       setGitHubEnabled('true');
       render(
         <MemoryRouter>
           <GitHubSignInButton />
         </MemoryRouter>
       );
-      const button = screen.getByTestId('github-signin-button');
-      expect(button.className).toContain('hover:scale-[1.02]');
+      const button = screen.getByRole('button', { name: 'Continue with GitHub' });
+      expect(button).toHaveClass('oauth-btn');
+      expect(button).toHaveAttribute('type', 'button');
     });
 
-    it('3.2 button has active:scale-[0.98] class', () => {
+    it('3.2 hides the GitHub glyph from assistive tech', () => {
       setGitHubEnabled('true');
       render(
         <MemoryRouter>
           <GitHubSignInButton />
         </MemoryRouter>
       );
-      const button = screen.getByTestId('github-signin-button');
-      expect(button.className).toContain('active:scale-[0.98]');
-    });
-
-    it('3.3 button has a transition class (transition-all or transition-transform)', () => {
-      setGitHubEnabled('true');
-      render(
-        <MemoryRouter>
-          <GitHubSignInButton />
-        </MemoryRouter>
-      );
-      const button = screen.getByTestId('github-signin-button');
-      expect(
-        button.className.includes('transition-all') ||
-          button.className.includes('transition-transform')
-      ).toBe(true);
+      const svg = screen.getByTestId('github-signin-button').querySelector('svg');
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
     });
   });
 

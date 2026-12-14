@@ -41,3 +41,22 @@ await i18n.changeLanguage('en');
 afterEach(() => {
   cleanup();
 });
+
+// React Flow (Imagine's factory graph) measures nodes with ResizeObserver
+// and pans with DOMMatrixReadOnly, which jsdom lacks.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+if (typeof globalThis.DOMMatrixReadOnly === 'undefined') {
+  globalThis.DOMMatrixReadOnly = class {
+    m22 = 1;
+    constructor(transform?: string) {
+      const scale = /scale\(([\d.]+)\)/.exec(transform ?? '')?.[1];
+      if (scale) this.m22 = Number(scale);
+    }
+  } as unknown as typeof DOMMatrixReadOnly;
+}

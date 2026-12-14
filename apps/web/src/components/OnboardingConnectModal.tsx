@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useProviders } from '../hooks/useProviders';
 import { useSettings } from '../hooks/useSettings';
+import { Icon } from './ui/Icon';
+import { EyeIcon } from './auth/EyeIcon';
 
 interface OnboardingConnectModalProps {
   /** Whether the modal is visible. */
@@ -86,72 +88,55 @@ export function OnboardingConnectModal({ open, onClose }: OnboardingConnectModal
       role="dialog"
       aria-modal="true"
       aria-label={t('onboarding.connect.aria')}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+      className="dialog-scrim"
       onClick={() => {
         if (!submitting) onClose();
       }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)',
-        }}
-      >
-        {/* Header */}
-        <div style={{ padding: '20px 20px 12px', borderBottom: '1px solid var(--border)' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)' }}>
-            {t('onboarding.connect.title')}
-          </h2>
-          <p className="mt-1" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-            {t('onboarding.connect.body')}
-          </p>
+      <div onClick={(e) => e.stopPropagation()} className="dialog">
+        <div className="dialog__head" style={{ display: 'block' }}>
+          <h2 className="dialog__title">{t('onboarding.connect.title')}</h2>
+          <p className="dialog__desc">{t('onboarding.connect.body')}</p>
         </div>
 
-        {/* Body */}
-        <div style={{ padding: 20, maxHeight: 480, overflowY: 'auto' }}>
+        <div className="dialog__body">
           {/* Provider picker */}
-          <p className="mb-2" style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-2)' }}>
-            {t('onboarding.connect.providerLabel')}
-          </p>
+          <p className="field__label mb-2">{t('onboarding.connect.providerLabel')}</p>
           {providersLoading && (
-            <p style={{ fontSize: 13, color: 'var(--text-3)' }}>
+            <p role="status" className="field__hint">
               {t('onboarding.connect.loading')}
             </p>
           )}
           {providersError && !providersLoading && (
-            <div
-              role="alert"
-              style={{
-                padding: '10px 12px',
-                borderRadius: 'var(--r-sm)',
-                border: '1px solid rgba(208,119,160,0.3)',
-                backgroundColor: 'rgba(208,119,160,0.06)',
-                color: 'var(--m-rose)',
-                fontSize: 13,
-              }}
-            >
-              {providersError}.{' '}
-              <Trans
-                i18nKey="onboarding.connect.errorSuffix"
-                components={{
-                  link: (
-                    <a href="/settings" className="underline" style={{ color: 'var(--accent)' }} />
-                  ),
-                }}
-              />
+            <div role="alert" className="notice" data-tone="danger">
+              <p>
+                {providersError}.{' '}
+                <Trans
+                  i18nKey="onboarding.connect.errorSuffix"
+                  components={{
+                    link: (
+                      <a
+                        href="/settings"
+                        className="underline underline-offset-2 font-medium"
+                        style={{ color: 'var(--accent-text)' }}
+                      />
+                    ),
+                  }}
+                />
+              </p>
             </div>
           )}
           {!providersLoading && !providersError && popularProviders.length === 0 && (
-            <p style={{ fontSize: 13, color: 'var(--text-3)' }}>
+            <p className="field__hint">
               <Trans
                 i18nKey="onboarding.connect.empty"
                 components={{
                   link: (
-                    <a href="/settings" className="underline" style={{ color: 'var(--accent)' }} />
+                    <a
+                      href="/settings"
+                      className="underline underline-offset-2 font-medium"
+                      style={{ color: 'var(--accent-text)' }}
+                    />
                   ),
                 }}
               />
@@ -170,16 +155,8 @@ export function OnboardingConnectModal({ open, onClose }: OnboardingConnectModal
                       setError(null);
                     }}
                     aria-pressed={isSel}
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 500,
-                      padding: '6px 12px',
-                      borderRadius: 'var(--r-pill)',
-                      border: isSel ? '1px solid var(--accent-line)' : '1px solid var(--border)',
-                      backgroundColor: isSel ? 'var(--accent-quiet)' : 'transparent',
-                      color: isSel ? 'var(--accent-text)' : 'var(--text-2)',
-                      cursor: 'pointer',
-                    }}
+                    className="segmented__option"
+                    style={{ border: '1px solid var(--border)' }}
                   >
                     {p.name}
                   </button>
@@ -189,124 +166,56 @@ export function OnboardingConnectModal({ open, onClose }: OnboardingConnectModal
           )}
 
           {/* API key input */}
-          <p className="mb-2" style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-2)' }}>
-            {t('onboarding.connect.apiKeyLabel')}
-            {selectedProvider
-              ? ` ${t('onboarding.connect.apiKeyOf', { name: selectedProvider.name })}`
-              : ''}
-          </p>
-          <div className="relative">
-            <input
-              data-testid="api-key-input"
-              type={showKey ? 'text' : 'password'}
-              value={apiKey}
-              onChange={(e) => {
-                setApiKey(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="sk-…"
-              autoComplete="off"
-              spellCheck={false}
-              className="w-full pr-10 pl-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-surface)]"
-              style={{
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-1)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--r-sm)',
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((s) => !s)}
-              aria-label={
-                showKey ? t('onboarding.connect.hideKey') : t('onboarding.connect.showKey')
-              }
-              className="absolute top-1/2 right-2 -translate-y-1/2 p-1"
-              style={{
-                color: 'var(--text-3)',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              {showKey ? (
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.8}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 3l18 18M10.585 10.585a2 2 0 002.828 2.828M9.878 5.086A10.003 10.003 0 0112 5c7 0 10 7 10 7a13.16 13.16 0 01-1.67 2.68M6.61 6.61A13.526 13.526 0 003 12s3 7 10 7a9.74 9.74 0 005.39-1.61"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.8}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z"
-                  />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              )}
-            </button>
+          <div className="field">
+            <label htmlFor="onboarding-connect-key" className="field__label">
+              {t('onboarding.connect.apiKeyLabel')}
+              {selectedProvider
+                ? ` ${t('onboarding.connect.apiKeyOf', { name: selectedProvider.name })}`
+                : ''}
+            </label>
+            <div className="input-wrap">
+              <input
+                id="onboarding-connect-key"
+                data-testid="api-key-input"
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="sk-…"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={error ? true : undefined}
+                className="input"
+                style={{ fontFamily: 'var(--font-mono)' }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((s) => !s)}
+                aria-label={
+                  showKey ? t('onboarding.connect.hideKey') : t('onboarding.connect.showKey')
+                }
+                className="icon-btn input-wrap__btn"
+              >
+                {showKey ? <Icon name="eye-off" size={16} /> : <EyeIcon />}
+              </button>
+            </div>
           </div>
 
-          {/* Error inline */}
           {error && (
-            <p
-              data-testid="onboarding-connect-error"
-              role="alert"
-              className="mt-3"
-              style={{
-                fontSize: 13,
-                color: 'var(--m-rose)',
-                padding: '8px 10px',
-                borderRadius: 'var(--r-sm)',
-                backgroundColor: 'rgba(208,119,160,0.06)',
-                border: '1px solid rgba(208,119,160,0.3)',
-              }}
-            >
+            <p data-testid="onboarding-connect-error" role="alert" className="field__error mt-2">
               {error}
             </p>
           )}
         </div>
 
-        {/* Footer */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            justifyContent: 'flex-end',
-            padding: '12px 20px',
-            borderTop: '1px solid var(--border)',
-            backgroundColor: 'var(--bg-app)',
-          }}
-        >
+        <div className="dialog__foot">
           <button
             type="button"
             onClick={onClose}
             disabled={submittingBlocked}
-            style={{
-              fontSize: 13,
-              fontWeight: 500,
-              padding: '8px 14px',
-              borderRadius: 'var(--r-sm)',
-              border: '1px solid var(--border)',
-              backgroundColor: 'transparent',
-              color: 'var(--text-2)',
-              cursor: submittingBlocked ? 'default' : 'pointer',
-            }}
+            className="btn-ghost"
           >
             {t('onboarding.connect.cancel')}
           </button>
@@ -315,17 +224,7 @@ export function OnboardingConnectModal({ open, onClose }: OnboardingConnectModal
             onClick={handleSubmit}
             disabled={submittingBlocked}
             data-testid="onboarding-connect-submit"
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              padding: '8px 14px',
-              borderRadius: 'var(--r-sm)',
-              border: 'none',
-              backgroundColor: 'var(--accent)',
-              color: '#fff',
-              opacity: submittingBlocked ? 0.7 : 1,
-              cursor: submittingBlocked ? 'default' : 'pointer',
-            }}
+            className="btn-primary"
           >
             {submittingBlocked
               ? t('onboarding.connect.submitLoading')

@@ -25,18 +25,18 @@ describe('IncognitoExplainerModal (Capability 2)', () => {
     expect(container.querySelector('dialog')).toBeNull();
   });
 
-  it('opens a <dialog> element with the title and 4 paragraphs', () => {
+  it('opens a <dialog> element with the title and the explanatory paragraphs', () => {
     render(<IncognitoExplainerModal open={true} onClose={vi.fn()} />);
     const dialog = document.querySelector('dialog');
     expect(dialog).toBeInTheDocument();
     expect(dialog?.hasAttribute('open')).toBe(true);
     // Title is in an h2 inside the dialog
     expect(screen.getByText(/about incognito mode/i)).toBeInTheDocument();
-    // 3 explanatory paragraphs (p1, p2, p3) + 1 recording paragraph =
-    // at least 4 <p> inside the dialog. The component may add a wrapper
-    // <p> for the "we do not use this data..." line, giving 4 minimum.
-    const ps = dialog!.querySelectorAll('p');
-    expect(ps.length).toBeGreaterThanOrEqual(4);
+    // 3 explanatory paragraphs (p1, p2, p3), each with real text (the old
+    // empty 4th placeholder paragraph was removed).
+    const ps = Array.from(dialog!.querySelectorAll('p'));
+    expect(ps.length).toBeGreaterThanOrEqual(3);
+    expect(ps.every((p) => (p.textContent ?? '').trim().length > 0)).toBe(true);
   });
 
   it('has a close button labelled "Close"', () => {
@@ -69,7 +69,7 @@ describe('IncognitoExplainerModal (Capability 2)', () => {
     });
   });
 
-  it('prefers-reduced-motion: transition-duration is 0s', () => {
+  it('prefers-reduced-motion: the frame does not animate', () => {
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
@@ -81,12 +81,9 @@ describe('IncognitoExplainerModal (Capability 2)', () => {
     }));
     render(<IncognitoExplainerModal open={true} onClose={vi.fn()} />);
     const dialog = document.querySelector('dialog')!;
-    // The transition is applied to the dialog content inner div.
-    // Reduced motion forces a 0s duration.
+    // The entrance lives on the content frame; reduced motion removes it.
     const inner = dialog.querySelector('div')!;
-    const t = inner.style.transition || '';
-    // Acceptable forms: 0s, transform 0s, etc.
-    expect(t).toMatch(/0s/);
+    expect(inner.style.animation).toMatch(/none/);
   });
 
   it('backdrop click on the dialog (outside the content rect) closes the modal', () => {

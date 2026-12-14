@@ -108,8 +108,11 @@ describe('UsagePage', () => {
     render(<UsagePage />);
 
     await waitFor(() => {
-      expect(screen.getByText('No usage data')).toBeInTheDocument();
+      expect(screen.getByText('No usage yet')).toBeInTheDocument();
     });
+    // Empty state first: no zero-filled figures, charts or heatmap.
+    expect(screen.queryByText('Estimated cost')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('usage-heatmap')).not.toBeInTheDocument();
   });
 
   it('re-fetches with period=30d when the toggle is clicked', async () => {
@@ -134,7 +137,19 @@ describe('UsagePage', () => {
     const usage = {
       ...sampleResponse,
       rows: [
-        sampleResponse.rows[0],
+        // The API echoes the raw id as the display name.
+        {
+          ...sampleResponse.rows[0],
+          modelId: 'claude-sonnet-4-5',
+          providerId: 'anthropic',
+          displayName: 'claude-sonnet-4-5',
+        },
+        {
+          ...sampleResponse.rows[0],
+          providerId: 'council',
+          modelId: 'council',
+          displayName: 'council',
+        },
         {
           providerId: 'deepseek',
           modelId: 'deepseek-chat',
@@ -149,15 +164,18 @@ describe('UsagePage', () => {
         },
       ],
     };
-    mockEndpoints(usage, [{ providerId: 'openai', isActive: true }]);
+    mockEndpoints(usage, [{ providerId: 'anthropic', isActive: true }]);
 
     render(<UsagePage />);
 
+    // Model names are always human, never the raw id; Council has several.
     await waitFor(() => {
-      expect(screen.getByText('gpt-4o')).toBeInTheDocument();
+      expect(screen.getByText('Claude Sonnet 4.5')).toBeInTheDocument();
     });
+    expect(screen.queryByText('claude-sonnet-4-5')).not.toBeInTheDocument();
+    expect(screen.getByText('Several models')).toBeInTheDocument();
     // deepseek usage must be filtered out of the detail table.
-    expect(screen.queryByText('deepseek-chat')).not.toBeInTheDocument();
+    expect(screen.queryByText('DeepSeek Chat')).not.toBeInTheDocument();
   });
 });
 
@@ -192,8 +210,8 @@ describe('ScatterTooltipContent', () => {
     expect(screen.getByText('10')).toBeInTheDocument();
   });
 
-  it('falls back to provider · model when displayName is missing', () => {
+  it('falls back to the readable model id when displayName is missing', () => {
     render(<ScatterTooltipContent active payload={[{ payload: { ...row, displayName: '' } }]} />);
-    expect(screen.getByText('openai · gpt-4o')).toBeInTheDocument();
+    expect(screen.getByText('GPT-4o')).toBeInTheDocument();
   });
 });

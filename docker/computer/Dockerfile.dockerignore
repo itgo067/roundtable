@@ -1,0 +1,11 @@
+# Context is docker/: send only what the computer service image copies.
+*
+!browser/net-guard.mjs
+!browser/egress-proxy.mjs
+!computer/package.json
+!computer/config.mjs
+!computer/docker-api.mjs
+!computer/grant.mjs
+!computer/tar.mjs
+!computer/computers.mjs
+!computer/server.mjs

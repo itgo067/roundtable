@@ -6,7 +6,7 @@
 #   - dumps / backups / comprimidos
 #   - secretos reales en el contenido (permite placeholders)
 # Avisa (no bloquea):
-#   - cambios de infraestructura -> recorda sincronizar docs
+#   - cambios de infraestructura -> recuerda sincronizar docs
 #
 # Bypass intencional y documentado:  git commit --no-verify
 #
@@ -91,7 +91,7 @@ infra=$(printf '%s\n' "$staged" | grep -Ei 'docker-compose|Dockerfile|\.github/w
 if [ -n "$infra" ]; then
   echo "[harness] AVISO: cambio de infraestructura detectado:" >&2
   printf '%s\n' "$infra" | sed 's/^/[harness]   - /' >&2
-  echo "[harness]   Recorda sincronizar README / docs / openspec." >&2
+  echo "[harness]   Recuerda sincronizar README / docs / openspec." >&2
 fi
 
 exit 0

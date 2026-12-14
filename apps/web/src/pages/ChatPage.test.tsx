@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter, Routes, Route } from 'react-router-dom';
 import ChatPage from './ChatPage';
 import type { OnboardingState } from '../lib/onboarding-helpers';
 import type { UseModelsReturn } from '../hooks/useModels';
@@ -9,6 +9,8 @@ import type { UseSettingsReturn } from '../hooks/useSettings';
 const mockStartStream = vi.hoisted(() => vi.fn());
 const mockStopStream = vi.hoisted(() => vi.fn());
 const mockResumeStream = vi.hoisted(() => vi.fn());
+// A mesa whose first load fails (the server or the network), then works.
+const brokenLoads = vi.hoisted(() => ({ left: 0 }));
 const mockUseSSE = vi.hoisted(() =>
   vi.fn(() => ({
     streaming: false,
@@ -58,7 +60,7 @@ const mockUseModels = vi.hoisted(() =>
       loading: false,
       error: null,
       searchModels: vi.fn(() => []),
-      refetch: vi.fn(async () => undefined),
+      refetch: vi.fn(),
     })
   )
 );
@@ -78,7 +80,7 @@ const mockUseSettings = vi.hoisted(() =>
       codexConnecting: false,
       codexNotice: null,
       pendingDisconnect: null,
-      fetchUserProviders: vi.fn(async () => undefined),
+      fetchUserProviders: vi.fn(),
       testConnection: vi.fn(),
       handleConnect: vi.fn(),
       requestDisconnect: vi.fn(),
@@ -109,7 +111,8 @@ const mockUseOnboarding = vi.hoisted(() =>
   }))
 );
 
-vi.mock('../hooks/useSSE', () => ({
+vi.mock('../hooks/useSSE', async (orig) => ({
+  ...(await orig<typeof import('../hooks/useSSE')>()),
   useSSE: mockUseSSE,
 }));
 
@@ -129,6 +132,44 @@ vi.mock('../hooks/useOnboarding', () => ({
   useOnboarding: mockUseOnboarding,
 }));
 
+// Home suggestions: a new account gets the three starter actions.
+vi.mock('../lib/api-client', async (orig) => {
+  const real = await orig<typeof import('../lib/api-client')>();
+  return {
+    ...real,
+    apiGet: vi.fn((path: string) =>
+      /^\/conversations\/c-broken(\?|$)/.test(path)
+        ? brokenLoads.left-- > 0
+          ? Promise.reject(Object.assign(new Error('HTTP 500 Internal Server Error'), { status: 500 }))
+          : Promise.resolve({
+              title: 'Informe',
+              messages: [
+                { id: 'u1', role: 'user', content: 'Resume el informe' },
+                { id: 'a1', role: 'assistant', content: 'Aquí va el resumen.' },
+              ],
+            })
+        : path.startsWith('/home/suggestions')
+        ? Promise.resolve({
+            items: [
+              { id: 'starter:reminder', kind: 'starter', starter: 'reminder' },
+              { id: 'starter:research', kind: 'starter', starter: 'research' },
+              { id: 'starter:document', kind: 'starter', starter: 'document' },
+            ],
+          })
+        : real.apiGet(path)
+    ),
+  };
+});
+
+// Mock the wizard (we only assert it opens).
+const mockOnboardingWizard = vi.hoisted(() => vi.fn());
+vi.mock('../components/OnboardingWizard', () => ({
+  OnboardingWizard: (props: { open: boolean }) => {
+    mockOnboardingWizard(props);
+    return props.open ? <div data-testid="onboarding-wizard-stub">wizard-open</div> : null;
+  },
+}));
+
 function renderChatPage() {
   return render(
     <BrowserRouter>
@@ -139,82 +180,99 @@ function renderChatPage() {
   );
 }
 
-describe('ChatPage — Council Count Display', () => {
-  beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-  });
+/** Incognito lives inside the composer's «+» menu. */
+function toggleIncognito() {
+  fireEvent.click(screen.getByTestId('plus-menu'));
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /incognito/i }));
+}
 
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
+function setup() {
+  localStorage.setItem('token', 'test-token');
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.clearAllMocks();
+  mockUseSSE.mockReturnValue({
+    streaming: false,
+    startStream: mockStartStream,
+    resumeStream: mockResumeStream,
+    stopStream: mockStopStream,
   });
+}
+function teardown() {
+  localStorage.clear();
+}
 
-  it('shows auto council count when no manual config exists', async () => {
+describe('ChatPage — the canvas (home and conversation)', () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  it('a fresh canvas: one greeting line and personalized next steps as cards', async () => {
     renderChatPage();
-
-    // Enable council mode by clicking the Council button
-    const councilButton = screen.getByRole('button', { name: /Council/i });
-    fireEvent.click(councilButton);
-
-    await waitFor(() => {
-      // With 2 providers and 4 models, auto-selection should show 4 models
-      // (2 per provider: openai has gpt-4o + gpt-4o-mini, deepseek has deepseek-chat + deepseek-coder)
-      expect(screen.getByText(/4 models deliberate/i)).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByRole('heading', { name: /what are we doing today/i })
+    ).toBeInTheDocument();
+    const next = await screen.findByRole('list', { name: /next up/i });
+    expect(next.querySelectorAll('button')).toHaveLength(3);
+    // No explanatory subtitle, no activity line, no «Needs you» block.
+    expect(screen.queryByText(/open a table for each topic/i)).toBeNull();
+    expect(screen.queryByRole('region', { name: /needs you/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /remind me tomorrow/i }));
+    expect(screen.getByRole('textbox', { name: /request/i })).toHaveValue(
+      'Remind me tomorrow at 9 to send the proposal'
+    );
   });
 
-  it('shows configured council count when manual config exists', async () => {
-    mockUseCouncilConfig.mockReturnValue({
-      config: {
-        id: 'cfg-1',
-        userId: 'u-1',
-        modelIds: ['openai:gpt-4o', 'deepseek:deepseek-chat', 'anthropic:claude-3-opus'],
-        mode: 'manual',
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T00:00:00Z',
-      } as any,
-      loading: false,
-      error: null,
-      updateConfig: vi.fn(),
-      deleteConfig: vi.fn(),
-    });
-
+  it('a request opens in place as a «You» block and the greeting goes away', async () => {
     renderChatPage();
-
-    // Enable council mode
-    const councilButton = screen.getByRole('button', { name: /Council/i });
-    fireEvent.click(councilButton);
-
-    await waitFor(() => {
-      // Manual config has 3 models, so should show 3 models
-      expect(screen.getByText(/3 models deliberate/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: /request/i }), {
+      target: { value: 'Research CRMs' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    await waitFor(() => expect(mockStartStream).toHaveBeenCalledTimes(1));
+    // The conversation renders lazily: the «You» block holds the request.
+    const you = (await screen.findByText('You', {}, { timeout: 3000 })).closest('.you');
+    expect(you).toHaveTextContent('Research CRMs');
+    expect(screen.queryByRole('heading', { name: /what are we doing today/i })).toBeNull();
+  });
+
+  it('while the agent runs the composer offers Stop instead of Send', () => {
+    mockUseSSE.mockReturnValue({
+      streaming: true,
+      startStream: mockStartStream,
+      resumeStream: mockResumeStream,
+      stopStream: mockStopStream,
+    });
+    renderChatPage();
+    expect(screen.queryByRole('button', { name: /send message/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /stop/i })).toBeInTheDocument();
+  });
+
+  it('sends Council requests with the council flags (Mode dropdown)', async () => {
+    renderChatPage();
+    fireEvent.click(screen.getByTestId('mode-menu'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /council/i }));
+    expect(screen.getByTestId('mode-menu')).toHaveAccessibleName(/mode: council/i);
+    fireEvent.change(screen.getByRole('textbox', { name: /request/i }), {
+      target: { value: 'Should we hire?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    await waitFor(() => expect(mockStartStream).toHaveBeenCalledTimes(1));
+    expect(mockStartStream.mock.calls[0]![2]).toEqual(
+      expect.objectContaining({ multiMode: true, mixinMode: false })
+    );
   });
 });
 
-describe('ChatPage — incognito mode', () => {
-  beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
+describe('ChatPage — incognito', () => {
+  beforeEach(setup);
+  afterEach(teardown);
 
   it('propagates incognito preferences and never sends a persisted conversation id', async () => {
     renderChatPage();
-
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    toggleIncognito();
+    fireEvent.change(screen.getByRole('textbox', { name: /request/i }), {
       target: { value: 'Private message' },
     });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
-
     await waitFor(() => expect(mockStartStream).toHaveBeenCalledTimes(1));
     expect(mockStartStream).toHaveBeenCalledWith(
       'test-token',
@@ -223,108 +281,28 @@ describe('ChatPage — incognito mode', () => {
       undefined,
       undefined
     );
+    // Incognito opens in place and is never saved to the history.
+    expect(await screen.findByText('Private message')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /incognito table/i })).toBeInTheDocument();
   });
 
-  it('resets the ephemeral transcript when incognito is disabled', async () => {
+  it('incognito is one chip: no banner; its × leaves incognito', async () => {
     renderChatPage();
-
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    expect(screen.queryByTestId('incognito-chip')).not.toBeInTheDocument();
+    toggleIncognito();
+    fireEvent.change(screen.getByRole('textbox', { name: /request/i }), {
       target: { value: 'Do not persist' },
     });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
-
-    expect((await screen.findAllByText('Do not persist')).length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-
-    await waitFor(() => {
-      expect(screen.queryByText('Do not persist')).not.toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/type a message/i)).toBeInTheDocument();
-    });
-  });
-});
-
-// ─── Capability 9 — Generic greeting in incognito (integration) ───────────
-
-describe('ChatPage — generic greeting in incognito (Capability 9)', () => {
-  beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it('incognito=true: greeting omits the user displayName', () => {
-    renderChatPage();
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    // The default useProfile returns no displayName; combined with incognito,
-    // the greeting should not include any name. We assert by checking the
-    // subhead (which is the second heading): the private title.
-    expect(screen.getByText(/what do you want to explore privately\?/i)).toBeInTheDocument();
-  });
-
-  it('incognito=true: subhead uses chat.welcome.titlePrivate', () => {
-    renderChatPage();
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    // The private title is rendered as the h1 beneath the time-of-day greeting.
-    const h1s = screen.getAllByRole('heading', { level: 1 });
-    const texts = h1s.map((h) => h.textContent || '').join(' | ');
-    expect(texts).toMatch(/what do you want to explore privately\?/i);
-  });
-
-  it('incognito=false: subhead uses the default welcome title (not private)', () => {
-    renderChatPage();
-    // Default mode: title is "What would you like to solve?"
-    expect(screen.getByText(/what would you like to solve\?/i)).toBeInTheDocument();
-    expect(screen.queryByText(/what do you want to explore privately\?/i)).not.toBeInTheDocument();
-  });
-
-  it('incognito=true: time-of-day prefix is preserved in the greeting', () => {
-    renderChatPage();
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    // The greeting is rendered in a <p> above the <h1> subhead. Look for
-    // the time-of-day prefix anywhere in the document text.
-    const body = document.body.textContent || '';
-    expect(
-      /good morning|good afternoon|good evening/i.test(body) ||
-        /buenos d[ií]as|buenas tardes|buenas noches/i.test(body)
-    ).toBe(true);
-  });
-});
-
-// ─── Integration smoke (T11) — incognito end-to-end ────────────────────────
-
-describe('ChatPage — integration: incognito end-to-end (T11)', () => {
-  beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it('toggle incognito → top bar appears → click X → top bar gone', async () => {
-    renderChatPage();
-    // Initially no top bar
+    expect(await screen.findAllByTestId('incognito-chip')).not.toHaveLength(0);
     expect(screen.queryByTestId('incognito-top-bar')).not.toBeInTheDocument();
-    // Toggle incognito on
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    // Top bar should appear
-    expect(await screen.findByTestId('incognito-top-bar')).toBeInTheDocument();
-    // Click the X (Exit) button
-    const exitBtn = screen.getByRole('button', { name: /exit incognito mode/i });
-    fireEvent.click(exitBtn);
-    // Top bar should disappear
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /turn off incognito/i })).toBeEnabled()
+    );
+    fireEvent.click(screen.getByRole('button', { name: /turn off incognito/i }));
     await waitFor(() => {
-      expect(screen.queryByTestId('incognito-top-bar')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('incognito-chip')).not.toBeInTheDocument();
+      expect(screen.queryByText('Do not persist')).not.toBeInTheDocument();
     });
   });
 
@@ -332,108 +310,23 @@ describe('ChatPage — integration: incognito end-to-end (T11)', () => {
     renderChatPage();
     const onChange = vi.fn();
     window.addEventListener('roundtable:incognito-changed', onChange);
-    fireEvent.click(screen.getByRole('switch', { name: /incognito/i }));
-    await waitFor(() => {
-      expect(onChange).toHaveBeenCalled();
-    });
+    toggleIncognito();
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
     const last = onChange.mock.calls.at(-1)?.[0] as CustomEvent<{ active: boolean }>;
     expect(last.detail.active).toBe(true);
     window.removeEventListener('roundtable:incognito-changed', onChange);
   });
 });
 
-// ─── Onboarding CTA tests (Phase 4.1) ────────────────────────────────────────
-
-describe('ChatPage — Onboarding CTA (single mode)', () => {
+describe('ChatPage — onboarding (no provider connected)', () => {
   beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-    // Default settings mock: no providers, not loading
-    mockUseSettings.mockReturnValue({
-      userProviders: [],
-      userProvidersLoading: false,
-    });
-    // Default models mock: not loading
-    mockUseModels.mockReturnValue({
-      models: [],
-      loading: false,
-      error: null,
-    });
+    setup();
+    mockUseSettings.mockReturnValue({ userProviders: [], userProvidersLoading: false });
+    mockUseModels.mockReturnValue({ models: [], loading: false, error: null });
   });
+  afterEach(teardown);
 
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it('kind=new: greeting is NOT in DOM, CTA with link to /settings IS present', () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'new',
-        titleKey: 'onboarding.copy.new.title' as const,
-        bodyKey: 'onboarding.copy.new.body' as const,
-        ctaKey: 'onboarding.copy.new.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    expect(screen.queryByText('What would you like to solve?')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /settings|providers|provider/i })).toBeInTheDocument();
-  });
-
-  it('kind=new: onboarding title uses the serif brand font (not the sans semibold)', () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'new',
-        titleKey: 'onboarding.copy.new.title' as const,
-        bodyKey: 'onboarding.copy.new.body' as const,
-        ctaKey: 'onboarding.copy.new.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    const title = screen.getByText('Connect your first provider to start');
-    expect(title.className).toContain('font-serif');
-    expect(title.className).not.toContain('font-semibold');
-  });
-
-  it('kind=returning: greeting IS in DOM, soft banner with link to /settings IS present', () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'returning',
-        titleKey: 'onboarding.copy.returning.title' as const,
-        bodyKey: 'onboarding.copy.returning.body' as const,
-        ctaKey: 'onboarding.copy.returning.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    expect(screen.getByText('What would you like to solve?')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /settings|providers|provider/i })).toBeInTheDocument();
-  });
-
-  it('kind=hidden: no onboarding CTA or banner rendered', () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: { kind: 'hidden' as const },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    // No link to /settings from onboarding (existing providers warning is hidden in single mode)
-    expect(screen.queryByTestId('onboarding-cta')).not.toBeInTheDocument();
-  });
-
-  it('kind=loading: no onboarding CTA or banner, no flash', () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: { kind: 'loading' as const },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    expect(screen.queryByTestId('onboarding-cta')).not.toBeInTheDocument();
-  });
-
-  it('multiMode=true: no onboarding CTA; showEmptyProvidersWarning block (council) unaffected', () => {
-    // useOnboarding result should not matter in council mode
+  it('kind=new: shows the connect panel, which opens the wizard', () => {
     mockUseOnboarding.mockReturnValue({
       onboarding: {
         kind: 'new' as const,
@@ -444,128 +337,33 @@ describe('ChatPage — Onboarding CTA (single mode)', () => {
       clearIsNew: vi.fn(),
     });
     renderChatPage();
-    // Activate council mode
-    fireEvent.click(screen.getByRole('button', { name: /Council/i }));
-    // The onboarding CTA (data-testid) must NOT be present in council mode
-    expect(screen.queryByTestId('onboarding-cta')).not.toBeInTheDocument();
+    expect(screen.getByTestId('onboarding-cta')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /see all providers/i })).toHaveAttribute(
+      'href',
+      '/settings?tab=providers'
+    );
+    expect(screen.queryByTestId('onboarding-wizard-stub')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /connect now/i }));
+    expect(screen.getByTestId('onboarding-wizard-stub')).toBeInTheDocument();
   });
 
-  it('regression (2026-06-14): user connected (userProviders.length > 0) → no CTA, even if useOnboarding returns returning', () => {
-    // THE BUG: in the live app, the user connected DeepSeek and the
-    // model selector shows it, but the CTA banner still says
-    // "Sin un proveedor activo". The integration is:
-    //   ChatPage passes `useSettings().userProviders` to `useOnboarding`.
-    //   useOnboarding returns `hidden` if userProviders.length > 0.
-    //   ChatPage hides the CTA.
-    // We mock useSettings to the real-world case (deepseek connected)
-    // AND keep the mocked useOnboarding as the source of truth for
-    // onboarding kind. The render path must not show the CTA.
-    mockUseSettings.mockReturnValue({
-      userProviders: [{ id: 'up-1', providerId: 'deepseek', maskedKey: 'sk-***', isActive: true }],
-      userProvidersLoading: false,
-      userProviderMap: new Map([
-        ['deepseek', { id: 'up-1', providerId: 'deepseek', maskedKey: 'sk-***', isActive: true }],
-      ]),
-      saveMessages: {},
-      saving: {},
-      testing: {},
-      codexConnecting: false,
-      codexNotice: null,
-      pendingDisconnect: null,
-      fetchUserProviders: vi.fn(),
-      testConnection: vi.fn(),
-      handleConnect: vi.fn(),
-      requestDisconnect: vi.fn(),
-      handleDisconnectConfirmed: vi.fn(),
-      setPendingDisconnect: vi.fn(),
-      handleCodexStart: vi.fn(),
-      setSaveMessages: vi.fn(),
-      setCodexNotice: vi.fn(),
-    });
-    mockUseModels.mockReturnValue({
-      models: [
-        {
-          id: 'deepseek-v4-pro',
-          name: 'DeepSeek V4 Pro',
-          provider: 'deepseek',
-          description: '',
-          contextWindow: 0,
-          capabilities: [],
-        },
-      ],
-      loading: false,
-      error: null,
-      refetch: vi.fn(),
-      searchModels: vi.fn(),
-    });
-    // Mocked useOnboarding is the contract: when userProviders.length > 0,
-    // the hook returns hidden. The render MUST respect that.
+  it('kind=hidden: no connect panel', () => {
     mockUseOnboarding.mockReturnValue({
       onboarding: { kind: 'hidden' as const },
       clearIsNew: vi.fn(),
     });
     renderChatPage();
-    // The "Sin un proveedor activo" body must NOT be in the DOM.
-    expect(screen.queryByText(/sin un proveedor activo/i)).toBeNull();
-    // The CTA data-testid must NOT be present.
     expect(screen.queryByTestId('onboarding-cta')).toBeNull();
   });
-});
 
-// ─── Onboarding wizard (Fase 2.3) ────────────────────────────────────────────
-
-// Mock the wizard so we don't have to drag in useProviders/useSettings/useModels
-// mocking here. We assert the wizard is opened with the right open prop.
-const mockOnboardingWizard = vi.hoisted(() => vi.fn());
-vi.mock('../components/OnboardingWizard', () => ({
-  OnboardingWizard: (props: {
-    open: boolean;
-    onClose: () => void;
-    onCompleted: (providerId: string, modelId: string) => void;
-  }) => {
-    mockOnboardingWizard(props);
-    return props.open ? <div data-testid="onboarding-wizard-stub">wizard-open</div> : null;
-  },
-}));
-
-describe('ChatPage — onboarding wizard (Fase 2.3)', () => {
-  beforeEach(() => {
-    localStorage.setItem('token', 'test-token');
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.clearAllMocks();
-    mockOnboardingWizard.mockClear();
-    // Empty providers so the onboarding CTA renders
+  it('a failed provider list is an error with «Try again», never «connect a provider»', () => {
+    const fetchUserProviders = vi.fn();
     mockUseSettings.mockReturnValue({
       userProviders: [],
       userProvidersLoading: false,
+      userProvidersError: true,
+      fetchUserProviders,
     });
-    mockUseModels.mockReturnValue({
-      models: [],
-      loading: false,
-      error: null,
-    });
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it("onboarding CTA exposes a 'Conectar aquí' button (kind=new)", () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'new' as const,
-        titleKey: 'onboarding.copy.new.title' as const,
-        bodyKey: 'onboarding.copy.new.body' as const,
-        ctaKey: 'onboarding.copy.new.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    expect(screen.getByRole('button', { name: /connect here/i })).toBeInTheDocument();
-  });
-
-  it("onboarding CTA exposes a 'Conectar aquí' button (kind=returning)", () => {
     mockUseOnboarding.mockReturnValue({
       onboarding: {
         kind: 'returning' as const,
@@ -576,68 +374,10 @@ describe('ChatPage — onboarding wizard (Fase 2.3)', () => {
       clearIsNew: vi.fn(),
     });
     renderChatPage();
-    expect(screen.getByRole('button', { name: /connect here/i })).toBeInTheDocument();
-  });
-
-  it("clicking 'Conectar aquí' opens the wizard (NOT the inline modal)", () => {
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'new' as const,
-        titleKey: 'onboarding.copy.new.title' as const,
-        bodyKey: 'onboarding.copy.new.body' as const,
-        ctaKey: 'onboarding.copy.new.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-    renderChatPage();
-    // Wizard starts closed
-    expect(screen.queryByTestId('onboarding-wizard-stub')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /connect here/i }));
-
-    // Now the wizard is open (visible in the DOM)
-    expect(screen.getByTestId('onboarding-wizard-stub')).toBeInTheDocument();
-    // The mock received open=true
-    const lastCallProps = mockOnboardingWizard.mock.calls.at(-1)?.[0];
-    expect(lastCallProps?.open).toBe(true);
-  });
-
-  it('completion refreshes providers and models so chat is usable without reload', async () => {
-    const fetchUserProviders = vi.fn(async () => undefined);
-    const refetchModels = vi.fn(async () => undefined);
-
-    mockUseSettings.mockReturnValue({
-      userProviders: [],
-      userProvidersLoading: false,
-      fetchUserProviders,
-    });
-    mockUseModels.mockReturnValue({
-      models: [],
-      loading: false,
-      error: null,
-      refetch: refetchModels,
-    });
-    mockUseOnboarding.mockReturnValue({
-      onboarding: {
-        kind: 'new' as const,
-        titleKey: 'onboarding.copy.new.title' as const,
-        bodyKey: 'onboarding.copy.new.body' as const,
-        ctaKey: 'onboarding.copy.new.cta' as const,
-      },
-      clearIsNew: vi.fn(),
-    });
-
-    renderChatPage();
-    fireEvent.click(screen.getByRole('button', { name: /connect here/i }));
-
-    const lastCallProps = mockOnboardingWizard.mock.calls.at(-1)?.[0];
-    await act(async () => {
-      await lastCallProps?.onCompleted('deepseek', 'deepseek-chat');
-    });
-
-    expect(localStorage.getItem('selectedModel')).toBe('deepseek:deepseek-chat');
+    expect(screen.queryByTestId('onboarding-cta')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn't load your account/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fetchUserProviders).toHaveBeenCalledTimes(1);
-    expect(refetchModels).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -725,5 +465,53 @@ describe('ChatPage — stale selectedModel cleanup (regression 2026-06-14)', () 
     // Give the effect a tick to run; value should remain.
     await new Promise((r) => setTimeout(r, 50));
     expect(localStorage.getItem('selectedModel')).toBe('deepseek:deepseek-v4-flash');
+  });
+});
+
+describe('ChatPage — request-bar errors', () => {
+  beforeEach(() => {
+    localStorage.setItem('token', 'test-token');
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('shows (and lets you dismiss) a rejected-attachment error before the first message', async () => {
+    const { container } = renderChatPage();
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const doc = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
+    fireEvent.change(input, { target: { files: [doc] } });
+    const banner = await screen.findByTestId('chat-error-banner');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent('clip.mp4');
+    fireEvent.click(screen.getByRole('button', { name: /dismiss error/i }));
+    expect(screen.queryByTestId('chat-error-banner')).toBeNull();
+  });
+});
+
+describe('ChatPage — a mesa that could not be loaded', () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  it('says it in words (never the raw error) and «Retry» loads it again', async () => {
+    brokenLoads.left = 1;
+    render(
+      <MemoryRouter initialEntries={['/c/c-broken']}>
+        <Routes>
+          <Route path="/c/:conversationId" element={<ChatPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const banner = await screen.findByTestId('chat-error-banner');
+    expect(banner).toHaveTextContent('This table could not be opened');
+    expect(banner).not.toHaveTextContent(/HTTP 500/);
+    expect(screen.getByRole('link', { name: 'Go home' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Aquí va el resumen.', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-error-banner')).toBeNull();
   });
 });

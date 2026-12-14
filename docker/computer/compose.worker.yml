@@ -1,0 +1,72 @@
+# ============================================================================
+# Computer worker box (production). docs/computer.md, «Production».
+#
+# Runs ONLY the computer service (and builds the computers' image), on its own
+# machine: never on the box with the production database / Redis. The API
+# reaches it over a PRIVATE network (WireGuard / Tailscale / the provider's
+# private LAN) with the shared secret COMPUTER_SERVICE_TOKEN; nothing is
+# published on a public interface.
+#
+#   cd docker/computer
+#   COMPUTER_SERVICE_TOKEN=… COMPUTER_BIND=10.8.0.3 COMPUTER_RUNTIME=runsc \
+#   DOCKER_SOCKET_GID=$(stat -c %g /var/run/docker.sock) \
+#     docker compose -f compose.worker.yml up -d --build
+#   sudo OUR_IPS="203.0.113.10 203.0.113.11" ./egress-firewall.sh   # once per boot
+#
+# Then on the API box: COMPUTER_SERVICE_URL=http://10.8.0.3:3200 (+ the token).
+# ============================================================================
+services:
+  computer:
+    build:
+      context: ..
+      dockerfile: computer/Dockerfile
+    image: roundtable-computer:1
+    restart: unless-stopped
+    environment:
+      COMPUTER_SERVICE_TOKEN: ${COMPUTER_SERVICE_TOKEN:?set COMPUTER_SERVICE_TOKEN (32+ chars)}
+      COMPUTER_IMAGE: roundtable-computer-box:1
+      # gVisor (`runsc`) when installed on the worker (recommended); runc otherwise.
+      COMPUTER_RUNTIME: ${COMPUTER_RUNTIME:-runc}
+      COMPUTER_SUBNET_POOL: ${COMPUTER_SUBNET_POOL:-10.213.0.0/16}
+      COMPUTER_MAX_RUNNING: ${COMPUTER_MAX_RUNNING:-20}
+      COMPUTER_IDLE_MINUTES: ${COMPUTER_IDLE_MINUTES:-15}
+      COMPUTER_DISK_QUOTA: ${COMPUTER_DISK_QUOTA:-soft}
+      COMPUTER_MAX_VCPU: ${COMPUTER_MAX_VCPU:-4}
+      COMPUTER_MAX_RAM_GB: ${COMPUTER_MAX_RAM_GB:-16}
+      COMPUTER_MAX_DISK_GB: ${COMPUTER_MAX_DISK_GB:-100}
+      COMPUTER_EGRESS_MAX_MB: ${COMPUTER_EGRESS_MAX_MB:-0}
+    # The Docker socket: ONLY this service gets it (root-equivalent on the box).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - '${DOCKER_SOCKET_GID:?set DOCKER_SOCKET_GID to the gid of /var/run/docker.sock}'
+    ports:
+      - '${COMPUTER_BIND:?set COMPUTER_BIND to the private address}:3200:3000'
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - egress
+
+  # Builds the computers' image (docker/computer/box) and exits.
+  computer-box:
+    build:
+      context: box
+    image: roundtable-computer-box:1
+    restart: 'no'
+    command: ['true']
+    network_mode: none
+
+networks:
+  # A dedicated bridge so egress-firewall.sh can match the proxies' traffic.
+  egress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: rt-computer0

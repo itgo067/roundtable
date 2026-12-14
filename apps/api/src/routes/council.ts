@@ -2,15 +2,21 @@ import { Router, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/db';
 import { authMiddleware, type AuthenticatedRequest } from '../middleware/auth';
-import {
-  resolveProviderCredential,
-  type RuntimeProviderCredential,
-} from '../lib/provider-credentials';
-import { getProvider } from '../lib/provider-registry';
-import type { Message, CouncilMember, StreamEvent, ProviderPlugin } from '@chat/sdk';
+import type { Message, CouncilMember, StreamEvent } from '@chat/sdk';
 import { uploadFiles, parseMultipartBody } from '../lib/multipart';
 import { ensureValidMessages } from '../lib/validate-messages';
-import { findCapableModels } from '@chat/router';
+import { availableCapabilities, loadUserModelScope } from '../lib/model-availability';
+import {
+  loadOwnCredentials,
+  ownRunnable,
+  resolveSeatRunners,
+  runnerKey,
+  seatReceiptUsage,
+  seatUsage,
+  type SeatRunner,
+  type SeatRunners,
+} from '../lib/seat-providers';
+import { MIN_COUNCIL_SEATS } from '../lib/seats';
 
 import {
   buildProposalPrompt,
@@ -27,18 +33,23 @@ import {
   getProviderColor,
   validateCouncilConfig,
   buildCouncilMembersFromConfig,
+  councilCandidateFrom,
   buildConversationContext,
   assignCouncilAngles,
   aggregateConfidence,
   unwrapWholeAnswerFence,
+  splitCouncilAnswer,
+  seatOf,
 } from '../lib/council';
 import type { ParsedProposalSource } from '../lib/council';
 import { generateConversationTitle } from '../lib/title';
+import { seatedMixinModels } from '../lib/mixin';
 import { streamHub } from '../lib/stream-hub';
-import { buildChatTools } from '../lib/chat-tools';
-import { getDefaultSandboxRunner } from '../lib/wasi-sandbox-runner';
-import { buildContextSystemMessage } from '../lib/context-message';
-import { recordUsageEvent, type UsageSource } from '../lib/usage-events';
+import { buildChatToolsAsync, createToolContext } from '../tools';
+import { promptLocale, withSystemContext } from '../tools/prompt-contributors';
+import { cleanAssistantText, minContextWindow, prepareAgentHistory } from '../lib/agent-turn';
+import { recordUsageEvent } from '../lib/usage-events';
+import { buildReceipt, type ReceiptUsage } from '../lib/run-receipt';
 import { PrismaMemoryRepository, type PrismaMemoryClient } from '../lib/memory-prisma';
 import { extractMemoriesFromExchange, persistExtractedMemories } from '../lib/memory-extractor';
 
@@ -59,9 +70,9 @@ interface SearchLedgerEntry {
 
 interface CouncilExtractContext {
   messages: Message[];
-  winnerModelId: string;
-  councilModels: Array<{ provider: string; modelId: string }>;
-  credentials: Map<string, RuntimeProviderCredential>;
+  /** The winning seat's model and who runs it. */
+  winner: { provider: string; modelId: string } | null;
+  runners: SeatRunners;
   userId: string;
   conversationId?: string;
   incognito: boolean;
@@ -78,18 +89,16 @@ function maybeExtractCouncilMemories(ctx: CouncilExtractContext): void {
   const memoryEnabled = ctx.preferences.memoryEnabled !== false;
   if (ctx.incognito || !memoryEnabled || !ctx.conversationId) return;
 
-  const winner = ctx.councilModels.find((m) => m.modelId === ctx.winnerModelId);
+  const winner = ctx.winner;
   if (!winner) return;
-
-  const credential = ctx.credentials.get(winner.provider);
-  const provider = credential ? getProvider(winner.provider, credential.options) : null;
-  if (!provider || !credential) return;
+  const runner = ctx.runners.get(runnerKey(winner));
+  if (!runner) return;
 
   void (async () => {
     const extracted = await extractMemoriesFromExchange({
-      provider,
+      provider: runner.provider,
       modelId: winner.modelId,
-      apiKey: credential.apiKey,
+      apiKey: runner.apiKey,
       userId: ctx.userId,
       conversationId: ctx.conversationId,
       messages: ctx.messages,
@@ -130,17 +139,6 @@ function normalizeIncognitoPreference(
     preferences: normalized,
     incognito: normalized.incognito === true,
   };
-}
-
-function filterActiveCapabilities<T extends { modelId: string; provider: string }>(
-  models: T[],
-  activeByProvider: Map<string, string[]>
-): T[] {
-  return models.filter((m) => {
-    const active = activeByProvider.get(m.provider);
-    if (!active || active.length === 0) return true;
-    return active.includes(m.modelId);
-  });
 }
 
 function collectSharedSources(ledger: SearchLedgerEntry[]): ParsedProposalSource[] {
@@ -215,66 +213,35 @@ export async function handleCouncilRequest(
     // transcript (everything before the current question), and the same temporal
     // context the single chat gets (#4). The timezone arrives from the browser
     // via preferences; the system message is prepended to every council call.
-    const conversationHistory = buildConversationContext(messages.slice(0, -1));
-    const councilTimezone =
-      typeof preferences?.timezone === 'string' ? preferences.timezone : undefined;
-    const councilContext = buildContextSystemMessage(new Date(), councilTimezone);
+    // Re-built after context compaction (agent core) inside the deliberation.
+    let conversationHistory = buildConversationContext(messages.slice(0, -1));
 
-    // Get connected providers
-    const userProviderConfigs = await prisma.providerConfig.findMany({
-      where: { userId, isActive: true },
-    });
-
-    if (userProviderConfigs.length < 2) {
-      sendSSEError(res, 'Se necesitan al menos 2 proveedores conectados para el Consejo');
-      return;
-    }
-
-    // Resolve credentials
-    const credentials = new Map<string, RuntimeProviderCredential>();
-    for (const config of userProviderConfigs) {
-      credentials.set(config.providerId, await resolveProviderCredential(config, prisma));
-    }
-
-    // Get all capable text models from connected providers and choose
-    // a strong + lightweight representative per provider when possible.
-    // Honor the user's active-models allow-list (#1): hidden models should not
-    // appear in the council either.
-    const activeConfigs = await prisma.activeModelsConfig.findMany({
-      where: { userId },
-      select: { providerId: true, modelIds: true },
-    });
-    const activeByProvider = new Map(activeConfigs.map((c) => [c.providerId, c.modelIds]));
-
-    const textModels = filterActiveCapabilities(
-      findCapableModels(['text'], []).filter((m) => {
-        const credential = credentials.get(m.provider);
-        return credential && getProvider(m.provider, credential.options);
-      }),
-      activeByProvider
+    // The user's own keys: connected AND enabled providers (an «Inactivo»
+    // provider never sits), narrowed to models whose adapter resolves.
+    const credentials = await loadOwnCredentials(userId, (providerId, err) =>
+      req.log.warn({ err, providerId }, 'Council: provider credential unavailable')
     );
+    // The user's usable models (lib/model-availability: enabled provider x
+    // active models x chat-capable).
+    const scope = await loadUserModelScope(userId);
+    const textModels = availableCapabilities(scope, (m) => ownRunnable(credentials, m));
+    const autoModels = textModels;
 
     if (textModels.length === 0) {
       sendSSEError(
         res,
-        activeConfigs.length > 0
-          ? 'No hay modelos de texto activos disponibles en los proveedores conectados. Revisá tus modelos activos en Settings.'
+        scope.activeByProvider.size > 0
+          ? 'No hay modelos de texto activos disponibles en los proveedores conectados. Revisa tus modelos activos en Ajustes.'
           : 'No hay modelos de texto disponibles en los proveedores conectados'
       );
       return;
     }
 
     // Build candidate list from registry for both auto-select and validation
-    const candidateModels = textModels.map((model) => ({
-      modelId: model.modelId,
-      provider: model.provider,
-      displayName: model.modelId,
-      contextWindow: model.contextWindow,
-      reasoning: model.features?.includes('reasoning'),
-      toolCall: model.features?.includes('tool-use'),
-      structuredOutput: false,
-      attachment: model.modalities?.includes('image') || model.modalities?.includes('audio'),
-    }));
+    const candidateModels = textModels.map(councilCandidateFrom);
+    const autoCandidates = autoModels.map(councilCandidateFrom);
+    // Providers a hand-picked seat may name: the user's connected ones.
+    const connectedProviderSet = new Set<string>(credentials.keys());
 
     // Try manual config first, fallback to auto-selection
     let councilModels: Array<
@@ -283,12 +250,23 @@ export async function handleCouncilRequest(
       }
     >;
 
-    const userConfig = await prisma.councilConfig.findUnique({
-      where: { userId },
-    });
+    // The mesa's own seats (`preferences.councilModelIds`, "provider:modelId",
+    // sent by the composer of a mesa seated on its own) win over the user's
+    // default Council config when they still hold a valid Council.
+    const mesaSeats = seatedMixinModels(preferences ?? {}, 'councilModelIds');
+    const mesaValidation = mesaSeats
+      ? validateCouncilConfig(mesaSeats, connectedProviderSet, textModels)
+      : null;
 
-    if (userConfig && userConfig.mode === 'manual' && userConfig.modelIds.length > 0) {
-      const connectedProviderSet = new Set(userProviderConfigs.map((c) => c.providerId));
+    const userConfig = mesaValidation?.valid
+      ? null
+      : await prisma.councilConfig.findUnique({
+          where: { userId },
+        });
+
+    if (mesaValidation?.valid) {
+      councilModels = buildCouncilMembersFromConfig(mesaValidation.validModels, candidateModels);
+    } else if (userConfig && userConfig.mode === 'manual' && userConfig.modelIds.length > 0) {
       const validation = validateCouncilConfig(
         userConfig.modelIds,
         connectedProviderSet,
@@ -302,13 +280,13 @@ export async function handleCouncilRequest(
           { error: validation.error, modelIds: userConfig.modelIds },
           'Council: manual config invalid, falling back to auto-selection'
         );
-        councilModels = selectCouncilModels(candidateModels, lastUserMsg);
+        councilModels = selectCouncilModels(autoCandidates, lastUserMsg);
       }
     } else {
-      councilModels = selectCouncilModels(candidateModels, lastUserMsg);
+      councilModels = selectCouncilModels(autoCandidates, lastUserMsg);
     }
 
-    if (councilModels.length < 2) {
+    if (councilModels.length < MIN_COUNCIL_SEATS) {
       sendSSEError(
         res,
         'El Consejo necesita al menos 2 modelos de texto utilizables entre los proveedores conectados'
@@ -316,30 +294,29 @@ export async function handleCouncilRequest(
       return;
     }
 
+    // Who runs each seat: the user's key for its provider. Two seats of one
+    // model share the runner.
+    const runners = await resolveSeatRunners(userId, councilModels, credentials);
+    const runnerOf = (m: { provider: string; modelId: string }): SeatRunner | undefined =>
+      runners.get(runnerKey(m));
+
     // Shared ledger for web_search calls across the whole deliberation.
     const searchLedger: SearchLedgerEntry[] = [];
-    const councilTools = buildChatTools({
-      sandboxRunner: getDefaultSandboxRunner(),
-      onSearch: (query, result) => {
-        searchLedger.push({
-          query,
-          results: result.results,
-          modelId: 'unknown',
-          tookMs: result.took_ms,
-        });
-      },
-    }) as Parameters<ProviderPlugin['chat']>[3];
 
     // Assign angles cyclically to the selected council members.
     const angleAssignments = assignCouncilAngles(councilModels);
 
     // Build members list
+    // `modelId` is the SEAT id (lib/seats.ts; the model id for a model's
+    // first seat), `model` the real model.
     const members: CouncilMember[] = councilModels.map((m) => ({
-      modelId: m.modelId,
+      modelId: seatOf(m),
+      model: m.modelId,
       provider: m.provider,
       displayName: m.displayName || m.modelId,
       color: getProviderColor(m.provider),
       tier: m.tier,
+      angle: angleAssignments.get(seatOf(m)),
     }));
 
     // Persist the conversation + user message UP FRONT. A council deliberation
@@ -383,6 +360,38 @@ export async function handleCouncilRequest(
     const emit = (event: StreamEvent | Record<string, unknown>) =>
       streamHub.publish(session, event);
 
+    // Tools + system prompt through the agent seams (apps/api/src/tools). Every
+    // web_search lands in the shared ledger so later rounds can reuse sources.
+    const toolkit = await buildChatToolsAsync(
+      createToolContext({
+        userId,
+        mode: 'council',
+        conversationId: targetConversationId,
+        abortSignal: abortController.signal,
+        preferences: preferences ?? {},
+        emit: (event) => emit({ type: 'tool.event', ...event }),
+        services: {
+          onWebSearch: (query, result) => {
+            searchLedger.push({
+              query,
+              results: result.results,
+              modelId: 'unknown',
+              tookMs: result.took_ms,
+            });
+          },
+        },
+        logger: req.log,
+      })
+    );
+    const councilTools = Object.keys(toolkit.tools).length > 0 ? toolkit.tools : undefined;
+    // Prepended to every council call: temporal context + tool guidance.
+    const councilToolNames = Object.keys(toolkit.tools);
+    let councilSystem = withSystemContext([], {
+      mode: 'council',
+      ...promptLocale(preferences),
+      toolGuidance: toolkit.guidance,
+    });
+
     // Wall-clock start of the deliberation.
     const deliberationStart = Date.now();
 
@@ -412,18 +421,61 @@ export async function handleCouncilRequest(
             : { type: 'conversation.created', conversationId: targetConversationId }
         );
 
+        // Agent core: compact long histories against the smallest context
+        // window in the council; the first member writes the summary, which
+        // reaches every voice through the history-summary prompt block.
+        {
+          const lead = councilModels[0]!;
+          const leadRunner = runnerOf(lead);
+          const history = await prepareAgentHistory({
+            prisma,
+            userId,
+            conversationId: targetConversationId,
+            incognito,
+            messages,
+            contextWindow: minContextWindow(councilModels),
+            summarizer: leadRunner
+              ? { provider: leadRunner.provider, modelId: lead.modelId, apiKey: leadRunner.apiKey }
+              : undefined,
+            signal: abortController.signal,
+            logger: req.log,
+            onCompacted: (event) => emit(event as unknown as Record<string, unknown>),
+          });
+          if (history.compaction.action !== 'none') {
+            conversationHistory = buildConversationContext(history.messages.slice(0, -1));
+            councilSystem = withSystemContext([], {
+              mode: 'council',
+              ...promptLocale(preferences),
+              toolGuidance: toolkit.guidance,
+              historySummary: history.historySummary,
+            });
+          }
+        }
+
         // Token accounting: the council burns real tokens across every round on
         // every member. UsageEvent records each provider call with its real
         // provider/model; the assistant message keeps the aggregate for history
         // compatibility without driving the usage dashboard.
         let totalInputTokens = 0;
         let totalOutputTokens = 0;
-        const accountUsage = async (response: UsageSource) => {
-          totalInputTokens += response.inputTokens ?? 0;
-          totalOutputTokens += response.outputTokens ?? 0;
-          await recordUsageEvent(userId, 'council', response, req.log);
+        // Every model call of the run, for its receipt (Recibo).
+        const usages: ReceiptUsage[] = [];
+        // One usage row per call, and one receipt row per SEAT.
+        const accountUsage = async (
+          seat: { provider: string; modelId: string; seatId?: string },
+          response: Parameters<typeof seatUsage>[0]
+        ) => {
+          const source = seatUsage(response);
+          totalInputTokens += source.inputTokens ?? 0;
+          totalOutputTokens += source.outputTokens ?? 0;
+          usages.push(
+            seatReceiptUsage(source, {
+              seatId: seat.seatId,
+              angle: seat.seatId ? angleAssignments.get(seat.seatId) : undefined,
+            })
+          );
+          await recordUsageEvent(userId, 'council', source, req.log);
         };
-
         // ========== RONDA 1: PROPUESTAS (paralelo) ==========
         emit({ type: 'round.start', round: 1, kind: 'proposals' });
 
@@ -433,19 +485,19 @@ export async function handleCouncilRequest(
 
         await Promise.all(
           councilModels.map(async (model) => {
-            const credential = credentials.get(model.provider)!;
-            const provider = getProvider(model.provider, credential.options);
-            if (!provider) return;
+            const seat = seatOf(model);
+            const runner = runnerOf(model);
+            if (!runner) return;
 
             try {
-              const angle = angleAssignments.get(model.modelId);
+              const angle = angleAssignments.get(seat);
               // Route the user's image attachments to vision-capable members so
               // they actually SEE it; text-only members get a notice instead so
               // they don't poison the deliberation claiming "no image attached".
               const canSeeImages = !!model.attachment && imageAttachments.length > 0;
               const prompt = buildProposalPrompt(
                 lastUserMsg,
-                model.modelId,
+                seat,
                 conversationHistory,
                 angle,
                 canSeeImages ? 0 : imageAttachments.length
@@ -453,12 +505,12 @@ export async function handleCouncilRequest(
               const userMessage: Message = canSeeImages
                 ? { role: 'user', content: prompt, attachments: imageAttachments }
                 : { role: 'user', content: prompt };
-              const response = await provider.chat(
+              const response = await runner.provider.chat(
                 {
-                  messages: [councilContext, userMessage],
+                  messages: [...councilSystem, userMessage],
                   model: model.modelId,
                 },
-                credential.apiKey,
+                runner.apiKey,
                 abortController.signal,
                 // Council models can independently decide to invoke web_search
                 // when the user asks for current data. Calls are recorded in the
@@ -466,29 +518,31 @@ export async function handleCouncilRequest(
                 councilTools
               );
 
-              await accountUsage(response);
-              proposals.set(model.modelId, {
+              await accountUsage({ ...model, seatId: seat }, response);
+              response.content = cleanAssistantText(response.content, councilToolNames);
+              proposals.set(seat, {
                 content: response.content,
                 approachLabel: summarizeApproach(response.content),
               });
 
               const sources = parseProposalSources(response.content);
               if (sources.length) {
-                proposalSources.set(model.modelId, sources);
+                proposalSources.set(seat, sources);
               }
 
               if (response.reasoning) {
-                proposalReasoning.set(model.modelId, response.reasoning);
+                proposalReasoning.set(seat, response.reasoning);
                 emit({
                   type: 'voice.reasoning',
-                  modelId: model.modelId,
+                  modelId: seat,
                   reasoning: response.reasoning,
                 } as Record<string, unknown>);
               }
 
               emit({
                 type: 'voice.proposal',
-                modelId: model.modelId,
+                modelId: seat,
+                model: model.modelId,
                 round: 1,
                 approachLabel: summarizeApproach(response.content),
                 proposalText: response.content,
@@ -498,10 +552,10 @@ export async function handleCouncilRequest(
                 reasoning: response.reasoning,
               } as Record<string, unknown>);
             } catch (err) {
-              req.log.error({ err, modelId: model.modelId }, 'Council: proposal failed');
+              req.log.error({ err, modelId: model.modelId, seat }, 'Council: proposal failed');
               emit({
                 type: 'voice.error',
-                modelId: model.modelId,
+                modelId: seat,
                 code: 'PROPOSAL_FAILED',
                 message: err instanceof Error ? err.message : 'Unknown error',
               });
@@ -518,6 +572,8 @@ export async function handleCouncilRequest(
           streamHub.finish(session, 'error');
           return;
         }
+        // Who keeps deliberating: the seats that proposed.
+        const sitting = councilModels.filter((m) => proposals.has(seatOf(m)));
 
         // Merge any sources parsed from proposals into the shared ledger.
         for (const [modelId, sources] of proposalSources.entries()) {
@@ -537,42 +593,37 @@ export async function handleCouncilRequest(
         }));
 
         await Promise.all(
-          councilModels.map(async (model) => {
-            const credential = credentials.get(model.provider)!;
-            const provider = getProvider(model.provider, credential.options);
-            if (!provider) return;
+          sitting.map(async (model) => {
+            const seat = seatOf(model);
+            const runner = runnerOf(model);
+            if (!runner) return;
 
             try {
-              const prompt = buildDebatePrompt(
-                lastUserMsg,
-                model.modelId,
-                allProposals,
-                sharedSources
-              );
-              const response = await provider.chat(
+              const prompt = buildDebatePrompt(lastUserMsg, seat, allProposals, sharedSources);
+              const response = await runner.provider.chat(
                 {
-                  messages: [councilContext, { role: 'user', content: prompt }],
+                  messages: [...councilSystem, { role: 'user', content: prompt }],
                   model: model.modelId,
                 },
-                credential.apiKey,
+                runner.apiKey,
                 abortController.signal,
                 // Debate can also trigger web_search if a model wants to verify
                 // a factual claim made by another member.
                 councilTools
               );
 
-              await accountUsage(response);
-              debates.set(model.modelId, response.content);
+              await accountUsage({ ...model, seatId: seat }, response);
+              debates.set(seat, response.content);
 
               emit({
                 type: 'voice.debate',
-                modelId: model.modelId,
+                modelId: seat,
                 round: 2,
                 debateText: response.content,
                 status: 'complete',
               });
             } catch (err) {
-              req.log.error({ err, modelId: model.modelId }, 'Council: debate failed');
+              req.log.error({ err, modelId: model.modelId, seat }, 'Council: debate failed');
             }
           })
         );
@@ -595,21 +646,19 @@ export async function handleCouncilRequest(
         const availableModelIds = allProposals.map((proposal) => proposal.modelId);
 
         await Promise.all(
-          councilModels.map(async (model) => {
-            const credential = credentials.get(model.provider)!;
-            const provider = getProvider(model.provider, credential.options);
-            if (!provider) return;
+          sitting.map(async (model) => {
+            const seat = seatOf(model);
+            const runner = runnerOf(model);
+            if (!runner) return;
+            // A seat never votes for itself: its own proposal is not offered.
+            const others = allProposals.filter((p) => p.modelId !== seat);
+            if (others.length === 0) return;
 
             try {
-              const debateSummary = debates.get(model.modelId) || '';
-              const prompt = buildVotePrompt(
-                lastUserMsg,
-                model.modelId,
-                allProposals,
-                debateSummary
-              );
+              const debateSummary = debates.get(seat) || '';
+              const prompt = buildVotePrompt(lastUserMsg, seat, others, debateSummary);
               const voteRequest = {
-                messages: [councilContext, { role: 'user' as const, content: prompt }],
+                messages: [...councilSystem, { role: 'user' as const, content: prompt }],
                 model: model.modelId,
               };
 
@@ -626,25 +675,25 @@ export async function handleCouncilRequest(
                 risk?: string;
               } | null = null;
               try {
-                const structured = await provider.chatStructured(
+                const structured = await runner.provider.chatStructured(
                   voteRequest,
                   VoteSchema,
-                  credential.apiKey,
+                  runner.apiKey,
                   abortController.signal
                 );
-                await accountUsage(structured);
+                await accountUsage({ ...model, seatId: seat }, structured);
                 parsed = structured.object;
               } catch (structErr) {
                 req.log.warn(
-                  { err: structErr, modelId: model.modelId },
+                  { err: structErr, modelId: model.modelId, seat },
                   'Council: structured vote failed, falling back to text parse'
                 );
-                const response = await provider.chat(
+                const response = await runner.provider.chat(
                   voteRequest,
-                  credential.apiKey,
+                  runner.apiKey,
                   abortController.signal
                 );
-                await accountUsage(response);
+                await accountUsage({ ...model, seatId: seat }, response);
                 const textParsed = parseVote(response.content);
                 if (textParsed) {
                   parsed = {
@@ -657,11 +706,12 @@ export async function handleCouncilRequest(
                 }
               }
 
-              const resolvedTarget = parsed
-                ? resolveVoteTarget(parsed.vote, availableModelIds)
-                : null;
+              // Resolved against every seat, so a vote for itself is recognised
+              // as such (and dropped) instead of matching a sibling seat.
+              const target = parsed ? resolveVoteTarget(parsed.vote, availableModelIds) : null;
+              const resolvedTarget = target === seat ? null : target;
               if (parsed && resolvedTarget) {
-                votes.set(model.modelId, {
+                votes.set(seat, {
                   targetModelId: resolvedTarget,
                   reason: parsed.reason,
                   improvement: parsed.improvement,
@@ -669,11 +719,11 @@ export async function handleCouncilRequest(
                   risk: parsed.risk,
                 });
 
-                const voteType = resolvedTarget === model.modelId ? 'for' : 'changed';
+                const voteType = resolvedTarget === seat ? 'for' : 'changed';
 
                 emit({
                   type: 'vote.cast',
-                  modelId: model.modelId,
+                  modelId: seat,
                   vote: voteType,
                   targetModelId: resolvedTarget,
                   reason: parsed.reason,
@@ -683,7 +733,7 @@ export async function handleCouncilRequest(
                 } as Record<string, unknown>);
               }
             } catch (err) {
-              req.log.error({ err, modelId: model.modelId }, 'Council: vote failed');
+              req.log.error({ err, modelId: model.modelId, seat }, 'Council: vote failed');
             }
           })
         );
@@ -694,7 +744,8 @@ export async function handleCouncilRequest(
           voteCounts.set(vote.targetModelId, (voteCounts.get(vote.targetModelId) || 0) + 1);
         }
 
-        let winnerModelId = councilModels[0]?.modelId || allProposals[0]?.modelId || '';
+        const seatById = (id: string) => councilModels.find((m) => seatOf(m) === id);
+        let winnerModelId = allProposals[0]?.modelId || seatOf(councilModels[0]!) || '';
         let maxVotes = 0;
         for (const [modelId, count] of voteCounts) {
           if (count > maxVotes) {
@@ -704,8 +755,8 @@ export async function handleCouncilRequest(
           }
 
           if (count === maxVotes && winnerModelId) {
-            const currentWinner = councilModels.find((model) => model.modelId === winnerModelId);
-            const challenger = councilModels.find((model) => model.modelId === modelId);
+            const currentWinner = seatById(winnerModelId);
+            const challenger = seatById(modelId);
             const currentWinnerTier = currentWinner?.tier === 'strong' ? 1 : 0;
             const challengerTier = challenger?.tier === 'strong' ? 1 : 0;
 
@@ -743,6 +794,7 @@ export async function handleCouncilRequest(
         }));
 
         let synthesisAnswer = '';
+        let synthesisWriter: (typeof councilModels)[number] | null = null;
 
         if (winnerProposal) {
           const synthesisPrompt = buildSynthesisPrompt(
@@ -755,27 +807,33 @@ export async function handleCouncilRequest(
             sharedSources
           );
 
-          const synthesisModel =
-            councilModels.find((m) => m.modelId === winnerModelId) || councilModels[0];
-          const credential = credentials.get(synthesisModel.provider)!;
-          const provider = getProvider(synthesisModel.provider, credential.options);
+          // The winner writes the synthesis; when it fails, the next seat
+          // that proposed takes over.
+          const winnerSeat = seatById(winnerModelId) ?? councilModels[0]!;
+          const writers = [winnerSeat, ...sitting.filter((m) => seatOf(m) !== seatOf(winnerSeat))];
 
-          if (provider) {
+          let wrote = false;
+          for (const synthesisModel of writers) {
+            const runner = runnerOf(synthesisModel);
+            if (!runner) continue;
+            const writerSeat = { ...synthesisModel, seatId: seatOf(synthesisModel) };
             try {
-              const response = await provider.chat(
+              const response = await runner.provider.chat(
                 {
-                  messages: [councilContext, { role: 'user', content: synthesisPrompt }],
+                  messages: [...councilSystem, { role: 'user', content: synthesisPrompt }],
                   model: synthesisModel.modelId,
                 },
-                credential.apiKey,
+                runner.apiKey,
                 abortController.signal,
                 // Synthesis may also invoke web_search if the model needs
                 // more context than the deliberation provided.
                 councilTools
               );
 
-              await accountUsage(response);
+              await accountUsage(writerSeat, response);
               synthesisAnswer = unwrapWholeAnswerFence(response.content);
+              synthesisWriter = synthesisModel;
+              wrote = true;
 
               // Second-pass review: ask the winner to verify it incorporated
               // all suggested improvements. Keep it short and deterministic.
@@ -783,15 +841,15 @@ export async function handleCouncilRequest(
               if (improvements.length > 0) {
                 try {
                   const reviewPrompt = buildSynthesisReviewPrompt(synthesisAnswer, improvements);
-                  const reviewResponse = await provider.chat(
+                  const reviewResponse = await runner.provider.chat(
                     {
-                      messages: [councilContext, { role: 'user', content: reviewPrompt }],
+                      messages: [...councilSystem, { role: 'user', content: reviewPrompt }],
                       model: synthesisModel.modelId,
                     },
-                    credential.apiKey,
+                    runner.apiKey,
                     abortController.signal
                   );
-                  await accountUsage(reviewResponse);
+                  await accountUsage(writerSeat, reviewResponse);
                   if (reviewResponse.content.trim()) {
                     synthesisAnswer = unwrapWholeAnswerFence(reviewResponse.content);
                   }
@@ -810,22 +868,34 @@ export async function handleCouncilRequest(
                 emit({ type: 'council.answer.delta', textDelta: token });
               }
 
-              emit({ type: 'council.answer.done' });
+              // `summary`: the decision in 1–3 sentences (the frame's
+              // «Síntesis»); older clients ignore it.
+              emit({
+                type: 'council.answer.done',
+                summary: splitCouncilAnswer(synthesisAnswer).summary,
+              });
+              break;
             } catch (err) {
               req.log.error({ err }, 'Council: synthesis failed');
-              emit({
-                type: 'turn.error',
-                code: 'SYNTHESIS_FAILED',
-                message: 'Failed to synthesize final answer',
-              });
+              break;
             }
+          }
+          if (!wrote) {
+            emit({
+              type: 'turn.error',
+              code: 'SYNTHESIS_FAILED',
+              message: 'Failed to synthesize final answer',
+            });
           }
         }
 
         const deliberationMs = Date.now() - deliberationStart;
+        const receipt = buildReceipt(usages, deliberationMs);
         const webSearchCount = searchLedger.length;
         const finalAnswer = unwrapWholeAnswerFence(
-          synthesisAnswer || winnerProposal?.content || 'No se pudo generar una respuesta'
+          cleanAssistantText(synthesisAnswer, councilToolNames) ||
+            winnerProposal?.content ||
+            'No se pudo generar una respuesta'
         );
 
         if (!incognito && targetConversationId) {
@@ -836,10 +906,13 @@ export async function handleCouncilRequest(
               role: 'assistant',
               content: finalAnswer,
               providerId: 'council',
-              modelId: winnerModelId,
+              // The real model of the winning seat (the turn keeps the seat id).
+              modelId: seatById(winnerModelId)?.modelId ?? winnerModelId,
               inputTokens: totalInputTokens || null,
               outputTokens: totalOutputTokens || null,
               tokensUsed: totalInputTokens + totalOutputTokens || null,
+              latencyMs: deliberationMs,
+              receipt: receipt as object,
             },
           });
 
@@ -879,6 +952,7 @@ export async function handleCouncilRequest(
                       ? (proposalSources.get(member.modelId) as unknown as object)
                       : undefined,
                     debateText: debates.get(member.modelId) ?? null,
+                    targetModelId: votes.get(member.modelId)?.targetModelId ?? null,
                     voteReason: votes.get(member.modelId)?.reason ?? null,
                     voteImprovement: votes.get(member.modelId)?.improvement ?? null,
                     confidence: votes.get(member.modelId)?.confidence ?? null,
@@ -907,17 +981,13 @@ export async function handleCouncilRequest(
         // Generate a readable title for brand-new conversations, using the winner's
         // model and the synthesized answer.
         if (!incognito && targetConversationId && isNewConversation && synthesisAnswer.trim()) {
-          const titleModel =
-            councilModels.find((m) => m.modelId === winnerModelId) ?? councilModels[0];
-          const titleCredential = credentials.get(titleModel.provider);
-          const titleProvider = titleCredential
-            ? getProvider(titleModel.provider, titleCredential.options)
-            : null;
-          if (titleProvider && titleCredential) {
+          const titleModel = synthesisWriter ?? seatById(winnerModelId) ?? councilModels[0]!;
+          const titleRunner = runnerOf(titleModel);
+          if (titleRunner) {
             const title = await generateConversationTitle(
-              titleProvider,
+              titleRunner.provider,
               titleModel.modelId,
-              titleCredential.apiKey,
+              titleRunner.apiKey,
               lastUserMsg,
               synthesisAnswer,
               abortController.signal
@@ -933,6 +1003,7 @@ export async function handleCouncilRequest(
         }
 
         // Final event
+        emit({ type: 'run.receipt', receipt });
         emit({ type: 'turn.done' });
         emit(
           incognito
@@ -943,9 +1014,8 @@ export async function handleCouncilRequest(
 
         maybeExtractCouncilMemories({
           messages,
-          winnerModelId,
-          councilModels,
-          credentials,
+          winner: synthesisWriter ?? seatById(winnerModelId) ?? null,
+          runners,
           userId,
           conversationId: targetConversationId,
           incognito,
@@ -961,7 +1031,8 @@ export async function handleCouncilRequest(
         });
         streamHub.finish(session, 'error');
       }
-    })();
+      // Never leave the session running without a terminal event.
+    })().finally(() => streamHub.settle(session));
   } catch (err) {
     req.log.error({ err }, 'Council: fatal error');
     if (!res.writableEnded) {

@@ -2,6 +2,7 @@ import { storage } from '../lib/storage';
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiGet, apiPut, apiDelete } from '../lib/api-client';
+import { friendlyError } from '../lib/settings-errors';
 import { PROVIDERS_CHANGED_EVENT } from '../lib/provider-events';
 
 export interface CouncilConfig {
@@ -47,7 +48,7 @@ export function useCouncilConfig(): UseCouncilConfigReturn {
         }
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : t('chat.errors.loadCouncilConfigFailed'));
+        setError(friendlyError(err, t('chat.errors.loadCouncilConfigFailed')));
         setConfig(null);
       })
       .finally(() => {
@@ -80,7 +81,7 @@ export function useCouncilConfig(): UseCouncilConfigReturn {
         const data = await apiPut<CouncilConfig>('/council/config', { modelIds, mode });
         setConfig(data);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : t('chat.errors.updateCouncilConfigFailed');
+        const msg = friendlyError(err, t('chat.errors.updateCouncilConfigFailed'));
         setError(msg);
         throw new Error(msg);
       }
@@ -94,7 +95,7 @@ export function useCouncilConfig(): UseCouncilConfigReturn {
       await apiDelete('/council/config');
       setConfig(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('chat.errors.deleteCouncilConfigFailed');
+      const msg = friendlyError(err, t('chat.errors.deleteCouncilConfigFailed'));
       setError(msg);
       throw new Error(msg);
     }

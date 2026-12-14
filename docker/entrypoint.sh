@@ -2,12 +2,23 @@
 # ============================================================================
 # entrypoint.sh — API container entrypoint
 # ============================================================================
-# 1. Optionally wait for PostgreSQL to be ready.
-# 2. Run Prisma migrations.
-# 3. Start the API server.
+# Role (first argument, default "api"):
+#   api    1. wait for PostgreSQL  2. run Prisma migrations  3. start the API
+#   worker 1. wait for PostgreSQL  2. generate Prisma Client  3. start the
+#          assistant worker (node dist/worker.js). Migrations are owned by the
+#          api role so two containers never race on them. See docs/worker.md.
 # ============================================================================
 
 set -e
+
+ROLE="${1:-api}"
+case "$ROLE" in
+    api|worker) ;;
+    *)
+        echo "[entrypoint] FATAL: unknown role '$ROLE' (expected api or worker)" >&2
+        exit 64
+        ;;
+esac
 
 # ---------------------------------------------------------------------------
 # Wait for PostgreSQL (optional, best-effort)
@@ -35,6 +46,18 @@ if [ -n "$DATABASE_URL" ]; then
     done
 else
     echo "[entrypoint] DATABASE_URL not set — skipping PostgreSQL wait."
+fi
+
+# ---------------------------------------------------------------------------
+# Worker role: no migrations (the api container applies them), just start.
+# ---------------------------------------------------------------------------
+if [ "$ROLE" = "worker" ]; then
+    echo "[entrypoint] Generating Prisma Client..."
+    cd /app/packages/db
+    npx prisma generate
+    echo "[entrypoint] Starting assistant worker..."
+    cd /app/apps/api
+    exec node dist/worker.js
 fi
 
 # ---------------------------------------------------------------------------

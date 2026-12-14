@@ -48,11 +48,21 @@ async function main() {
   }
 
   console.log(`[fetch-python-wasm] downloading CPython ${PYTHON_VERSION} (WASI) ...`);
-  const res = await fetch(URL, { redirect: 'follow' });
-  if (!res.ok) {
-    throw new Error(`download failed: HTTP ${res.status} for ${URL}`);
+  // Bounded: a stalled download used to hang the Docker build forever.
+  // 3 attempts, 120 s each, short backoff between them.
+  let buf;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(URL, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      buf = Buffer.from(await res.arrayBuffer());
+      break;
+    } catch (err) {
+      console.warn(`[fetch-python-wasm] attempt ${attempt}/3 failed: ${err?.message ?? err}`);
+      if (attempt === 3) throw new Error(`download failed after 3 attempts for ${URL}`);
+      await new Promise((r) => setTimeout(r, attempt * 3000));
+    }
   }
-  const buf = Buffer.from(await res.arrayBuffer());
 
   const actual = sha256(buf);
   if (actual !== EXPECTED_SHA256) {

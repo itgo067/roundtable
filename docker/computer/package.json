@@ -1,0 +1,12 @@
+{
+  "name": "roundtable-computer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Per-user cloud computers on a Docker host (docs/computer.md)",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

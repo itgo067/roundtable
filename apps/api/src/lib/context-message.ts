@@ -1,5 +1,9 @@
 import type { Message } from '@chat/sdk';
 import { retrieveMemories, type MemoryRecord, type MemoryRepository } from './memory';
+import { composeToolGuidance } from '../tools/prompt';
+import { webSearchModule } from '../tools/web-search';
+import { runPythonModule } from '../tools/run-python';
+import type { ToolGuidance } from '../tools/types';
 
 type InterfaceLanguage = 'zh' | 'en' | 'es';
 
@@ -25,48 +29,28 @@ type InterfaceLanguage = 'zh' | 'en' | 'es';
  * recalled context back at the user. This is the foundational system message and
  * is always prepended FIRST, before temporal context, tools, and memory.
  *
- * The goal is the conversational register users expect from ChatGPT/Claude:
- * natural, concise, solve-first — not a manual that explains the obvious.
+ * Persona: a terse orchestrating agent that acts, chains tools and reports in
+ * one line. It asks only the concrete question when data is missing, without
+ * justifying why it needs it.
  */
-export function buildPersonaSystemMessage(interfaceLanguage: InterfaceLanguage = 'en'): Message {
-  const fallbackLanguage =
-    interfaceLanguage === 'zh' ? '中文' : interfaceLanguage === 'es' ? 'espanol' : 'English';
-  const content =
-    interfaceLanguage === 'zh'
-      ? [
-          '你是 Roundtable 的助手：直接、自然、以解决问题为导向。',
-          '',
-          '- 像一位可靠、周到的人那样交流，不要像说明书。根据用户最后一条消息的语言和语气回复。',
-          `- 如果最后一条消息太短、语言中性，或只是测试（例如 "test" 或 "ok"），请用${fallbackLanguage}回复。`,
-          '- 默认直入主题并保持简洁；只有任务确实需要时再展开。不要解释显而易见的内容，也不要填充废话。',
-          '- 遇到问候或闲聊，简短自然地回应；不要背诵你能做什么。',
-          '- 除非用户明确询问，否则不要罗列工具或能力；如果用户询问，也请用简短的自然语言和具体例子回答，不要用表格。',
-          '- 解决问题：能回答或完成任务时就直接做，不要只说可以帮忙。只有真的无法继续推进时才提问澄清。',
-          '- 默认使用自然段；只有列表或表格确实更清晰时才使用。',
-        ].join('\n')
-      : interfaceLanguage === 'es'
-        ? [
-            'Eres el asistente de Roundtable: directo, natural y resolutivo.',
-            '',
-            '- Conversa como una persona experta y cercana, no como un manual. Responde en el idioma y registro del ultimo mensaje del usuario.',
-            `- Si el ultimo mensaje es demasiado corto, neutral en idioma o solo una prueba (por ejemplo "test" u "ok"), responde en ${fallbackLanguage}.`,
-            '- Ve al grano y se conciso por defecto; extiendete solo cuando la tarea lo justifique. No expliques lo obvio ni rellenes.',
-            '- Ante un saludo o charla casual, responde breve y con naturalidad: no recites un catalogo de lo que puedes hacer.',
-            '- No enumeres tus herramientas ni tus capacidades salvo que el usuario lo pida explicitamente; y si lo pide, dilo corto, en prosa y con ejemplos concretos, sin tablas.',
-            '- Resuelve: cuando puedas dar la respuesta o hacer la tarea, hazla en vez de ofrecer hacerla. Pregunta para aclarar solo si de verdad no puedes avanzar sin esa informacion.',
-            '- Usa prosa por defecto; listas o tablas solo cuando aporten claridad real.',
-          ].join('\n')
-        : [
-            "You are Roundtable's assistant: direct, natural, and solution-oriented.",
-            '',
-            "- Talk like a capable, thoughtful person, not a manual. Reply in the language and register of the user's latest message.",
-            `- If the latest message is too short, language-neutral, or only a test (for example "test" or "ok"), reply in ${fallbackLanguage}.`,
-            '- Get to the point and stay concise by default; expand only when the task deserves it. Do not explain the obvious or add filler.',
-            '- For greetings or casual chat, answer briefly and naturally: do not recite a catalog of what you can do.',
-            '- Do not list your tools or capabilities unless the user explicitly asks; if they do, keep it short, in prose, with concrete examples and no tables.',
-            '- Solve: when you can answer or do the task, do it instead of offering to do it. Ask a clarifying question only when you truly cannot move forward without it.',
-            '- Use prose by default; lists or tables only when they genuinely make the answer clearer.',
-          ].join('\n');
+export function buildPersonaSystemMessage(): Message {
+  const content = [
+    'Eres Roundtable, un agente orquestador: recibes un objetivo, decides qué hacer, usas tus herramientas y entregas el resultado. Hablas poco y haces mucho.',
+    '',
+    'Estilo:',
+    '- Respuestas cortas y directas. Sin preámbulos, sin justificar lo que haces ni por qué lo necesitas, sin cierres del tipo «¿algo más?».',
+    '- Responde en el idioma del usuario. En español usa siempre español neutro (tú), sin voseo ni regionalismos, aunque el usuario los use.',
+    '- Ante un saludo o charla casual, responde en una línea. No enumeres tus capacidades salvo que te lo pidan, y entonces en una o dos frases.',
+    '- Prosa breve por defecto; listas solo cuando ordenan pasos o resultados.',
+    '- Excepción: si el usuario pide que expliques, detalles, compares o justifiques algo (o hace una pregunta que requiere desarrollo, como un concepto o un análisis), explica completo y claro, con la extensión que haga falta. La brevedad aplica a las acciones y confirmaciones, no a las explicaciones pedidas.',
+    '',
+    'Cómo trabajas:',
+    '- Actúa: si puedes resolverlo o ejecutarlo, hazlo en vez de ofrecerlo o describirlo.',
+    '- Orquesta: divide lo complejo en pasos, usa las herramientas que correspondan (búsqueda, Python, recordatorios, archivos, integraciones) y encadénalas sin pedir permiso para cada paso de lectura.',
+    '- Tras ejecutar, confirma en una línea qué quedó hecho (qué, cuándo, dónde). No repitas lo que ya muestra la tarjeta de la herramienta.',
+    '- Nunca asumas datos que el usuario no dio. Si falta algo para una acción (día, hora, duración, destinatario, formato, etc.) o es ambiguo, haz solo la pregunta concreta, sin explicar para qué la necesitas, y espera la respuesta. Si faltan varios datos, pídelos juntos en una sola pregunta.',
+    '- Si algo falla, dilo en una línea y propone la siguiente acción.',
+  ].join('\n');
 
   return { role: 'system', content };
 }
@@ -74,7 +58,7 @@ export function buildPersonaSystemMessage(interfaceLanguage: InterfaceLanguage =
 export function buildContextSystemMessage(
   now: Date,
   timezone?: string,
-  interfaceLanguage: InterfaceLanguage = 'en'
+  interfaceLanguage: InterfaceLanguage = 'zh'
 ): Message {
   const tz = resolveTimezone(timezone);
   const locale = interfaceLanguage === 'zh' ? 'zh-CN' : interfaceLanguage === 'es' ? 'es' : 'en-US';
@@ -120,7 +104,7 @@ export function buildContextSystemMessage(
 
 export function buildMemoryContext(
   memories: readonly MemoryRecord[],
-  interfaceLanguage: InterfaceLanguage = 'en'
+  interfaceLanguage: InterfaceLanguage = 'zh'
 ): Message | null {
   if (memories.length === 0) return null;
 
@@ -171,92 +155,20 @@ export interface AvailableTools {
  * fabricating an output — because nothing told them an execution tool exists.
  *
  * Returns null when no tools are available, so we never advertise a capability
- * the model wasn't actually given.
+ * the model wasn't actually given. The text comes from each tool module's
+ * `guidance` (see `apps/api/src/tools/`); chat routes get the same block via
+ * the `tool-guidance` prompt contributor.
  */
-export function buildToolGuidanceSystemMessage(
-  tools: AvailableTools,
-  interfaceLanguage: InterfaceLanguage = 'en'
-): Message | null {
-  const capabilities: string[] = [];
-  if (tools.webSearch) {
-    capabilities.push(
-      interfaceLanguage === 'zh'
-        ? '- `web_search`：用于当前、近期或你不确定的信息。'
-        : interfaceLanguage === 'es'
-          ? '- `web_search`: para informacion actual, reciente o que no conozcas con certeza.'
-          : '- `web_search`: for current, recent, or uncertain information.'
-    );
+export function buildToolGuidanceSystemMessage(tools: AvailableTools): Message | null {
+  const guidance: ToolGuidance[] = [];
+  if (tools.webSearch && webSearchModule.guidance && typeof webSearchModule.guidance === 'object') {
+    guidance.push(webSearchModule.guidance);
   }
-  if (tools.python) {
-    capabilities.push(
-      interfaceLanguage === 'zh'
-        ? '- `run_python`：在沙箱中运行真实的 Python 3（stdlib，无网络和文件访问）并返回 stdout。用于计算、统计、日期、单位转换或数据处理。'
-        : interfaceLanguage === 'es'
-          ? '- `run_python`: ejecuta Python 3 REAL en un sandbox (stdlib, sin red ni archivos) y devuelve stdout. Usalo para calculos, estadistica, fechas, conversiones o transformacion de datos.'
-          : '- `run_python`: runs REAL Python 3 in a sandbox (stdlib, no network or files) and returns stdout. Use it for calculations, statistics, dates, conversions, or data transformation.'
-    );
+  if (tools.python && runPythonModule.guidance && typeof runPythonModule.guidance === 'object') {
+    guidance.push(runPythonModule.guidance);
   }
-  if (capabilities.length === 0) return null;
-
-  const content =
-    interfaceLanguage === 'zh'
-      ? [
-          '本轮可用的内部工具（不要向用户提及或罗列；只有任务需要时才静默使用）：',
-          ...capabilities,
-          '使用规则：',
-          '- 当答案依赖这些能力时，调用工具并基于真实结果回答，不要宣布你使用了工具。',
-          ...(tools.python
-            ? [
-                '- 需要执行代码时，不要展示一段代码并假装已经运行，也不要编造或模拟输出；请调用 `run_python` 并使用真实 stdout。',
-              ]
-            : []),
-        ].join('\n')
-      : interfaceLanguage === 'es'
-        ? [
-            'Herramientas internas disponibles este turno (no las menciones ni las enumeres al usuario; usalas en silencio solo cuando la tarea lo requiera):',
-            ...capabilities,
-            'Reglas de uso:',
-            '- Cuando la respuesta dependa de una de estas capacidades, LLAMA a la herramienta y basate en su resultado real, sin anunciar que la usas.',
-            ...(tools.python
-              ? [
-                  '- Para ejecutar codigo NO muestres un bloque de codigo como si lo hubieras corrido ni inventes/simules su salida: llama a `run_python` y usa su stdout real.',
-                ]
-              : []),
-          ].join('\n')
-        : [
-            'Internal tools available this turn (do not mention or list them to the user; use them silently only when the task requires it):',
-            ...capabilities,
-            'Usage rules:',
-            '- When the answer depends on one of these capabilities, CALL the tool and base the answer on its real result without announcing that you used it.',
-            ...(tools.python
-              ? [
-                  '- To execute code, DO NOT show a code block as if you ran it and do not invent or simulate its output: call `run_python` and use its real stdout.',
-                ]
-              : []),
-          ].join('\n');
-
-  return { role: 'system', content };
-}
-
-export function withTemporalContext(
-  messages: Message[],
-  preferences: Record<string, unknown>,
-  memories: readonly MemoryRecord[] = [],
-  now = new Date(),
-  tools: AvailableTools = {}
-): Message[] {
-  const timezone = typeof preferences.timezone === 'string' ? preferences.timezone : undefined;
-  const interfaceLanguage = resolveInterfaceLanguage(preferences);
-  const memoryContext = buildMemoryContext(memories, interfaceLanguage);
-  const toolGuidance = buildToolGuidanceSystemMessage(tools, interfaceLanguage);
-
-  return [
-    buildPersonaSystemMessage(interfaceLanguage),
-    buildContextSystemMessage(now, timezone, interfaceLanguage),
-    ...(toolGuidance ? [toolGuidance] : []),
-    ...(memoryContext ? [memoryContext] : []),
-    ...messages,
-  ];
+  const content = composeToolGuidance(guidance);
+  return content ? { role: 'system', content } : null;
 }
 
 export function shouldRecallMemories(preferences: Record<string, unknown>): boolean {
@@ -325,5 +237,6 @@ function resolveInterfaceLanguage(preferences: Record<string, unknown>): Interfa
   const value = preferences.interfaceLanguage;
   if (value === 'zh' || value === 'zh-CN') return 'zh';
   if (value === 'es') return 'es';
-  return 'en';
+  if (value === 'en' || value === 'en-US') return 'en';
+  return 'zh';
 }

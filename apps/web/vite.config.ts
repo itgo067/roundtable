@@ -16,7 +16,7 @@ export default defineConfig({
         const name = chunk.fileName;
         // Exclude lazy route chunks and lazy-rendered chat message/markdown
         // chunks so the welcome screen doesn't pay for code it won't use.
-        return !/LoginPage|RegisterPage|AdminPage|SettingsPage|PieChart|ChatMessageItem|markdown/.test(
+        return !/LoginPage|RegisterPage|AdminPage|SettingsPage|PieChart|ChatMessageItem|Exchanges|markdown/.test(
           name
         );
       },
@@ -26,10 +26,11 @@ export default defineConfig({
   // vars are exposed to the client bundle; everything else stays server-side.
   envDir: '../../',
   server: {
-    port: 3000,
+    port: Number(process.env.WEB_DEV_PORT ?? 3000),
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        // QA runs a second API next to the docker stack (scripts/qa/README).
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:4000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

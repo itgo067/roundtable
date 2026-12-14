@@ -15,6 +15,7 @@ let hookState: {
     capabilities: string[];
   }>;
   activeIds: string[];
+  enabled?: boolean;
   loading: boolean;
   error: string | null;
   save: typeof saveMock;
@@ -24,8 +25,9 @@ vi.mock('../hooks/useActiveModels', () => ({
   useActiveModels: () => hookState,
 }));
 
-function model(id: string) {
+function model(id: string, extra: { missing?: boolean } = {}) {
   return {
+    ...extra,
     id,
     name: id.toUpperCase(),
     provider: 'openai',
@@ -84,5 +86,45 @@ describe('ActiveModelsModal (#1)', () => {
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(saveMock).toHaveBeenCalled());
     expect(saveMock).toHaveBeenCalledWith([]);
+  });
+
+  it('lists every model (no cap) with the active ones first', () => {
+    hookState.models = Array.from({ length: 40 }, (_, i) => model(`m-${i}`));
+    hookState.activeIds = ['m-39'];
+    render(<ActiveModelsModal providerId="openai" providerName="OpenAI" onClose={() => {}} />);
+    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(boxes).toHaveLength(40);
+    expect(boxes[0]!.checked).toBe(true);
+    expect(screen.getByText('1 of 40 active')).toBeInTheDocument();
+  });
+
+  it('searches long lists and «All» only adds what is listed', () => {
+    hookState.models = Array.from({ length: 12 }, (_, i) =>
+      model(i < 3 ? `claude-${i}` : `x-${i}`)
+    );
+    hookState.activeIds = ['x-5'];
+    render(<ActiveModelsModal providerId="openai" providerName="OpenAI" onClose={() => {}} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'claude' } });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    fireEvent.click(screen.getByText('All results'));
+    expect(screen.getByText('4 of 12 active')).toBeInTheDocument();
+  });
+
+  it('does not save an empty selection (switch the provider off instead)', () => {
+    render(<ActiveModelsModal providerId="openai" providerName="OpenAI" onClose={() => {}} />);
+    fireEvent.click(screen.getByText('None'));
+    expect(screen.getByText('Save')).toBeDisabled();
+    expect(screen.getByText(/turn it off in Providers/)).toBeInTheDocument();
+  });
+
+  it('keeps a saved model the catalogue dropped, flagged, and says when the provider is inactive', () => {
+    hookState.models = [model('gpt-5.4'), model('gone', { missing: true })];
+    hookState.activeIds = ['gpt-5.4', 'gone'];
+    hookState.enabled = false;
+    render(<ActiveModelsModal providerId="openai" providerName="OpenAI" onClose={() => {}} />);
+    expect(screen.getByText('No longer in the provider catalogue')).toBeInTheDocument();
+    expect(screen.getByText(/This provider is inactive/)).toBeInTheDocument();
+    // The count is over the catalogue: the dropped id is not a model to count.
+    expect(screen.getByText(/1 of 1 active/)).toBeInTheDocument();
   });
 });

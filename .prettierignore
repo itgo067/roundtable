@@ -7,3 +7,8 @@ pnpm-lock.yaml
 packages/db/prisma/migrations/**
 *.md
 lazycat/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+.claude/
+# Impeccable tool state (generated)
+**/.impeccable/questions/**
+# Imagine factory contracts: kept byte-identical to openspec/changes/imagine-factory/design.md §3
+apps/api/src/imagine/factory/types.ts

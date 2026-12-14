@@ -1,0 +1,56 @@
+# ============================================================================
+# Browser worker box (production). docs/browser-agent.md, «Production».
+#
+# Runs ONLY the browser service, on its own machine: never on the box with the
+# production database / Redis. The API reaches it over a PRIVATE network
+# (WireGuard / Tailscale / the provider's private LAN) with the shared secret
+# BROWSER_SERVICE_TOKEN; nothing is published on a public interface.
+#
+#   cd docker/browser
+#   BROWSER_BIND=10.8.0.2 BROWSER_RUNTIME=runsc \
+#     docker compose -f compose.worker.yml up -d --build --scale browser=3
+#   sudo OUR_IPS="203.0.113.10" ./egress-firewall.sh      # once per boot
+#
+# Then on the API box: BROWSER_SERVICE_URL=http://10.8.0.2:3101,http://10.8.0.2:3102,…
+# (one URL per replica; each replica holds ONE session, so its container limits
+# are that session's limits).
+# ============================================================================
+services:
+  browser:
+    build:
+      context: .
+    image: roundtable-browser:1
+    restart: unless-stopped
+    # gVisor (`runsc`) when installed on the worker (recommended); runc otherwise.
+    runtime: ${BROWSER_RUNTIME:-runc}
+    environment:
+      BROWSER_SERVICE_TOKEN: ${BROWSER_SERVICE_TOKEN:?set BROWSER_SERVICE_TOKEN (32+ chars)}
+      BROWSER_MAX_SESSIONS: 1
+      BROWSER_SESSION_IDLE_MS: ${BROWSER_SESSION_IDLE_MS:-120000}
+      # Technical TTL of one session (6 h): keep >= the API's BROWSER_RUN_CEILING_HOURS.
+      BROWSER_SESSION_MAX_MS: ${BROWSER_SESSION_MAX_MS:-21600000}
+      BROWSER_ACTION_TIMEOUT_MS: ${BROWSER_ACTION_TIMEOUT_MS:-20000}
+      BROWSER_SESSION_MAX_MB: ${BROWSER_SESSION_MAX_MB:-200}
+    # One port per replica on the PRIVATE address only (3101, 3102, …).
+    ports:
+      - '${BROWSER_BIND:?set BROWSER_BIND to the private address}:3101-3110:3000'
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+      - /home/pwuser:size=64m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - egress
+
+networks:
+  # A dedicated bridge so egress-firewall.sh can match its traffic by interface.
+  egress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: rt-browser0

@@ -1,0 +1,719 @@
+/* ---------- Imagine: the factory in the Mesa (docs/imagine.md, «Fábrica:
+   la Mesa»). Equipo (roles as avatars in the voice of their stage, one word
+   of status, the budget under them), the plan as stages of parallel tasks
+   with the quality gate, App en vivo, approvals and «Presupuesto agotado».
+   Same card grammar as the rest of the board; only the work moves (the
+   running ring and the live dot breathe), reduced motion paints the state.
+   ---------- */
+
+/* Avatar: the role's initial in its stage's voice; a badge for done /
+   failed / blocked; a cobalt ring while it works. */
+.fx-av {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--v) 16%, var(--elevated));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v) 55%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--v);
+}
+.fx-av[data-s='waiting'] {
+  opacity: 0.55;
+}
+.fx-av[data-s='working'] {
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--v) 55%, transparent),
+    0 0 0 2px var(--elevated),
+    0 0 0 4px var(--cobalt);
+  animation: im-breathe 1.1s var(--ease-in-out) infinite alternate;
+}
+.fx-av__badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--elevated);
+  border-radius: 50%;
+  color: #fff;
+}
+.fx-av[data-s='done'] .fx-av__badge {
+  background: var(--success);
+}
+.fx-av[data-s='failed'] .fx-av__badge {
+  background: var(--danger);
+}
+.fx-av[data-s='blocked'] .fx-av__badge {
+  background: var(--warning);
+}
+
+.fx-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.fx-pause:hover {
+  background: var(--warm-neutral);
+}
+.fx-pause:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Budget: two thin meters. */
+.fx-budget {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 6px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.fx-meter {
+  display: grid;
+  grid-template-columns: auto minmax(3rem, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-meta);
+}
+.fx-meter__bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--warm-neutral);
+}
+.fx-meter__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-meta);
+}
+.fx-meter[data-level='high'] .fx-meter__bar i {
+  background: var(--warning);
+}
+.fx-meter[data-level='out'] .fx-meter__bar i {
+  background: var(--danger);
+}
+.fx-meter[data-level='out'] .fx-meter__text {
+  color: var(--danger);
+}
+
+/* App en vivo: desktop / mobile. */
+.fx-device {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 10px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--warm-neutral);
+}
+.fx-device button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink-meta);
+  cursor: pointer;
+}
+.fx-device button[aria-pressed='true'] {
+  background: var(--elevated);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-1);
+}
+.fx-device button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.fx-preview__view[data-device='mobile'] {
+  background: var(--warm-neutral);
+}
+.fx-preview__view[data-device='mobile'] iframe {
+  width: min(390px, 100%);
+  margin: 0 auto;
+  border-inline: 1px solid var(--hairline);
+}
+
+/* Approvals and «Presupuesto agotado». */
+.fx-approve__task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.fx-approve__task .fx-av {
+  font-size: 9px;
+}
+.fx-spent .ok__title svg {
+  color: var(--warning);
+}
+.fx-spent .fx-budget {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-av[data-s='working'],
+  .fx-run i {
+    animation: none;
+  }
+}
+
+/* ─── The factory told as a conversation (FactoryThread) ─────────────────── */
+.fxt {
+  display: grid;
+  gap: 0.875rem;
+  max-width: 70ch;
+  justify-items: start;
+}
+.fxt__say {
+  margin: 0;
+  max-width: 36rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1.125rem 1.125rem 1.125rem 0.375rem;
+  background: var(--bg-surface);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--text-1);
+  text-wrap: pretty;
+}
+.fxt__say p {
+  margin: 0;
+}
+.fxt__say ul {
+  margin: 0.375rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-2);
+  font-size: 0.95rem;
+}
+.fxt__line {
+  display: block;
+}
+.fxt__line + .fxt__line {
+  margin-top: 0.25rem;
+}
+.fxt__say[data-tone='danger'] {
+  background: var(--danger-wash);
+  color: var(--text-1);
+}
+.fxt__checks {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-items: start;
+}
+.fxt__check {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.375rem 0.875rem 0.375rem 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  font-size: var(--rt-text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+  animation: fxt-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fxt__check > svg {
+  flex: none;
+  align-self: center;
+  color: var(--success);
+}
+.fxt__who {
+  font-weight: var(--rt-weight-strong);
+  color: var(--text-1);
+}
+.fxt__shots {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+.fxt__shot {
+  flex: none;
+  display: block;
+  width: 7.5rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms ease;
+}
+.fxt__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+a.fxt__shot:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.35);
+}
+a.fxt__shot:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+.fxt__shot[data-loading] {
+  background: linear-gradient(90deg, var(--bg-surface), var(--bg-elevated), var(--bg-surface));
+  background-size: 200% 100%;
+  animation: fxt-shimmer 1.4s linear infinite;
+}
+.fxt__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.4rem 0.3rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+.fxt__pill:not(:has(.fx-pause)) {
+  padding-right: 0.875rem;
+}
+.fxt__pill[data-tone='needs'] {
+  border-color: var(--warning-line);
+  background: var(--warning-wash);
+  color: var(--text-1);
+}
+.fxt__pill[data-tone='needs'] > i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.fxt__pill .fx-pause {
+  margin: 0;
+}
+.fx-code {
+  font-family: var(--rt-font-mono);
+  font-size: 0.88em;
+  padding: 0.05em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  overflow-wrap: anywhere;
+}
+
+@keyframes fxt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes fxt-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fxt__check,
+  .fxt__shot[data-loading] {
+    animation: none;
+  }
+}
+
+/* ─── The living graph (FactoryGraph, on React Flow) ───────────────────────── */
+.fxg {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.fxg-canvas {
+  position: relative;
+  flex: 1 1 1180px;
+  min-width: 0;
+  height: 30rem;
+  --xy-background-color: var(--bg-app);
+  --xy-background-pattern-color: color-mix(in srgb, var(--text-3) 30%, transparent);
+  --xy-edge-stroke: color-mix(in srgb, var(--success) 45%, var(--border));
+  --xy-edge-stroke-width: 1.6;
+  --xy-controls-button-background-color: var(--bg-elevated);
+  --xy-controls-button-background-color-hover: var(--bg-surface);
+  --xy-controls-button-color: var(--text-2);
+  --xy-controls-button-color-hover: var(--text-1);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--rt-shadow-sm);
+  --xy-minimap-background-color: var(--bg-elevated);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  --xy-minimap-node-background-color: var(--bg-surface);
+  --xy-attribution-background-color: transparent;
+}
+.fxg-canvas[data-vertical] {
+  height: 40rem;
+}
+.fxg-canvas .react-flow__attribution a {
+  color: var(--text-3);
+  font-size: 10px;
+}
+.fxg-canvas .react-flow__controls {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.fxg-canvas .react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--stage {
+  fill: transparent;
+  stroke: none;
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--done {
+  fill: var(--success);
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--live {
+  fill: var(--cobalt);
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--found,
+.fxg-canvas .react-flow__minimap-node.fxg-mini--waiting {
+  fill: var(--warning);
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--failed {
+  fill: var(--danger);
+}
+.fxg-canvas .react-flow__minimap-node.fxg-mini--next,
+.fxg-canvas .react-flow__minimap-node.fxg-mini--request {
+  fill: var(--control-line, var(--border));
+}
+.fxg-canvas .react-flow__edge.fxg-edge--next .react-flow__edge-path {
+  stroke: var(--control-line, var(--border));
+  stroke-dasharray: 3 5;
+}
+.fxg-canvas .react-flow__edge.fxg-edge--live .react-flow__edge-path {
+  stroke: var(--cobalt);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cobalt) 70%, transparent));
+}
+.fxg-canvas .react-flow__handle {
+  width: 6px;
+  height: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: var(--control-line, var(--border));
+  opacity: 0.8;
+}
+.fxg-canvas .react-flow__node {
+  cursor: pointer;
+}
+.fxg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  font-size: var(--rt-text-xs);
+  color: var(--text-2);
+}
+.fxg-badge > svg {
+  color: var(--success);
+}
+.fxg-node {
+  display: grid;
+  gap: 0.5rem;
+  width: 13.5rem;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms ease;
+}
+.fxg-node:hover {
+  transform: translateY(-1px);
+}
+.fxg-node:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+.fxg-node[data-picked] {
+  border-color: var(--text-2);
+}
+.fxg-node--request {
+  cursor: default;
+  width: 10rem;
+}
+.fxg-node__meta {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.fxg-node--request:hover {
+  transform: none;
+}
+.fxg-node__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.fxg-node__head b {
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fxg-node__who {
+  flex: none;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.fxg-node[data-state='done'] {
+  border-color: var(--success-line);
+  background: color-mix(in srgb, var(--success-wash) 55%, var(--bg-elevated));
+}
+.fxg-node__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--rt-text-xs);
+  color: var(--success);
+}
+.fxg-node[data-state='live'] {
+  border-color: var(--cobalt);
+  background: color-mix(in srgb, var(--cobalt-wash) 70%, var(--bg-elevated));
+  animation: fxg-glow 2.4s ease-in-out infinite;
+}
+.fxg-node__doing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: var(--rt-text-xs);
+  color: var(--accent-text);
+}
+.fxg-node__doing > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fxg-node[data-state='found'] {
+  border-color: var(--warning-line);
+  background: color-mix(in srgb, var(--warning-wash) 70%, var(--bg-elevated));
+}
+.fxg-node__found {
+  display: grid;
+  gap: 0.375rem;
+  font-size: var(--rt-text-xs);
+  color: var(--warning);
+}
+.fxg-node__found ul {
+  margin: 0;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.2rem;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.fxg-node[data-state='waiting'] {
+  border-color: var(--warning-line);
+  background: color-mix(in srgb, var(--warning-wash) 60%, var(--bg-elevated));
+}
+.fxg-node__waiting {
+  font-size: var(--rt-text-xs);
+  color: var(--warning);
+}
+.fxg-node[data-state='failed'] {
+  border-color: var(--danger-line);
+}
+.fxg-node__failed {
+  font-size: var(--rt-text-xs);
+  color: var(--danger);
+}
+.fxg-node[data-state='next'] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-3);
+}
+.fxg-node__next {
+  font-size: var(--rt-text-xs);
+}
+.fxg-px {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, 3px);
+  gap: 2px;
+  color: currentColor;
+}
+.fxg-px i {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: currentColor;
+  animation: fxg-px 1.2s ease-in-out infinite;
+}
+.fxg-panel {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 22rem;
+  max-width: 40rem;
+  min-width: 0;
+  margin: 1rem;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  box-shadow: var(--rt-shadow-md);
+  overflow: hidden;
+}
+.fxg-panel .bcard {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.fxg-panel__body {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem;
+}
+.fxg-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: var(--rt-text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.fxg-panel__head b {
+  color: var(--text-1);
+  font-weight: var(--rt-weight-strong);
+}
+.fxg-panel__close {
+  flex: none;
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.fxg-panel__close:hover {
+  color: var(--text-1);
+  background: var(--bg-surface);
+}
+.fxg-crits {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--rt-text-sm);
+  line-height: 1.45;
+}
+.fxg-crits li {
+  display: flex;
+  gap: 0.5rem;
+  color: var(--text-1);
+}
+.fxg-crits li > svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--text-3);
+}
+.fxg-crits li[data-m='ok'] > svg {
+  color: var(--success);
+}
+.fxg-crits li[data-m='bad'] > svg {
+  color: var(--danger);
+}
+.fxg-crits__why {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+
+@keyframes fxg-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes fxg-px {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes fxg-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 transparent,
+      0 8px 24px -12px color-mix(in srgb, var(--cobalt) 55%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--cobalt) 18%, transparent),
+      0 10px 30px -10px color-mix(in srgb, var(--cobalt) 70%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fxg-node[data-state='live'],
+  .fxg-px i {
+    animation: none;
+  }
+  .fxg-px i {
+    opacity: 0.7;
+  }
+}
+
+.fxg-col__name {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.fxg-canvas .react-flow__node-stage {
+  cursor: default;
+  pointer-events: none;
+}

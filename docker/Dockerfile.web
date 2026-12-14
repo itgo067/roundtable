@@ -38,6 +38,7 @@ COPY packages/providers/package.json packages/providers/
 COPY packages/router/package.json packages/router/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/tsconfig/package.json packages/tsconfig/
+COPY packages/brand/package.json packages/brand/
 
 # Install all dependencies (including devDeps needed for the Vite build).
 # Lifecycle scripts are skipped so test-only optional peers such as canvas do
@@ -62,6 +63,12 @@ ENV VITE_GITHUB_ENABLED=${VITE_GITHUB_ENABLED}
 # only works on the user's own machine). Set VITE_CODEX_ENABLED=false to hide.
 ARG VITE_CODEX_ENABLED
 ENV VITE_CODEX_ENABLED=${VITE_CODEX_ENABLED}
+# Imagine (4th mode) is hidden unless true; the API needs IMAGINE_ENABLED=true too.
+ARG VITE_IMAGINE_ENABLED
+ENV VITE_IMAGINE_ENABLED=${VITE_IMAGINE_ENABLED}
+# Privacy Policy / Terms links (default r8e.org; empty hides them). docs/email.md
+ARG VITE_LEGAL_BASE_URL=https://r8e.org
+ENV VITE_LEGAL_BASE_URL=${VITE_LEGAL_BASE_URL}
 
 # Build the web app. Turbo ensures workspace dependencies are built first.
 RUN pnpm turbo run build --filter @chat/web

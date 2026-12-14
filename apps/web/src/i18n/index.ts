@@ -23,7 +23,9 @@ void i18n
       en: { translation: en },
       es: { translation: es },
     },
-    fallbackLng: 'zh',
+    // Chinese ships progressively: untranslated keys fall back to English
+    // instead of rendering the raw key path.
+    fallbackLng: ['zh', 'en'],
     supportedLngs: SUPPORTED_LANGUAGES,
     nonExplicitSupportedLngs: true,
     // Resources are bundled inline (no async backend), so init is synchronous

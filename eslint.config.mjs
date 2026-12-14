@@ -20,6 +20,10 @@ export default tseslint.config(
       '**/astro.config.*',
       'apps/landing/src/env.d.ts',
       '**/.astro/**',
+      // Agent git worktrees (parallel branches checked out inside the repo).
+      '.claude/**',
+      // Brandbook tooling (Node CommonJS script, private).
+      'brand/**',
       'packages/db/prisma/migrations/**',
       '.opencode/**', // opencode agent tooling, not part of the app
       '.cursor/**', // cursor agent skills, not part of the app
@@ -44,6 +48,16 @@ export default tseslint.config(
   {
     // Backend + packages run in Node (incl. build/maintenance scripts).
     files: ['apps/api/**/*.ts', 'apps/api/scripts/**/*.mjs', 'packages/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    // Browser service (docker/browser): Node, plus functions evaluated in the page.
+    files: ['docker/browser/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
+    // Computer service (docker/computer): plain Node.
+    files: ['docker/computer/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

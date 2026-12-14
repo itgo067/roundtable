@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>Roundtable</title>
+  <!-- Favicon: the mark on a near-black tile; heavier ring so it holds at 16px. -->
+  <defs>
+    <mask id="rt-fav" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+      <rect width="32" height="32" fill="#fff"/>
+      <path d="M18 3h4.5v26l-2.25-2.25L18 29z" fill="#000" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="#141413"/>
+  <circle cx="15.5" cy="16" r="9" fill="none" stroke="#FFFFFF" stroke-width="3.75" mask="url(#rt-fav)"/>
+  <path d="M18 3h4.5v26l-2.25-2.25L18 29z" fill="#6C8DF5"/>
+</svg>

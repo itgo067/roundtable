@@ -60,8 +60,13 @@ describe('validateActiveModelIds (#1 — PUT validation)', () => {
   });
 
   it('rejects an absurdly large list', () => {
-    const huge = Array.from({ length: 201 }, (_, i) => `m${i}`);
+    const huge = Array.from({ length: 2001 }, (_, i) => `m${i}`);
     expect(validateActiveModelIds(huge).ok).toBe(false);
+  });
+
+  it('accepts all-but-one of a large catalogue (375 of OpenRouter 376)', () => {
+    const many = Array.from({ length: 375 }, (_, i) => `vendor/m${i}`);
+    expect(validateActiveModelIds(many).ok).toBe(true);
   });
 
   it('de-duplicates while preserving order', () => {

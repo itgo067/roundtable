@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
@@ -11,14 +11,6 @@ process.env.JWT_SECRET = 'test-jwt-secret-at-least-32-chars-long';
 process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
 const TEST_TOKEN = jwt.sign({ userId: 'test-user' }, process.env.JWT_SECRET);
 const TEST_TOKEN_2 = jwt.sign({ userId: 'test-user-2' }, process.env.JWT_SECRET);
-const TEST_ADMIN_TOKEN = jwt.sign(
-  { userId: 'admin-user', email: 'admin@example.com' },
-  process.env.JWT_SECRET
-);
-const TEST_NON_ADMIN_TOKEN = jwt.sign(
-  { userId: 'regular-user', email: 'user@example.com' },
-  process.env.JWT_SECRET
-);
 
 /** Parse raw SSE text into an array of JSON payloads. */
 function parseSSE(text: string): Array<Record<string, unknown>> {
@@ -88,12 +80,14 @@ const mockPrisma = {
     findUnique: vi.fn(),
     findMany: vi.fn(),
     upsert: vi.fn(),
+    updateMany: vi.fn(() => Promise.resolve({ count: 1 })),
     deleteMany: vi.fn(() => Promise.resolve({ count: 0 })),
   },
   message: {
     create: vi.fn(),
     update: vi.fn(),
     groupBy: vi.fn(),
+    findFirst: vi.fn(),
   },
   usageEvent: {
     create: vi.fn(() => Promise.resolve({ id: 'usage-1' })),
@@ -138,6 +132,7 @@ const mockPrisma = {
   $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   $queryRaw: vi.fn(),
   $queryRawUnsafe: vi.fn(),
+  $executeRawUnsafe: vi.fn(),
 };
 
 vi.mock('@chat/db', () => ({
@@ -151,6 +146,24 @@ vi.mock('@chat/router', () => ({
   })),
   registerModel: vi.fn(),
   getAllModels: vi.fn(() => []),
+  // Router learning constants (real values; the logic lives in services/router-learning).
+  TASK_TYPES: [
+    'chat',
+    'writing',
+    'documents',
+    'coding',
+    'reasoning',
+    'research',
+    'data',
+    'vision',
+    'assistant',
+    'translation',
+    'summarization',
+  ],
+  ROUTER_STATS_HALF_LIFE_MS: 14 * 24 * 60 * 60 * 1000,
+  setRouterStats: vi.fn(),
+  turnIncrements: vi.fn(() => ({})),
+  explainAutoChoice: vi.fn(() => undefined),
   isCouncilEligible: vi.fn((provider: string, modelId: string) => {
     // Mirror the matrix: openai excludes dall-e-3, gpt-image-1, whisper-1, tts-1, embeddings
     if (provider === 'openai') {
@@ -218,6 +231,7 @@ vi.mock('@chat/providers', () => ({
   fetchModelsDev: vi.fn(() => Promise.resolve()),
   getModelsDevCache: vi.fn(() => null),
   getModelsDevFetchError: vi.fn(() => null),
+  estimateCostUsd: vi.fn(() => undefined),
 }));
 
 const { gm } = vi.hoisted(() => {
@@ -674,6 +688,8 @@ describe('API Integration', () => {
       expect(res.body.error).toBe('Conversation not found');
       // Verify no messages were persisted
       expect(mockPrisma.message.create).not.toHaveBeenCalled();
+      // Refused before any model call or tool (which would link to that conversation).
+      expect(mockPrisma.usageEvent.create).not.toHaveBeenCalled();
     });
   });
 
@@ -839,6 +855,66 @@ describe('API Integration', () => {
       // The fallback model's real answer reached the client.
       const text = events.map((event) => event.token ?? '').join('');
       expect(text).toContain('Real answer');
+    });
+
+    it('announces the resolved model up front and forwards tool.preparing before tool.call', async () => {
+      vi.mocked(getProvider).mockReturnValueOnce({
+        id: 'deepseek',
+        streamChat: vi.fn(async function* () {
+          const base = { token: '', model: 'deepseek-reasoner', provider: 'deepseek' };
+          yield { ...base, toolPreparing: { id: 'c1', name: 'create_file' }, isFinished: false };
+          yield {
+            ...base,
+            toolPreparing: { id: 'c1', name: 'create_file', filename: 'ensayo.pdf', format: 'pdf' },
+            isFinished: false,
+          };
+          yield {
+            ...base,
+            toolCall: { id: 'c1', name: 'create_file', args: { filename: 'ensayo.pdf' } },
+            isFinished: false,
+          };
+          yield { ...base, token: 'Listo', isFinished: true };
+        }),
+      } as never);
+
+      const res = await request(app)
+        .post('/chat/stream')
+        .set({ ...authHeader, 'Content-Type': 'application/json' })
+        .send({ messages: [{ role: 'user', content: 'Ensayo' }], preferences: { incognito: true } })
+        .buffer(true)
+        .parse((response, cb) => {
+          let data = '';
+          response.on('data', (chunk: Buffer) => {
+            data += chunk.toString();
+          });
+          response.on('end', () => cb(null, data));
+        });
+
+      const events = parseSSE(res.body as string);
+      const types = events.map((e) => e.type).filter(Boolean);
+      const selected = events.find((e) => e.type === 'model.selected');
+      expect(selected).toMatchObject({ type: 'model.selected', provider: 'deepseek' });
+      expect(typeof selected?.model).toBe('string');
+      // Before any tool or token event.
+      expect(types.indexOf('model.selected')).toBeLessThan(types.indexOf('tool.preparing'));
+      const preparing = events.filter((e) => e.type === 'tool.preparing');
+      expect(preparing).toEqual([
+        { type: 'tool.preparing', toolCallId: 'c1', name: 'create_file' },
+        {
+          type: 'tool.preparing',
+          toolCallId: 'c1',
+          name: 'create_file',
+          filename: 'ensayo.pdf',
+          format: 'pdf',
+        },
+      ]);
+      expect(types.indexOf('tool.call')).toBeGreaterThan(types.lastIndexOf('tool.preparing'));
+      expect(events.find((e) => e.type === 'tool.call')).toMatchObject({
+        name: 'create_file',
+        toolCallId: 'c1',
+      });
+      // The raw chunk is never published as-is (no payload leak, no token).
+      expect(events.some((e) => 'toolPreparing' in e)).toBe(false);
     });
 
     it('does NOT retry once tokens have already streamed (avoids duplicated output)', async () => {
@@ -1208,6 +1284,23 @@ describe('API Integration', () => {
         });
 
       expect(res.status).toBe(200);
+      // The run's receipt goes live (before the end) and onto the reply.
+      const events = parseSSE(String(res.body));
+      const receipt = events.find((e) => e.type === 'run.receipt')?.receipt as {
+        models: Array<{ provider: string; modelId: string; inputTokens: number }>;
+        durationMs: number;
+      };
+      expect(receipt.models).toEqual([
+        expect.objectContaining({ provider: 'openai', modelId: 'gpt-4o', inputTokens: 4 }),
+      ]);
+      expect(receipt.durationMs).toEqual(expect.any(Number));
+      expect(events.findIndex((e) => e.type === 'run.receipt')).toBeLessThan(
+        events.map((e) => e.isFinished === true).lastIndexOf(true)
+      );
+      const update = mockPrisma.message.update.mock.calls.at(-1)?.[0] as {
+        data: { receipt?: unknown };
+      };
+      expect(update.data.receipt).toEqual(receipt);
       expect(mockPrisma.usageEvent.create).toHaveBeenCalledTimes(1);
       expect(mockPrisma.usageEvent.create).toHaveBeenCalledWith({
         data: {
@@ -1607,6 +1700,38 @@ describe('API Integration', () => {
       expect(startEvent?.members).toBeDefined();
     });
 
+    it("a mesa's own seats (preferences.councilModelIds) win over the default config", async () => {
+      mockPrisma.councilConfig.findUnique.mockClear();
+      mockPrisma.councilConfig.findUnique.mockResolvedValue({
+        id: 'cc-1',
+        userId: 'test-user',
+        modelIds: ['openai:gpt-4o', 'deepseek:deepseek-chat'],
+        mode: 'manual',
+      });
+      const { findCapableModels } = await import('@chat/router');
+      vi.mocked(findCapableModels).mockReturnValueOnce([
+        { provider: 'openai', modelId: 'gpt-4o', modalities: ['text'], features: [] },
+        { provider: 'openai', modelId: 'gpt-4o-mini', modalities: ['text'], features: [] },
+        { provider: 'deepseek', modelId: 'deepseek-chat', modalities: ['text'], features: [] },
+        { provider: 'deepseek', modelId: 'deepseek-reasoner', modalities: ['text'], features: [] },
+      ] as never);
+
+      const res = await request(app)
+        .post('/chat/multi')
+        .set({ ...authHeader, 'Content-Type': 'application/json' })
+        .send({
+          messages: [{ role: 'user', content: 'Seated in this mesa' }],
+          preferences: { councilModelIds: ['openai:gpt-4o-mini', 'deepseek:deepseek-reasoner'] },
+        });
+
+      expect(res.status).toBe(200);
+      const start = parseSSE(res.text).find((e) => e.type === 'council.start');
+      const ids = (start?.members as Array<{ modelId: string }>).map((m) => m.modelId);
+      expect(ids.sort()).toEqual(['deepseek-reasoner', 'gpt-4o-mini']);
+      // The default config is not even read.
+      expect(mockPrisma.councilConfig.findUnique).not.toHaveBeenCalled();
+    });
+
     it('falls back to auto-selection when manual config is invalid', async () => {
       // Config references a disconnected provider — should fall back
       mockPrisma.councilConfig.findUnique.mockResolvedValue({
@@ -1701,6 +1826,32 @@ describe('API Integration', () => {
       expect(modelIds).not.toContain('gpt-4o');
     });
 
+    it('seats only enabled providers: an «Inactivo» provider never deliberates', async () => {
+      // The DB filter does the work; with one active provider left the
+      // Council refuses clearly instead of seating the inactive one.
+      mockPrisma.providerConfig.findMany.mockResolvedValue([
+        {
+          id: 'config-1',
+          providerId: 'openai',
+          userId: 'test-user',
+          encryptedApiKey: 'enc:test-api-key',
+          isActive: true,
+          enabled: true,
+        },
+      ]);
+      const res = await request(app)
+        .post('/chat/multi')
+        .set({ ...authHeader, 'Content-Type': 'application/json' })
+        .send({ messages: [{ role: 'user', content: 'Hola' }] });
+      expect(mockPrisma.providerConfig.findMany).toHaveBeenCalledWith({
+        where: { userId: 'test-user', isActive: true, enabled: true },
+      });
+      const events = parseSSE(res.text);
+      // The automatic Council seats one model per provider: one provider
+      // cannot hold it (a hand-picked Council may seat one model twice).
+      expect(JSON.stringify(events)).toContain('al menos 2 modelos');
+    });
+
     it("returns SSE error when user tries to council-chat to another user's conversation", async () => {
       // user-2 tries to write to a conversation owned by test-user
       mockPrisma.conversation.findFirst.mockResolvedValue(null);
@@ -1741,6 +1892,17 @@ describe('API Integration', () => {
       // aggregate must be strictly positive — not the zero it used to persist.
       expect(data.inputTokens).toBeGreaterThan(0);
       expect(data.outputTokens).toBeGreaterThan(0);
+      // The receipt: one row per real model (never «council»), the same totals.
+      const receipt = data.receipt as {
+        models: Array<{ provider: string }>;
+        inputTokens: number;
+        outputTokens: number;
+      };
+      expect(receipt.models.length).toBeGreaterThanOrEqual(1);
+      expect(receipt.models.every((m) => m.provider !== 'council')).toBe(true);
+      expect(receipt.inputTokens).toBe(data.inputTokens);
+      expect(receipt.outputTokens).toBe(data.outputTokens);
+      expect(parseSSE(res.text).some((e) => e.type === 'run.receipt')).toBe(true);
     });
 
     it('council tokensUsed equals the sum of aggregated input and output', async () => {
@@ -1949,6 +2111,164 @@ describe('API Integration', () => {
       // Final synthesis ran (the user got an answer, not a turn.error).
       expect(events.some((e) => e.type === 'turn.error')).toBe(false);
       expect(events.some((e) => e.type === 'council.answer.delta')).toBe(true);
+
+      // Each saved voice carries whose proposal it voted for (La Ronda's
+      // arcs after a reload); null when its vote did not parse.
+      const turn = mockPrisma.councilTurn.create.mock.calls.at(-1)?.[0] as {
+        data: { voices: { create: Array<Record<string, unknown>> } };
+      };
+      expect(turn.data.voices.create.length).toBeGreaterThanOrEqual(2);
+      for (const v of turn.data.voices.create) expect(v).toHaveProperty('targetModelId');
+    });
+  });
+
+  describe('POST /chat/multi + /chat/mixin — repeated seats', () => {
+    const authHeader = { Authorization: `Bearer ${TEST_TOKEN}` };
+
+    beforeEach(() => {
+      mockPrisma.providerConfig.findMany.mockResolvedValue([
+        {
+          id: 'c1',
+          providerId: 'openai',
+          userId: 'test-user',
+          encryptedApiKey: 'enc:k',
+          isActive: true,
+          enabled: true,
+        },
+      ]);
+      mockPrisma.activeModelsConfig.findMany.mockResolvedValue([]);
+      mockPrisma.conversation.create.mockResolvedValue({ id: 'seat-conv', userId: 'test-user' });
+      mockPrisma.message.create.mockResolvedValue({ id: 'seat-msg' });
+      mockPrisma.councilTurn.create.mockResolvedValue({ id: 'seat-turn' });
+      // Own key: gpt-4o, whose seats always vote for «gpt-4o#2» (itself, for that seat).
+      vi.mocked(getProvider).mockImplementation(
+        () =>
+          ({
+            id: 'openai',
+            name: 'OpenAI',
+            chat: vi.fn(async () => ({
+              content: 'Propuesta con clave propia.',
+              model: 'gpt-4o',
+              provider: 'openai',
+              inputTokens: 4,
+              outputTokens: 6,
+              latencyMs: 10,
+            })),
+            chatStructured: vi.fn(async () => ({
+              object: { vote: 'gpt-4o#2', reason: 'mejor', improvement: 'ejemplos' },
+              model: 'gpt-4o',
+              provider: 'openai',
+              inputTokens: 3,
+              outputTokens: 3,
+            })),
+            streamChat: vi.fn(),
+          }) as never
+      );
+    });
+
+    afterEach(() => {
+      mockDefaultGetProvider();
+    });
+
+    it('Council: one model seated three times deliberates as three seats', async () => {
+      mockPrisma.councilConfig.findUnique.mockResolvedValue({
+        userId: 'test-user',
+        mode: 'manual',
+        modelIds: ['openai:gpt-4o', 'openai:gpt-4o', 'openai:gpt-4o'],
+      });
+      const res = await request(app)
+        .post('/chat/multi')
+        .set({ ...authHeader, 'Content-Type': 'application/json' })
+        .send({ messages: [{ role: 'user', content: '¿Qué conviene?' }] });
+      const events = parseSSE(res.text);
+
+      // Three seats, identified by seat id; each its own angle.
+      const start = events.find((e) => e.type === 'council.start') as {
+        members: Array<{ modelId: string; model?: string; angle?: string }>;
+      };
+      expect(start.members.map((m) => m.modelId)).toEqual(['gpt-4o', 'gpt-4o#2', 'gpt-4o#3']);
+      expect(start.members[1]).toMatchObject({ model: 'gpt-4o' });
+      expect(new Set(start.members.map((m) => m.angle)).size).toBe(3);
+
+      const proposals = events.filter((e) => e.type === 'voice.proposal').map((e) => e.modelId);
+      expect(proposals.sort()).toEqual(['gpt-4o', 'gpt-4o#2', 'gpt-4o#3']);
+      expect(events.some((e) => e.type === 'voice.error')).toBe(false);
+      expect(events.some((e) => e.type === 'turn.error')).toBe(false);
+
+      // Votes reference seats; a seat never votes for itself («gpt-4o#2» voting
+      // «gpt-4o#2» is dropped, never redirected to its sibling «gpt-4o»).
+      const votes = events.filter((e) => e.type === 'vote.cast');
+      expect(votes.every((v) => v.modelId !== v.targetModelId)).toBe(true);
+      expect(votes.find((v) => v.modelId === 'gpt-4o#2')).toBeUndefined();
+      expect(votes.filter((v) => v.targetModelId === 'gpt-4o#2')).toHaveLength(2);
+      expect(events.find((e) => e.type === 'council.decision')).toMatchObject({
+        winnerModelId: 'gpt-4o#2',
+      });
+
+      // Persisted by seat: three voices of gpt-4o, the winner seat on the turn,
+      // the real model on the message.
+      const turn = mockPrisma.councilTurn.create.mock.calls.at(-1)?.[0] as {
+        data: { winnerModelId: string; voices: { create: Array<Record<string, unknown>> } };
+      };
+      expect(turn.data.winnerModelId).toBe('gpt-4o#2');
+      expect(turn.data.voices.create.map((v) => v.modelId).sort()).toEqual([
+        'gpt-4o',
+        'gpt-4o#2',
+        'gpt-4o#3',
+      ]);
+      const assistant = mockPrisma.message.create.mock.calls
+        .map((c) => (c[0] as { data: Record<string, unknown> }).data)
+        .find((d) => d.providerId === 'council');
+      expect(assistant?.modelId).toBe('gpt-4o');
+
+      // Receipt: one row per seat, with no billing field.
+      const receipt = (
+        events.find((e) => e.type === 'run.receipt') as {
+          receipt: {
+            models: Array<{ provider: string; modelId: string; seatId?: string }>;
+          };
+        }
+      ).receipt;
+      const rows = receipt.models.map((m) => `${m.provider}:${m.seatId ?? m.modelId}`);
+      expect(rows).toEqual(
+        expect.arrayContaining(['openai:gpt-4o', 'openai:gpt-4o#2', 'openai:gpt-4o#3'])
+      );
+      expect(new Set(rows).size).toBe(rows.length);
+      for (const m of receipt.models) expect(m).not.toHaveProperty('billing');
+    });
+
+    it('Mezcla: the same model twice answers as two instances', async () => {
+      const res = await request(app)
+        .post('/chat/mixin')
+        .set({ ...authHeader, 'Content-Type': 'application/json' })
+        .send({
+          messages: [{ role: 'user', content: 'Mezcla' }],
+          preferences: {
+            mixinModelIds: ['openai:gpt-4o', 'openai:gpt-4o', 'openai:gpt-4o'],
+          },
+        });
+      const events = parseSSE(res.text);
+      expect(events.find((e) => e.type === 'mixin.start')).toMatchObject({ modelCount: 3 });
+      const members = events.filter((e) => e.type === 'mixin.member');
+      expect(members.map((m) => m.modelId)).toEqual(
+        expect.arrayContaining(['gpt-4o', 'gpt-4o#2', 'gpt-4o#3'])
+      );
+      expect(members.find((m) => m.modelId === 'gpt-4o#2')).toMatchObject({ model: 'gpt-4o' });
+      expect(events.filter((e) => e.type === 'mixin.member.error')).toEqual([]);
+      expect(events.find((e) => e.type === 'mixin.done')).toMatchObject({ modelCount: 3 });
+      const saved = mockPrisma.message.create.mock.calls
+        .map((c) => (c[0] as { data: Record<string, unknown> }).data)
+        .find((d) => d.providerId === 'mixin') as { mixinMembers: Array<{ modelId: string }> };
+      expect(saved.mixinMembers.map((m) => m.modelId)).toEqual(['gpt-4o', 'gpt-4o#2', 'gpt-4o#3']);
+      const receipt = (
+        events.find((e) => e.type === 'run.receipt') as {
+          receipt: { models: Array<{ provider: string; modelId: string; seatId?: string }> };
+        }
+      ).receipt;
+      const rows = receipt.models.map((m) => `${m.provider}:${m.seatId ?? m.modelId}`);
+      expect(rows).toEqual(
+        expect.arrayContaining(['openai:gpt-4o', 'openai:gpt-4o#2', 'openai:gpt-4o#3'])
+      );
     });
   });
 
@@ -1997,6 +2317,15 @@ describe('API Integration', () => {
       expect(events.at(-1)).toMatchObject({ conversationId: 'mixin-conv', isFinished: true });
       expect(mockPrisma.usageEvent.create).toHaveBeenCalledTimes(3);
       expect(mockPrisma.message.create).toHaveBeenCalledTimes(2);
+      // The receipt counts the two voices and the synthesis.
+      const receipt = events.find((event) => event.type === 'run.receipt')?.receipt as {
+        models: unknown[];
+      };
+      expect(receipt.models.length).toBeGreaterThanOrEqual(1);
+      const saved = mockPrisma.message.create.mock.calls.at(-1)?.[0] as {
+        data: { receipt?: unknown };
+      };
+      expect(saved.data.receipt).toEqual(receipt);
     });
 
     it('honors an active-model allow-list before starting Mixin', async () => {
@@ -2222,6 +2551,50 @@ describe('API Integration', () => {
       expect(res.body.user.id).toBe('existing');
     });
 
+    it('refuses to link Google to a password account never proven by OAuth (pre-hijack)', async () => {
+      gm.verifyIdToken.mockResolvedValueOnce({ getPayload: () => payload });
+      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'squatter',
+        email: payload.email,
+        passwordHash: 'x',
+        googleId: null,
+        githubId: null,
+        name: null,
+      });
+      mockPrisma.user.update.mockClear();
+
+      const res = await request(app).post('/auth/google').send({ credential: 'fake-google-token' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('link_requires_password');
+      expect(res.body.token).toBeUndefined();
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('links Google to a password account already proven by GitHub', async () => {
+      gm.verifyIdToken.mockResolvedValueOnce({ getPayload: () => payload });
+      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'existing',
+        email: payload.email,
+        passwordHash: 'x',
+        googleId: null,
+        githubId: '42',
+        name: null,
+      });
+      mockPrisma.user.update.mockResolvedValue({
+        id: 'existing',
+        email: payload.email,
+        name: payload.name,
+      });
+
+      const res = await request(app).post('/auth/google').send({ credential: 'fake-google-token' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.user.id).toBe('existing');
+    });
+
     it('returns 401 for invalid token', async () => {
       gm.verifyIdToken.mockRejectedValueOnce(new Error('invalid token'));
       const res = await request(app).post('/auth/google').send({ credential: 'bad-token' });
@@ -2406,7 +2779,7 @@ describe('API Integration', () => {
       expect(cookiesArr.find((c: string) => c.startsWith('github_oauth_state=;'))).toBeDefined();
     });
 
-    it('links GitHub to an existing email-password account', async () => {
+    it('refuses to link GitHub to a password account never proven by OAuth (pre-hijack)', async () => {
       setupGitHubFetchMock({
         token: { ok: true, access_token: 'gho_test' },
         user: { id: 99999, login: 'octocat', name: 'Octo Cat', email: '[email protected]' },
@@ -2418,6 +2791,37 @@ describe('API Integration', () => {
           email: '[email protected]',
           passwordHash: 'x',
           googleId: null,
+          githubId: null,
+          name: null,
+        });
+      mockPrisma.user.update.mockClear();
+      mockPrisma.user.update.mockResolvedValue({
+        id: 'existing',
+        email: '[email protected]',
+        name: 'Octo Cat',
+      });
+
+      const res = await request(app)
+        .get('/auth/github/callback?code=valid-code&state=mystate')
+        .set('Cookie', 'github_oauth_state=mystate');
+
+      expect(res.status).toBe(409);
+      expect(res.text).toContain('oauth-error');
+      expect(res.text).not.toContain('oauth-success');
+    });
+
+    it('links GitHub to an existing account without a password (proven elsewhere)', async () => {
+      setupGitHubFetchMock({
+        token: { ok: true, access_token: 'gho_test' },
+        user: { id: 99999, login: 'octocat', name: 'Octo Cat', email: '[email protected]' },
+      });
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(null) // by githubId
+        .mockResolvedValueOnce({
+          id: 'existing',
+          email: '[email protected]',
+          passwordHash: null,
+          googleId: 'g-1',
           githubId: null,
           name: null,
         });
@@ -3022,6 +3426,82 @@ describe('API Integration', () => {
     });
   });
 
+  describe('PUT /conversations/messages/:messageId/feedback (router learning)', () => {
+    const authHeader = { Authorization: `Bearer ${TEST_TOKEN}` };
+
+    it('persists the thumbs on the message and moves the aggregate without user identity', async () => {
+      mockPrisma.message.findFirst.mockResolvedValue({
+        id: 'msg-1',
+        feedback: null,
+        providerId: 'anthropic',
+        modelId: 'claude-haiku-5-5',
+        routedTask: 'documents',
+      });
+      mockPrisma.message.update.mockResolvedValue({});
+      mockPrisma.$executeRawUnsafe.mockResolvedValue(1);
+
+      const res = await request(app)
+        .put('/conversations/messages/msg-1/feedback')
+        .set(authHeader)
+        .send({ value: 'down' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ id: 'msg-1', feedback: 'down' });
+      expect(mockPrisma.message.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'msg-1',
+            conversation: { userId: 'test-user', deletedAt: null },
+          }),
+        })
+      );
+      expect(mockPrisma.message.update).toHaveBeenCalledWith({
+        where: { id: 'msg-1' },
+        data: { feedback: 'down' },
+      });
+      const args = mockPrisma.$executeRawUnsafe.mock.calls.at(-1) as unknown[];
+      expect(args.slice(2, 5)).toEqual(['anthropic', 'claude-haiku-5-5', 'documents']);
+      expect(args).not.toContain('test-user');
+      // thumbsDown is the 6th counter.
+      expect(args.slice(5)).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+    });
+
+    it('does not touch the aggregate when the user picked the model (no routed task)', async () => {
+      mockPrisma.message.findFirst.mockResolvedValue({
+        id: 'msg-2',
+        feedback: null,
+        providerId: 'openai',
+        modelId: 'gpt-6-luna',
+        routedTask: null,
+      });
+      mockPrisma.message.update.mockResolvedValue({});
+      mockPrisma.$executeRawUnsafe.mockClear();
+
+      const res = await request(app)
+        .put('/conversations/messages/msg-2/feedback')
+        .set(authHeader)
+        .send({ value: 'up' });
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 for another user's message and 400 for a bad value", async () => {
+      mockPrisma.message.findFirst.mockResolvedValue(null);
+      const missing = await request(app)
+        .put('/conversations/messages/msg-x/feedback')
+        .set(authHeader)
+        .send({ value: 'up' });
+      expect(missing.status).toBe(404);
+
+      const bad = await request(app)
+        .put('/conversations/messages/msg-x/feedback')
+        .set(authHeader)
+        .send({ value: 'meh' });
+      expect(bad.status).toBe(400);
+    });
+  });
+
   describe('POST /conversations/:id/retitle (P.3)', () => {
     const authHeader = { Authorization: `Bearer ${TEST_TOKEN}` };
 
@@ -3448,6 +3928,66 @@ describe('Active models config (#1)', () => {
       .send({ modelIds: 'gpt-5.4' });
     expect(res.status).toBe(400);
   });
+
+  it('GET /providers/active-models/:providerId keeps a saved id the catalogue dropped (flagged missing)', async () => {
+    mockPrisma.providerConfig.findUnique.mockResolvedValueOnce({ isActive: true, enabled: false });
+    mockPrisma.activeModelsConfig.findUnique.mockResolvedValueOnce({ modelIds: ['gone-model'] });
+    const res = await request(app).get('/providers/active-models/openai').set(authHeader);
+    expect(res.status).toBe(200);
+    expect(res.body.enabled).toBe(false);
+    expect(res.body.models).toEqual([expect.objectContaining({ id: 'gone-model', missing: true })]);
+  });
+
+  it('GET /providers/connected reads the scope from connected rows with their switch', async () => {
+    mockPrisma.providerConfig.findMany.mockResolvedValueOnce([
+      { providerId: 'openai', enabled: true },
+      { providerId: 'deepseek', enabled: false },
+    ]);
+    const res = await request(app).get('/providers/connected').set(authHeader);
+    expect(res.status).toBe(200);
+    expect(mockPrisma.providerConfig.findMany).toHaveBeenCalledWith({
+      where: { userId: 'test-user', isActive: true },
+      select: { providerId: true, enabled: true },
+    });
+    expect(res.body.providers).toEqual([
+      expect.objectContaining({ id: 'openai', enabled: true }),
+      expect.objectContaining({ id: 'deepseek', enabled: false }),
+    ]);
+    expect(res.body.auto).toEqual(
+      expect.objectContaining({ council: expect.any(Array), mixin: expect.any(Array) })
+    );
+  });
+
+  it('PATCH /providers/:providerId switches a provider off without deleting anything', async () => {
+    mockPrisma.activeModelsConfig.deleteMany.mockClear();
+    mockPrisma.councilConfig.deleteMany.mockClear();
+    const res = await request(app)
+      .patch('/providers/deepseek')
+      .set(authHeader)
+      .send({ enabled: false });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ providerId: 'deepseek', enabled: false });
+    expect(mockPrisma.providerConfig.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'test-user', providerId: 'deepseek' },
+      data: { enabled: false },
+    });
+    expect(mockPrisma.activeModelsConfig.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.councilConfig.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /providers/:providerId rejects a non-boolean and 404s an unknown provider', async () => {
+    const bad = await request(app)
+      .patch('/providers/deepseek')
+      .set(authHeader)
+      .send({ enabled: 'no' });
+    expect(bad.status).toBe(400);
+    mockPrisma.providerConfig.updateMany.mockResolvedValueOnce({ count: 0 });
+    const missing = await request(app)
+      .patch('/providers/nope')
+      .set(authHeader)
+      .send({ enabled: true });
+    expect(missing.status).toBe(404);
+  });
 });
 
 // ─── Onboarding: auth endpoints return `created` ────────────────────────────
@@ -3637,301 +4177,6 @@ describe('Onboarding — auth endpoints report created', () => {
       expect(msg.type).toBe('oauth-success');
       expect(msg.created).toBe(false);
     });
-  });
-});
-
-describe('Admin Dashboard', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    process.env.ADMIN_EMAILS = 'admin@example.com';
-    // requireAdmin now verifies the admin account OWNS its email via a linked
-    // OAuth identity (googleId/githubId). Default the lookup to a verified admin
-    // so the route tests below exercise the handlers, not the guard.
-    mockPrisma.user.findUnique.mockResolvedValue({
-      email: 'admin@example.com',
-      googleId: 'g-admin',
-      githubId: null,
-    });
-  });
-
-  afterEach(() => {
-    delete process.env.ADMIN_EMAILS;
-  });
-
-  describe('requireAdmin middleware', () => {
-    it('returns 403 for non-admin user', async () => {
-      const res = await request(app)
-        .get('/admin/metrics/overview')
-        .set('Authorization', `Bearer ${TEST_NON_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(403);
-      expect(res.body.error).toBe('Forbidden');
-    });
-
-    it('returns 401 for missing token', async () => {
-      const res = await request(app).get('/admin/metrics/overview');
-
-      expect(res.status).toBe(401);
-    });
-
-    it('allows admin user', async () => {
-      mockPrisma.user.count.mockResolvedValue(10);
-      mockPrisma.usageEvent.groupBy.mockResolvedValue([]);
-      mockPrisma.usageEvent.aggregate.mockResolvedValue({
-        _sum: { inputTokens: 0, outputTokens: 0 },
-      });
-      mockPrisma.usageEvent.count.mockResolvedValue(0);
-
-      const res = await request(app)
-        .get('/admin/metrics/overview')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-    });
-
-    it('returns 403 for an allowlisted email on a password-only (unverified) account', async () => {
-      // Escalation guard: open registration lets anyone claim an unclaimed admin
-      // email. Such an account has no OAuth link → admin must be denied even
-      // though the email is in ADMIN_EMAILS.
-      mockPrisma.user.findUnique.mockResolvedValue({
-        email: 'admin@example.com',
-        googleId: null,
-        githubId: null,
-      });
-
-      const res = await request(app)
-        .get('/admin/metrics/overview')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(403);
-      expect(res.body.error).toBe('Forbidden');
-    });
-  });
-
-  describe('GET /admin/metrics/overview', () => {
-    it('returns KPIs with correct aggregates', async () => {
-      mockPrisma.user.count.mockResolvedValue(42);
-      mockPrisma.usageEvent.groupBy.mockResolvedValue([
-        { userId: 'a' },
-        { userId: 'b' },
-        { userId: 'c' },
-      ]);
-      mockPrisma.usageEvent.aggregate.mockResolvedValue({
-        _sum: { inputTokens: 50000, outputTokens: 30000 },
-      });
-      mockPrisma.usageEvent.count.mockResolvedValue(150);
-
-      const res = await request(app)
-        .get('/admin/metrics/overview')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.totalUsers).toBe(42);
-      expect(res.body.activeToday).toBe(3);
-      expect(res.body.totalTokens).toBe(80000);
-      expect(res.body.totalRequests).toBe(150);
-    });
-
-    it('does not expose any PII', async () => {
-      mockPrisma.user.count.mockResolvedValue(1);
-      mockPrisma.usageEvent.groupBy.mockResolvedValue([]);
-      mockPrisma.usageEvent.aggregate.mockResolvedValue({
-        _sum: { inputTokens: 0, outputTokens: 0 },
-      });
-      mockPrisma.usageEvent.count.mockResolvedValue(0);
-
-      const res = await request(app)
-        .get('/admin/metrics/overview')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body).not.toHaveProperty('users');
-      expect(res.body).not.toHaveProperty('emails');
-      expect(res.body).not.toHaveProperty('userIds');
-      expect(res.body).not.toHaveProperty('messages');
-      expect(JSON.stringify(res.body)).not.toContain('@');
-    });
-  });
-
-  describe('GET /admin/metrics/registrations', () => {
-    it('returns daily registration counts', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([
-        { date: new Date('2026-06-01T00:00:00Z'), count: BigInt(3) },
-      ]);
-
-      const res = await request(app)
-        .get('/admin/metrics/registrations?period=30d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('30d');
-      expect(res.body.days).toBeInstanceOf(Array);
-      expect(res.body.days.length).toBe(30);
-      expect(res.body.days[0]).toHaveProperty('date');
-      expect(res.body.days[0]).toHaveProperty('count');
-    });
-
-    it('defaults to 30d when no period specified', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([]);
-
-      const res = await request(app)
-        .get('/admin/metrics/registrations')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('30d');
-    });
-
-    it('supports 90d period', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([]);
-
-      const res = await request(app)
-        .get('/admin/metrics/registrations?period=90d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('90d');
-      expect(res.body.days.length).toBe(90);
-    });
-  });
-
-  describe('GET /admin/metrics/active-users', () => {
-    it('returns daily active users', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([
-        { date: new Date('2026-06-01T00:00:00Z'), count: BigInt(5) },
-        { date: new Date('2026-06-02T00:00:00Z'), count: BigInt(3) },
-      ]);
-
-      const res = await request(app)
-        .get('/admin/metrics/active-users?period=30d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('30d');
-      expect(res.body.days).toBeInstanceOf(Array);
-      expect(res.body.days[0]).toMatchObject({ date: '2026-06-01', count: 5 });
-      expect(res.body.days[1]).toMatchObject({ date: '2026-06-02', count: 3 });
-    });
-
-    it('does not expose userIds', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([
-        { date: new Date('2026-06-01T00:00:00Z'), count: BigInt(1) },
-      ]);
-
-      const res = await request(app)
-        .get('/admin/metrics/active-users')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(JSON.stringify(res.body)).not.toContain('userId');
-    });
-  });
-
-  describe('GET /admin/metrics/usage', () => {
-    it('returns usage grouped by provider and model', async () => {
-      mockPrisma.usageEvent.groupBy
-        .mockResolvedValueOnce([
-          {
-            providerId: 'openai',
-            _sum: { inputTokens: 5000, outputTokens: 3000 },
-            _count: { id: 10 },
-          },
-          {
-            providerId: 'anthropic',
-            _sum: { inputTokens: 2000, outputTokens: 1000 },
-            _count: { id: 5 },
-          },
-        ])
-        .mockResolvedValueOnce([
-          {
-            providerId: 'openai',
-            modelId: 'gpt-4o',
-            _sum: { inputTokens: 5000, outputTokens: 3000 },
-            _count: { id: 10 },
-          },
-        ]);
-
-      const res = await request(app)
-        .get('/admin/metrics/usage?period=30d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('30d');
-      expect(res.body.byProvider).toHaveLength(2);
-      expect(res.body.byProvider[0]).toMatchObject({
-        providerId: 'openai',
-        totalTokens: 8000,
-        totalRequests: 10,
-      });
-      expect(res.body.byModel).toHaveLength(1);
-      expect(res.body.byModel[0]).toMatchObject({
-        providerId: 'openai',
-        modelId: 'gpt-4o',
-      });
-    });
-
-    it('does not expose userIds', async () => {
-      mockPrisma.usageEvent.groupBy.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
-
-      const res = await request(app)
-        .get('/admin/metrics/usage?period=30d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(JSON.stringify(res.body)).not.toContain('userId');
-    });
-  });
-
-  describe('GET /admin/metrics/modes', () => {
-    it('returns single vs council counts', async () => {
-      mockPrisma.usageEvent.groupBy.mockResolvedValue([
-        { mode: 'single', _count: { id: 200 } },
-        { mode: 'council', _count: { id: 30 } },
-      ]);
-
-      const res = await request(app)
-        .get('/admin/metrics/modes?period=30d')
-        .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.period).toBe('30d');
-      expect(res.body.modes).toEqual([
-        { mode: 'single', count: 200 },
-        { mode: 'council', count: 30 },
-      ]);
-    });
-  });
-});
-
-describe('GET /admin/metrics/usage-heatmap', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    process.env.ADMIN_EMAILS = 'admin@example.com';
-  });
-
-  afterEach(() => {
-    delete process.env.ADMIN_EMAILS;
-  });
-
-  it('returns 180 days of global usage for an admin', async () => {
-    mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([]);
-
-    const res = await request(app)
-      .get('/admin/metrics/usage-heatmap')
-      .set('Authorization', `Bearer ${TEST_ADMIN_TOKEN}`);
-
-    expect(res.status).toBe(200);
-    expect(res.body.days).toHaveLength(180);
-    expect(res.body.totalTokens).toBe(0);
-    expect(res.body.activeDays).toBe(0);
-  });
-
-  it('rejects non-admin users with 403', async () => {
-    const res = await request(app)
-      .get('/admin/metrics/usage-heatmap')
-      .set('Authorization', `Bearer ${TEST_TOKEN}`);
-
-    expect(res.status).toBe(403);
   });
 });
 

@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiGet, apiPut } from '../lib/api-client';
+import { friendlyError } from '../lib/settings-errors';
 import { emitProvidersChanged } from '../lib/provider-events';
 import type { ModelInfo } from '@chat/sdk';
 
+/** A provider model; `missing` = a saved id the catalogue no longer lists. */
+export type ActiveModelOption = ModelInfo & { missing?: boolean };
+
 interface UseActiveModelsReturn {
-  /** All selectable models for the provider (the same top-N /connected surfaces). */
-  models: ModelInfo[];
+  /** EVERY chat model of the provider (the same list /connected draws from). */
+  models: ActiveModelOption[];
+  /** The provider's «Activo / Inactivo» switch. */
+  enabled: boolean;
   /** Currently active ids. Empty = no allow-list saved → all models are shown. */
   activeIds: string[];
   loading: boolean;
@@ -23,7 +29,8 @@ interface UseActiveModelsReturn {
  */
 export function useActiveModels(providerId: string | null): UseActiveModelsReturn {
   const { t } = useTranslation();
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [models, setModels] = useState<ActiveModelOption[]>([]);
+  const [enabled, setEnabled] = useState(true);
   const [activeIds, setActiveIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,23 +39,25 @@ export function useActiveModels(providerId: string | null): UseActiveModelsRetur
     if (!providerId) {
       setModels([]);
       setActiveIds([]);
+      setEnabled(true);
       setError(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError(null);
-    apiGet<{ models: ModelInfo[]; activeIds: string[] }>(
+    apiGet<{ models: ActiveModelOption[]; activeIds: string[]; enabled?: boolean }>(
       `/providers/active-models/${encodeURIComponent(providerId)}`
     )
       .then((data) => {
         if (cancelled) return;
         setModels(data.models ?? []);
         setActiveIds(data.activeIds ?? []);
+        setEnabled(data.enabled !== false);
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : t('chat.errors.loadActiveModelsFailed'));
+        setError(friendlyError(err, t('chat.errors.loadActiveModelsFailed')));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -74,5 +83,5 @@ export function useActiveModels(providerId: string | null): UseActiveModelsRetur
     [providerId]
   );
 
-  return { models, activeIds, loading, error, save };
+  return { models, enabled, activeIds, loading, error, save };
 }

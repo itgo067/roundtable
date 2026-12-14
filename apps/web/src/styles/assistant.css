@@ -1,0 +1,882 @@
+/* Native assistant: Mesa cards (Evento, Tarea / Lista, quiet lines) and the
+ * Pendientes panels (Hoy, Agenda week / month, Tareas, Listas). Own file so
+ * the Mesa layout sheets (canvas.css, cards.css) stay untouched. Built only
+ * from the theme tokens, so light and dark follow the app. */
+
+/* ---------- Mesa: quiet lines (agenda_list, task_complete…) ---------- */
+.tool-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.125rem 0;
+  font-size: var(--rt-text-xs);
+  color: var(--text-2);
+}
+.tool-line[data-tone='muted'] {
+  color: var(--text-3);
+}
+.tool-line[data-tone='warn'] {
+  color: var(--warning);
+}
+.tool-line__mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.tool-line[data-tone='warn'] .tool-line__mark {
+  color: var(--warning);
+}
+.tool-line__label {
+  flex-shrink: 0;
+  font-weight: var(--rt-weight-medium);
+}
+.tool-line__detail {
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+
+/* ---------- Mesa: Evento extras ---------- */
+.res__repeat,
+.res__conflict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.res__repeat svg {
+  color: var(--accent);
+}
+.res__conflict {
+  color: var(--warning);
+}
+.res[data-status='conflict'] {
+  border-color: var(--warning-line);
+}
+
+/* ---------- Checklists (Mesa card and panels) ---------- */
+.chk-list {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.15rem 0 0.25rem;
+}
+.chk {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-1);
+}
+.chk__box {
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.chk__box:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-xs);
+}
+.chk__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.chk[data-done] .chk__text,
+.ag-task[data-done] .ag-task__title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+.chk__due {
+  margin-left: auto;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.chk__error {
+  display: inline-flex;
+  color: var(--danger);
+}
+
+/* ---------- Pendientes panels ---------- */
+/* Checkbox / time gutter + text stay on one line, even on phones. */
+.ag-task,
+.ag-line {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.ag-task .row__main,
+.ag-line .row__main {
+  flex: 1 1 auto;
+}
+@media (max-width: 479px) {
+  .ag-task,
+  .ag-line {
+    gap: 0.625rem;
+    padding-inline: 1rem;
+  }
+  .ag-line__time {
+    flex-basis: 3.25rem;
+  }
+}
+.ag-task .chk__box {
+  margin-top: 0.2rem;
+}
+.ag-task__title {
+  cursor: pointer;
+}
+.ag-task [data-overdue] {
+  color: var(--warning);
+}
+
+.ag-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.ag-add .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.ag-add .ag-add__date {
+  flex: 0 1 10rem;
+}
+.ag-add button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ag-add__error {
+  flex-basis: 100%;
+}
+@media (max-width: 479px) {
+  .ag-add__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* Hoy: a timeline with the time in a left gutter. */
+.ag-today {
+  display: grid;
+  gap: 0.5rem;
+}
+.ag-line__time {
+  display: grid;
+  flex: 0 0 4.25rem;
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+}
+.ag-line__until {
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-regular);
+  color: var(--text-3);
+}
+.ag-line__mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  color: var(--accent);
+}
+.ag-line[data-kind='reminder'] .ag-line__mark {
+  color: var(--text-3);
+}
+
+/* The calendar breaks out of the narrow Pendientes column (the title and the
+ * tabs stay put when switching tabs), centered, up to the wide page width. */
+.ag-agenda {
+  position: relative;
+  left: 50%;
+  width: min(67rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
+}
+
+/* Agenda toolbar */
+.ag-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.ag-toolbar__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.ag-toolbar__range {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--rt-text-md);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+}
+.ag-toolbar .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* New event form */
+.ag-form {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.ag-form__grid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  align-items: end;
+}
+.ag-form__wide {
+  grid-column: 1 / -1;
+}
+.ag-form__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-1);
+}
+.ag-form__check input {
+  accent-color: var(--accent);
+}
+.ag-form__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Week: 7 columns on wide screens, a day list on phones. */
+.ag-week {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .ag-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.ag-day {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-width: 0;
+  min-height: 6rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+  background: var(--bg-elevated);
+}
+.ag-day[data-today] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+@media (max-width: 899px) {
+  .ag-day {
+    min-height: 0;
+  }
+}
+.ag-day__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+  text-transform: capitalize;
+}
+.ag-day__num {
+  font-size: var(--rt-text-md);
+  color: var(--text-1);
+}
+.ag-day[data-today] .ag-day__num {
+  color: var(--accent-text);
+}
+.ag-day__empty {
+  margin: 0;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.ag-day__tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-day__tasks .chk {
+  align-items: flex-start;
+  min-height: 0;
+  font-size: var(--rt-text-xs);
+}
+.ag-day__tasks .chk__box {
+  margin-top: 0.1rem;
+}
+
+.ag-items {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-item__main {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-quiet);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ag-item__main:hover {
+  background: var(--hover);
+}
+.ag-item__main:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.ag-item__main--static {
+  border-left-color: var(--border-strong);
+  background: var(--bg-surface-2);
+  cursor: default;
+}
+.ag-item__time {
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--accent-text);
+}
+.ag-item__main--static .ag-item__time {
+  color: var(--text-2);
+}
+.ag-item__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: var(--rt-text-sm);
+  overflow-wrap: anywhere;
+}
+.ag-item__meta {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.ag-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.4rem 0 0.2rem;
+}
+.ag-confirm {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--r-sm);
+  background: var(--warning-wash);
+  font-size: var(--rt-text-sm);
+  color: var(--text-1);
+}
+.ag-confirm p {
+  margin: 0;
+}
+.ag-confirm__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+/* Month grid */
+.ag-month {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+  background: var(--border);
+}
+.ag-month__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+}
+.ag-month__dow {
+  padding: 0.4rem;
+  background: var(--bg-surface-2);
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+  text-align: center;
+  text-transform: capitalize;
+}
+.ag-cell {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 5.5rem;
+  padding: 0.35rem 0.4rem;
+  border: 0;
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ag-cell:hover {
+  background: var(--hover);
+}
+.ag-cell:focus-visible {
+  z-index: 1;
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.ag-cell[data-out] {
+  background: var(--bg-surface);
+  color: var(--text-3);
+}
+.ag-cell[data-out] .ag-cell__item {
+  opacity: 0.6;
+}
+.ag-cell[aria-selected='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ag-cell__num {
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+}
+.ag-cell[data-today] .ag-cell__num {
+  justify-self: start;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  text-align: center;
+}
+.ag-cell__item {
+  overflow: hidden;
+  padding: 0.05rem 0.3rem;
+  border-radius: var(--r-xs);
+  background: var(--accent-quiet);
+  color: var(--accent-text);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-cell__item[data-kind='reminder'],
+.ag-cell__item[data-kind='task'] {
+  background: var(--bg-surface-2);
+  color: var(--text-2);
+}
+.ag-cell__more {
+  font-size: 0.6875rem;
+  color: var(--text-3);
+}
+.ag-cell__dot {
+  display: none;
+}
+@media (max-width: 639px) {
+  .ag-cell {
+    min-height: 3rem;
+    justify-items: center;
+    text-align: center;
+  }
+  .ag-cell__item,
+  .ag-cell__more {
+    display: none;
+  }
+  .ag-cell__dot {
+    display: block;
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}
+.ag-selected {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+  background: var(--bg-elevated);
+}
+
+/* Listas */
+.ag-lists__grid {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ag-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.ag-list__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ag-list__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ag-list__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-sm);
+}
+.ag-list__name {
+  min-width: 0;
+  font-weight: var(--rt-weight-medium);
+  overflow-wrap: anywhere;
+}
+.ag-list__count {
+  margin-left: auto;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.ag-list__body {
+  display: grid;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+.ag-list__body .ag-add {
+  margin-bottom: 0;
+}
+
+.ag-done > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.ag-done > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ---------- Bell «Hoy» ---------- */
+/* Same column as the round marks (1.875rem) so the text lines up. */
+.bell-row__check {
+  justify-self: center;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.4375rem;
+  accent-color: var(--accent);
+}
+.bell-row__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.ag-day__head--full {
+  font-size: var(--rt-text-sm);
+  color: var(--text-1);
+  text-transform: none;
+}
+
+/* ---------- Phase 2: Contacto / Nota editada cards (Mesa) ---------- */
+.res__contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--rt-text-sm);
+  color: var(--accent-text);
+  text-decoration: none;
+  border-radius: var(--r-xs);
+}
+.res__contact-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.res__contact-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.res__contact-link svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.res__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.chip.chip--tag {
+  height: 1.375rem;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  font-weight: var(--rt-weight-regular);
+}
+button.chip.chip--tag {
+  cursor: pointer;
+}
+button.chip.chip--tag:hover,
+button.chip.chip--tag[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+}
+button.chip.chip--tag:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.res__before {
+  overflow-wrap: anywhere;
+}
+.res__before del {
+  text-decoration-color: var(--border-strong);
+}
+.res__before-label {
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+}
+
+/* Birthdays on the agenda (Hoy timeline, week / month). */
+.ag-line[data-kind='birthday'] .ag-line__mark,
+.ag-item[data-kind='birthday'] svg {
+  color: var(--accent);
+}
+.ag-item__turns {
+  color: var(--text-3);
+}
+
+/* ---------- Pendientes → Contactos ---------- */
+.ct {
+  display: grid;
+  gap: 0.75rem;
+}
+.ct__bar,
+.nt__bar {
+  margin-bottom: 0;
+}
+.ct__count {
+  margin: 0;
+}
+.ct__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip.ct__chip {
+  height: auto;
+  min-height: 1.75rem;
+  padding-block: 0.25rem;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  white-space: normal;
+}
+.ct__chip svg {
+  color: var(--accent);
+}
+.ct__chip-day {
+  color: var(--text-3);
+  font-weight: var(--rt-weight-regular);
+}
+.row.ct-row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.ct-row__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--r-pill);
+  background: var(--accent-quiet);
+  color: var(--accent-text);
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  letter-spacing: 0.02em;
+}
+.ct-row__main {
+  display: grid;
+  gap: 0.2rem;
+}
+.ct-row__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  font-size: var(--rt-text-xs);
+}
+.ct-row__details .res__repeat {
+  margin: 0;
+}
+.ct-row__notes {
+  white-space: pre-wrap;
+}
+.ct-row--editing {
+  list-style: none;
+  padding: 0.5rem;
+}
+.ct-row--editing .ag-form {
+  margin: 0;
+  box-shadow: none;
+}
+.field.ct-form__bday {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ct-form__bday legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+}
+.ct-form__bday select {
+  flex: 0 1 9rem;
+  min-width: 5.5rem;
+}
+.ct-form__year {
+  flex: 0 1 7.5rem;
+}
+.ct-form__bday .field__hint {
+  flex-basis: 100%;
+}
+.ct-form__notes {
+  min-height: 3.5rem;
+  resize: vertical;
+}
+@media (max-width: 479px) {
+  .row.ct-row {
+    gap: 0.625rem;
+    padding-inline: 1rem;
+  }
+  .ct-row__avatar {
+    flex-basis: 2rem;
+    height: 2rem;
+  }
+}
+
+/* ---------- Pendientes → Notas: search, tags, edit ---------- */
+.nt {
+  display: grid;
+  gap: 0.75rem;
+}
+.nt__active {
+  flex-shrink: 0;
+}
+.nt-edit {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.4rem;
+}
+.nt-edit__text {
+  min-height: 5rem;
+  resize: vertical;
+}
+.nt-edit .ag-form__foot {
+  margin-top: 0.4rem;
+}
+
+/* ---------- Ajustes → Datos ---------- */
+.dt__note {
+  margin: -0.5rem 0 1rem;
+}
+.row.dt-row {
+  align-items: flex-start;
+}
+.dt-row__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--r-md);
+  background: var(--accent-quiet);
+  color: var(--accent);
+}
+.dt-row .row__title {
+  margin: 0;
+}
+.dt-row__ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--success);
+}
+.dt-row__actions .btn-secondary,
+.dt-row__actions .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.dt-row__file {
+  position: relative;
+  cursor: pointer;
+}
+.dt-row__file:focus-within {
+  box-shadow: var(--focus-ring);
+}
+/* The actions sit under the text, aligned with it, on every row and width:
+ * one, two or three buttons always line up the same way. */
+.row.dt-row {
+  flex-wrap: wrap;
+  row-gap: 0.625rem;
+}
+.row.dt-row .row__main {
+  flex: 1 1 0;
+}
+.dt-row__actions {
+  flex-basis: 100%;
+  padding-left: 3.25rem;
+}
+@media (max-width: 479px) {
+  .dt-row__actions {
+    padding-left: 0;
+  }
+}

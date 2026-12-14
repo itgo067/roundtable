@@ -1,0 +1,535 @@
+/* auth: stage-2 screen styles. Built only from the primitives in index.css and the brand tokens. */
+
+/* ---------- Sign in / sign up ----------
+   A quiet column on the page ground; on wide screens a warm-neutral side
+   shows the real product (the hero frame), never marketing claims. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--bg-app);
+}
+@media (min-width: 1024px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.auth__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem 1rem 1.5rem;
+}
+@media (min-width: 640px) {
+  .auth__main {
+    padding: 1.5rem 2rem 2rem;
+  }
+}
+.auth__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.auth__center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 2.5rem;
+}
+.auth__column {
+  width: 100%;
+  max-width: 22rem;
+}
+.auth__title {
+  font-size: var(--rt-text-xl);
+  font-weight: var(--rt-weight-strong);
+  letter-spacing: var(--rt-tracking-heading);
+  line-height: var(--rt-leading-heading);
+  color: var(--text-1);
+  text-wrap: balance;
+}
+.auth__lede {
+  margin-top: 0.375rem;
+  font-size: var(--rt-text-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.auth__providers {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1.75rem;
+}
+.auth__providers:empty {
+  display: none;
+}
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.auth__providers:empty + .auth__divider {
+  display: none;
+}
+.auth__form {
+  display: grid;
+  gap: 1rem;
+}
+.auth__providers:empty ~ .auth__form {
+  margin-top: 1.75rem;
+}
+.auth__submit {
+  width: 100%;
+  min-height: 2.5rem;
+  margin-top: 0.25rem;
+}
+.auth__switch {
+  margin-top: 1.5rem;
+  font-size: var(--rt-text-sm);
+  color: var(--text-2);
+}
+.auth__switch a {
+  font-weight: var(--rt-weight-medium);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  transition: text-decoration-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.auth__switch a:hover {
+  text-decoration-color: currentColor;
+}
+.auth__switch a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.auth__foot {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.auth__error {
+  margin-top: 1.25rem;
+}
+
+/* OAuth: both buttons are the same object. Google Identity Services draws
+   its button in an iframe (theme outline / filled_black, pill, large = 40px,
+   centered logo, width = the form column up to 400px); the GitHub button
+   mirrors that exact spec in both themes, so they read as a pair. */
+.oauth-btn,
+.oauth-google {
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
+}
+.oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  border: 1px solid #dadce0;
+  background: #ffffff;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    border-color var(--rt-dur-fast) var(--rt-ease-out),
+    transform var(--rt-dur-fast) var(--rt-ease-out);
+}
+.oauth-btn:hover {
+  background: #f8faff;
+  border-color: #d2e3fc;
+}
+:root[data-theme='dark'] .oauth-btn {
+  border-color: #202124;
+  background: #202124;
+  color: #e8eaed;
+}
+:root[data-theme='dark'] .oauth-btn:hover {
+  border-color: #2d2e31;
+  background: #2d2e31;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .oauth-btn {
+    border-color: #202124;
+    background: #202124;
+    color: #e8eaed;
+  }
+  :root[data-theme='system'] .oauth-btn:hover {
+    border-color: #2d2e31;
+    background: #2d2e31;
+  }
+}
+.oauth-btn:active {
+  transform: scale(0.98);
+}
+.oauth-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* The GIS host is transparent and unpadded. Its iframe must not take the
+   page's dark color-scheme: a scheme mismatch makes the browser paint the
+   iframe canvas opaque (the white box around the dark pill). */
+.oauth-google {
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+.oauth-google *,
+.oauth-google iframe {
+  color-scheme: normal !important;
+  background: transparent !important;
+}
+
+.oauth-google--inline {
+  width: auto;
+  margin-inline: 0;
+  min-height: 32px;
+}
+
+/* The product side (desktop only): the landing's hero frame, still. */
+.auth__aside {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .auth__aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 3rem clamp(2rem, 5vw, 5rem);
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border);
+  }
+}
+.auth-preview {
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.auth-preview__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: var(--rt-text-sm);
+}
+.auth-preview__name {
+  font-weight: var(--rt-weight-strong);
+}
+.auth-preview__ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+}
+.auth-preview__ready svg {
+  color: var(--accent);
+}
+.auth-preview__body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.auth__caption {
+  max-width: 30rem;
+  margin-inline: auto;
+  width: 100%;
+  font-size: var(--rt-text-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+/* ---------- Onboarding wizard ---------- */
+.wizard-steps {
+  display: flex;
+  gap: 0.375rem;
+  margin-bottom: 0.875rem;
+}
+.wizard-steps__bar {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+.wizard-steps__bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--rt-dur-reveal) var(--rt-ease-out);
+}
+.wizard-steps__bar[data-done='true']::after {
+  transform: none;
+}
+.wizard-step-label {
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.wizard-explainer {
+  padding: 0.875rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+.wizard-explainer__title {
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-strong);
+  color: var(--text-1);
+}
+.wizard-explainer p + p {
+  margin-top: 0.375rem;
+}
+.choice-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.choice {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  text-align: left;
+  transition:
+    border-color var(--rt-dur-fast) var(--rt-ease-out),
+    background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.choice:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+.choice[aria-pressed='true'],
+.choice[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-quiet);
+}
+.choice:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.choice__radio {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  transition:
+    border-color var(--rt-dur-fast) var(--rt-ease-out),
+    border-width var(--rt-dur-fast) var(--rt-ease-out);
+}
+.choice[aria-pressed='true'] .choice__radio,
+.choice[aria-checked='true'] .choice__radio {
+  border: 5px solid var(--accent);
+  background: #fff;
+}
+.choice__name {
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+}
+.choice__meta {
+  margin-top: 0.125rem;
+  font-size: var(--rt-text-xs);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.choice__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-left: 0.5rem;
+  vertical-align: 1px;
+}
+.howto {
+  display: grid;
+  gap: 0.5rem;
+  counter-reset: howto;
+  margin-bottom: 1.25rem;
+}
+.howto li {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr);
+  gap: 0.625rem;
+  align-items: baseline;
+  font-size: var(--rt-text-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+  counter-increment: howto;
+}
+.howto li::before {
+  content: counter(howto);
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.6875rem;
+  font-weight: var(--rt-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.howto a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: var(--rt-weight-medium);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+.howto a:hover {
+  text-decoration-color: currentColor;
+}
+.howto a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.input-wrap {
+  position: relative;
+}
+.input-wrap .input {
+  padding-right: 2.75rem;
+}
+.input-wrap__btn {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  width: 2rem !important;
+  height: 2rem !important;
+}
+.auth__spinner {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+}
+
+/* Lazy route fallback (App.tsx): a quiet centered spinner, no layout jump. */
+.route-fallback {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+}
+
+.auth__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.auth__seg {
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+}
+.auth__brand-line {
+  max-width: 30rem;
+  width: 100%;
+  margin-inline: auto;
+  font-size: var(--rt-text-2xl);
+  font-weight: var(--rt-weight-strong);
+  letter-spacing: var(--rt-tracking-display);
+  line-height: var(--rt-leading-heading);
+  color: var(--text-1);
+  text-wrap: balance;
+}
+
+/* Privacy · Terms under the footer line (opens the landing's legal pages). */
+.auth__legal {
+  display: block;
+  margin-top: 0.25rem;
+}
+.auth__legal a,
+.auth__consent a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.auth__consent {
+  margin-top: 0.75rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.auth__forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -0.25rem;
+  font-size: var(--rt-text-sm);
+}
+
+/* The email-link pages (no Google / GitHub): their form, actions or result
+   keep the same distance from the lede as the provider buttons do, and a
+   form under an error notice does not touch it. */
+.auth__column > header + .auth__form,
+.auth__column > header + .auth__submit,
+.auth__column > header + .notice,
+.auth__column > header + [role='status'] {
+  margin-top: 1.75rem;
+}
+.auth__error + .auth__form {
+  margin-top: 1.25rem;
+}
+/* Actions stack at the column's full width, the primary first. */
+.auth__actions {
+  gap: 0.75rem;
+}
+.auth__actions .auth__submit {
+  margin-top: 0;
+}
+.auth__actions .email-verify__resend {
+  display: grid;
+  gap: 0.5rem;
+}
+.auth__actions .email-verify__resend .btn-primary {
+  width: 100%;
+  min-height: 2.5rem;
+}
+.auth__actions .email-verify__resend .meta:empty {
+  display: none;
+}

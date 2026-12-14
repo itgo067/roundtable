@@ -1,0 +1,23 @@
+{
+  "name": "@chat/brand",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Roundtable brand foundation: design tokens, fonts and logo files shared by the landing and the app.",
+  "files": [
+    "tokens.css",
+    "fonts.css",
+    "logo",
+    "favicon.svg"
+  ],
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./fonts.css": "./fonts.css",
+    "./logo/*": "./logo/*",
+    "./favicon.svg": "./favicon.svg"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/onest": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.0"
+  }
+}

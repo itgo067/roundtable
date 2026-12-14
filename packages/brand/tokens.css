@@ -1,0 +1,279 @@
+/*
+ * Roundtable brand tokens: the category standard, executed with care.
+ *
+ * Shared by apps/landing and apps/web. Plain CSS custom properties, no build
+ * step. Import once at the root:  @import '@chat/brand/tokens.css';
+ * Fonts live in fonts.css (self-hosted via @fontsource).
+ *
+ * NAMES. The refined design system (brand/design-system/refined/project/
+ * tokens.json) is the source of truth: paper, warm-neutral(-pressed),
+ * elevated, hairline, control-line, ink / ink-secondary / ink-meta, cobalt
+ * (-press, -ink, -wash, -line, on-cobalt), success / warning / danger with
+ * -wash and -line, voice-1..5, radius-*, shadow-*, dur-*, ease-*, column.
+ * Each one is `--rt-<name>` here. The older names (bg, surface, line,
+ * ink-2/3, accent*, model-1..3) stay as aliases of the refined ones.
+ *
+ * SYSTEM
+ *   Ground   white page + one warm-neutral secondary surface.
+ *   Ink      near-black, warm. Two secondary inks for text, both AA.
+ *   Accent   ONE colour, cobalt, and it means one thing: action and agent
+ *            activity (primary buttons, links, "working" states, the agent's
+ *            own marks). Never decorative, never a background wash for
+ *            whole sections.
+ *   Voices   five identity colours, one per seated model or agent, only
+ *            inside product UI, always next to the name. Never text colours.
+ *   Lines    hairlines carry structure; shadows are rare and real
+ *            (offset + blur), used for floating product frames only.
+ *
+ * Contrast (measured, WCAG 2.x):
+ *   ink   on bg 18.4, on surface 16.9
+ *   ink-2 on bg 7.7,  on surface 7.1
+ *   ink-3 on bg 5.6,  on surface 5.1, on surface-2 4.7
+ *   accent on bg 5.5, on surface 5.1; white on accent 5.5; white on accent-press 7.4
+ */
+:root {
+  /*
+   * Refined design system names (source of truth: the refined spec,
+   * brand/design-system/refined/project/tokens.json, private). Every legacy
+   * name below points at one of these, so the two vocabularies can never
+   * drift apart.
+   */
+  /* Surfaces */
+  --rt-paper: #ffffff; /* app ground and the Mesa board */
+  --rt-warm-neutral: #f6f5f1; /* top bar, panel strip, your bubble, chips */
+  --rt-warm-neutral-pressed: #efede7; /* pressed / inset inside a surface */
+  --rt-elevated: #ffffff; /* popovers, menus, composer, result cards */
+  --rt-hairline: #e7e4dc; /* card borders, separators (decorative) */
+  --rt-control-line: #d8d4ca; /* inputs, composer, dividers that must read */
+  --rt-hover: rgba(20, 20, 19, 0.045);
+  --rt-scrim: rgba(20, 20, 19, 0.32);
+
+  /* Ink */
+  --rt-ink: #141413;
+  --rt-ink-secondary: #55534d; /* supporting text */
+  --rt-ink-meta: #6b6862; /* meta, labels, times (AA everywhere) */
+
+  /* Cobalt: the one voice of action and agent activity (and you) */
+  --rt-cobalt: #2f5bea;
+  --rt-cobalt-press: #2448c9;
+  --rt-cobalt-ink: #2f5bea; /* cobalt as TEXT */
+  --rt-cobalt-wash: #eef2fe; /* selection, agent activity grounds */
+  --rt-cobalt-line: #c9d5fb; /* selection and activity lines */
+  --rt-on-cobalt: #ffffff;
+
+  /* States (product UI only, always with a word or an icon) */
+  --rt-success: #1f7a55; /* 5.3 on paper, 4.8 on warm-neutral */
+  --rt-success-wash: #edf7f2;
+  --rt-success-line: #bfe0cf;
+  --rt-warning: #8a5a0b; /* 5.9 on paper, 5.4 on warm-neutral */
+  --rt-warning-wash: #fbf4e6;
+  --rt-warning-line: #ecd6aa;
+  --rt-danger: #b42318; /* 6.5 on paper */
+  --rt-danger-wash: #fdf1ef;
+  --rt-danger-line: #f3c9c3;
+
+  /* Voices: one identity per seated model / agent. Never text, never a card
+     fill, never without its name. voice-1..3 are the code's model-1..3. */
+  --rt-voice-1: #c25b34; /* clay */
+  --rt-voice-2: #1f8a70; /* green */
+  --rt-voice-3: #b7791f; /* ochre */
+  --rt-voice-4: #b23a62; /* rose */
+  --rt-voice-5: #5f6b2e; /* olive */
+
+  /* Legacy names (landing + app), pointed at the refined ones */
+  --rt-bg: var(--rt-paper);
+  --rt-surface: var(--rt-warm-neutral);
+  --rt-surface-2: var(--rt-warm-neutral-pressed);
+  --rt-line: var(--rt-hairline);
+  --rt-line-strong: var(--rt-control-line);
+  --rt-ink-2: var(--rt-ink-secondary);
+  --rt-ink-3: var(--rt-ink-meta);
+  --rt-on-accent: var(--rt-on-cobalt);
+  --rt-accent: var(--rt-cobalt);
+  --rt-accent-press: var(--rt-cobalt-press);
+  --rt-accent-wash: var(--rt-cobalt-wash);
+  --rt-accent-line: var(--rt-cobalt-line);
+  --rt-accent-ink: var(--rt-cobalt-ink);
+  --rt-model-1: var(--rt-voice-1);
+  --rt-model-2: var(--rt-voice-2);
+  --rt-model-3: var(--rt-voice-3);
+
+  /* Type */
+  --rt-font-sans: 'Onest Variable', 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --rt-font-mono:
+    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace; /* real commands and code only */
+  --rt-font-endorse: 'Space Grotesk', var(--rt-font-sans); /* wonder.red wordmark ONLY */
+
+  --rt-text-xs: 0.8125rem; /* 13 meta */
+  --rt-text-sm: 0.875rem; /* 14 UI */
+  --rt-text-md: 1.0625rem; /* 17 body */
+  --rt-text-lg: 1.25rem; /* 20 lede */
+  --rt-text-xl: 1.5rem; /* 24 h3 */
+  --rt-text-2xl: clamp(2rem, 1.45rem + 1.9vw, 3rem); /* h2 */
+  --rt-text-3xl: clamp(2.5rem, 1.6rem + 3.4vw, 4.5rem); /* h1 */
+  --rt-weight-regular: 400;
+  --rt-weight-medium: 500;
+  --rt-weight-strong: 600;
+  --rt-tracking-display: -0.035em;
+  --rt-tracking-heading: -0.025em;
+  --rt-leading-display: 1.04;
+  --rt-leading-heading: 1.12;
+  --rt-leading-body: 1.6;
+
+  /* Space: 4px base */
+  --rt-space-1: 0.25rem;
+  --rt-space-2: 0.5rem;
+  --rt-space-3: 0.75rem;
+  --rt-space-4: 1rem;
+  --rt-space-5: 1.5rem;
+  --rt-space-6: 2rem;
+  --rt-space-7: 3rem;
+  --rt-space-8: 4rem;
+  --rt-space-9: 6rem;
+  --rt-space-10: 8rem;
+
+  /* Layout: 12 columns */
+  --rt-container: 1200px;
+  --rt-gutter: 24px;
+  --rt-column: 46rem; /* the column: composer, bubble and prose (prose at 70ch) */
+
+  /* Radii: one family, nested radii step down */
+  --rt-radius-sm: 6px; /* chips, kbd */
+  --rt-radius-row: 8px; /* menu rows */
+  --rt-radius-md: 10px; /* buttons, inputs, result cards */
+  --rt-radius-popover: 14px; /* popovers and menus */
+  --rt-radius-lg: 16px; /* the Mesa panel, composer, dialogs */
+  --rt-radius-bubble: 18px; /* your bubble (bottom-right corner 6px) */
+  --rt-radius-pill: 999px; /* model chip, incognito chip, provider buttons */
+
+  /* Depth: offset + blur, warm-black, used sparingly */
+  --rt-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.06), 0 1px 1px rgba(20, 20, 19, 0.04);
+  --rt-shadow-md: 0 2px 4px rgba(20, 20, 19, 0.05), 0 12px 24px -12px rgba(20, 20, 19, 0.16);
+  --rt-shadow-frame: 0 1px 2px rgba(20, 20, 19, 0.05), 0 32px 64px -32px rgba(20, 20, 19, 0.28);
+
+  /* Focus */
+  --rt-focus-ring: 0 0 0 2px var(--rt-paper), 0 0 0 4px var(--rt-cobalt);
+
+  /*
+   * Motion grammar: ONE vocabulary for the whole surface. Only the agent's
+   * work moves: things it produces RESOLVE (fade + small rise + blur clearing),
+   * text it writes STREAMS (mask sweep), lines and bars it fills SWEEP
+   * (clip-path / scaleX), marks it finishes POP. Every move decelerates on the
+   * exponential ease-out; phases are counted in beats, siblings in staggers.
+   * Content is visible by default; motion is opt-in (JS + no-preference).
+   */
+  --rt-ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* exponential ease-out: every entrance */
+  --rt-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* progress lines, loops */
+  --rt-dur-fast: 150ms; /* hover, colour, focus */
+  --rt-dur-beat: 160ms; /* short pulse: a check POPs */
+  --rt-dur-base: 240ms; /* popovers open, details fold */
+  --rt-dur-morph: 420ms; /* a card is born from the activity line; the mode table morphs */
+  --rt-dur-reveal: 640ms; /* RESOLVE, POP */
+  --rt-dur-stream: 1100ms; /* STREAM, SWEEP */
+  --rt-beat: var(--rt-dur-beat); /* phase offset unit inside a scene */
+  --rt-stagger: 70ms; /* offset between siblings */
+  --rt-rise: 10px; /* RESOLVE travel */
+  --rt-blur: 6px; /* RESOLVE blur */
+}
+
+/*
+ * Dark theme (product UI). Opt-in: it only applies when the root carries
+ * data-theme="dark", or data-theme="system" and the OS prefers dark. Surfaces
+ * without the attribute (the landing) stay light.
+ *
+ * Warm dark neutrals, never near-black: the same paper-and-ink logic inverted.
+ * Only the refined names are redefined; every legacy name follows them.
+ * One cobalt still means action and agent activity: the FILL keeps white text
+ * at AA, and accent-ink is the lighter cobalt used for text on dark grounds.
+ *
+ * Contrast (measured, WCAG 2.x):
+ *   ink   on bg 15.0;  ink-2 on bg 9.9;  ink-3 on bg 6.8, on surface 6.3, on surface-2 5.7
+ *   accent-ink on bg 7.4, on surface 6.8, on accent-wash 6.1
+ *   white on accent 5.0;  danger on bg 6.9;  success on bg 9.1;  warning on bg 8.8
+ */
+:root[data-theme='dark'] {
+  --rt-paper: #1c1b19;
+  --rt-warm-neutral: #232220;
+  --rt-warm-neutral-pressed: #2b2a27;
+  --rt-elevated: #282724;
+  --rt-hairline: #34322e;
+  --rt-control-line: #46433d;
+  --rt-hover: rgba(255, 250, 240, 0.06);
+  --rt-scrim: rgba(0, 0, 0, 0.5);
+
+  --rt-ink: #f2efe8;
+  --rt-ink-secondary: #c9c4b9;
+  --rt-ink-meta: #a8a397;
+
+  --rt-cobalt: #3b63ee;
+  --rt-cobalt-press: #2f5bea;
+  --rt-cobalt-ink: #8ea6ff;
+  --rt-cobalt-wash: #232a45;
+  --rt-cobalt-line: #33427a;
+  --rt-on-cobalt: #ffffff;
+
+  --rt-success: #6ccf9f;
+  --rt-success-wash: #1d2e26;
+  --rt-success-line: #2c5240;
+  --rt-warning: #e3b25c;
+  --rt-warning-wash: #2f2719;
+  --rt-warning-line: #5a4622;
+  --rt-danger: #f0877c;
+  --rt-danger-wash: #34211e;
+  --rt-danger-line: #5c3029;
+
+  --rt-voice-1: #e0805c;
+  --rt-voice-2: #4fb896;
+  --rt-voice-3: #d9a24a;
+  --rt-voice-4: #e7799b;
+  --rt-voice-5: #a9b56a;
+
+  --rt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --rt-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.24), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
+  --rt-shadow-frame: 0 1px 2px rgba(0, 0, 0, 0.3), 0 32px 64px -32px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    --rt-paper: #1c1b19;
+    --rt-warm-neutral: #232220;
+    --rt-warm-neutral-pressed: #2b2a27;
+    --rt-elevated: #282724;
+    --rt-hairline: #34322e;
+    --rt-control-line: #46433d;
+    --rt-hover: rgba(255, 250, 240, 0.06);
+    --rt-scrim: rgba(0, 0, 0, 0.5);
+
+    --rt-ink: #f2efe8;
+    --rt-ink-secondary: #c9c4b9;
+    --rt-ink-meta: #a8a397;
+
+    --rt-cobalt: #3b63ee;
+    --rt-cobalt-press: #2f5bea;
+    --rt-cobalt-ink: #8ea6ff;
+    --rt-cobalt-wash: #232a45;
+    --rt-cobalt-line: #33427a;
+    --rt-on-cobalt: #ffffff;
+
+    --rt-success: #6ccf9f;
+    --rt-success-wash: #1d2e26;
+    --rt-success-line: #2c5240;
+    --rt-warning: #e3b25c;
+    --rt-warning-wash: #2f2719;
+    --rt-warning-line: #5a4622;
+    --rt-danger: #f0877c;
+    --rt-danger-wash: #34211e;
+    --rt-danger-line: #5c3029;
+
+    --rt-voice-1: #e0805c;
+    --rt-voice-2: #4fb896;
+    --rt-voice-3: #d9a24a;
+    --rt-voice-4: #e7799b;
+    --rt-voice-5: #a9b56a;
+
+    --rt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+    --rt-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.24), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
+    --rt-shadow-frame: 0 1px 2px rgba(0, 0, 0, 0.3), 0 32px 64px -32px rgba(0, 0, 0, 0.7);
+    color-scheme: dark;
+  }
+}

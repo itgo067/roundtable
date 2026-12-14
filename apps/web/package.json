@@ -9,12 +9,15 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "qa:full": "node scripts/qa-full.mjs"
   },
   "dependencies": {
+    "@chat/brand": "workspace:*",
     "@chat/router": "workspace:*",
     "@chat/sdk": "workspace:*",
     "@react-oauth/google": "^0.13.5",
+    "@xyflow/react": "12.12.0",
     "i18next": "^26.3.1",
     "i18next-browser-languagedetector": "^8.2.1",
     "react": "^18.3.0",

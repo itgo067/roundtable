@@ -1,5 +1,11 @@
 import type { Modality, Feature } from '@chat/sdk';
-import { clearRegistry, getAllModels, getEffortSpec, registerModel } from '@chat/router';
+import {
+  clearRegistry,
+  getAllModels,
+  getEffortSpec,
+  isUseCaseEligible,
+  registerModel,
+} from '@chat/router';
 import type { EffortModelMetadata, EffortSpec } from '@chat/router';
 import {
   fetchModelsDev,
@@ -100,6 +106,13 @@ function populateRouterRegistry(): void {
         modalities: (model.modalities?.input ?? ['text']) as Modality[],
         features,
         contextWindow: model.limit?.context,
+        // Auto profiles models from these (strengths table + price + recency).
+        name: model.name,
+        family: model.family,
+        releaseDate: model.release_date,
+        ...(typeof model.cost?.input === 'number' && typeof model.cost?.output === 'number'
+          ? { cost: { input: model.cost.input, output: model.cost.output } }
+          : {}),
       });
     }
   }
@@ -163,54 +176,81 @@ export function startCapabilityRegistryRefresh(intervalMs = 60 * 60 * 1000): () 
 
 // ── Model scoring and selection ────────────────────────────────────────────
 
+function scoreModel(model: ModelsDevModel): number {
+  let score = 0;
+  if (model.reasoning) score += 3;
+  if (model.tool_call) score += 2;
+  if (model.structured_output) score += 1;
+  if (model.attachment) score += 2;
+  score += Math.log10(model.limit?.context ?? 1);
+  return score;
+}
+
+/**
+ * Whether a Models.dev record is a chat model: it reads text and answers in
+ * text (image generators, embeddings, TTS and transcription do not), and the
+ * capability matrix does not exclude it from chat. Unknown modalities count
+ * as text (fail-open, like the matrix).
+ */
+export function isChatCapableModel(providerId: string, model: ModelsDevModel): boolean {
+  const input = model.modalities?.input;
+  const output = model.modalities?.output;
+  if (input && input.length > 0 && !input.includes('text')) return false;
+  if (output && output.length > 0 && !output.includes('text')) return false;
+  return isUseCaseEligible(providerId, model.id, 'single');
+}
+
+/** The picker's view of one Models.dev model (name, short description, traits). */
+export function toModelInfo(providerId: string, model: ModelsDevModel): ModelInfo {
+  const capabilities: string[] = [];
+  if (model.modalities?.input?.includes('text')) capabilities.push('text');
+  if (model.modalities?.input?.includes('image')) capabilities.push('image');
+  if (model.modalities?.input?.includes('audio')) capabilities.push('audio');
+  if (model.modalities?.input?.includes('pdf')) capabilities.push('pdf');
+  if (model.reasoning) capabilities.push('reasoning');
+  if (model.tool_call) capabilities.push('tools');
+
+  const parts: string[] = [];
+  if (capabilities.length > 0) parts.push(capabilities.join(' + '));
+  if (model.limit?.context) {
+    // Collapse millions into "M" (1000K and 1050K both read as 1M); only use
+    // "K" below 1M. Avoids the confusing "1000K context" / "2000K context".
+    const c = model.limit.context;
+    const ctx =
+      c >= 1_000_000
+        ? `${Math.round(c / 1_000_000)}M context`
+        : c >= 1_000
+          ? `${Math.round(c / 1_000)}K context`
+          : `${c} context`;
+    parts.push(ctx);
+  }
+
+  return {
+    id: model.id,
+    name: model.name,
+    provider: providerId,
+    description: parts.join(', ') || 'Text generation',
+    contextWindow: model.limit?.context ?? 0,
+    capabilities,
+  };
+}
+
+/**
+ * EVERY chat model of a provider, best first (reasoning, tools, vision,
+ * context). This is the full list the pickers and «Modelos activos» show:
+ * there is no top-N cap, so a model the user activated never falls off it.
+ */
+export function listChatModels(provider: ModelsDevProvider): ModelInfo[] {
+  return Object.values(provider.models)
+    .filter((model) => isChatCapableModel(provider.id, model))
+    .map((model) => ({ model, score: scoreModel(model) }))
+    .sort((a, b) => b.score - a.score || a.model.name.localeCompare(b.model.name))
+    .map(({ model }) => toModelInfo(provider.id, model));
+}
+
+/** A short preview of a provider's best chat models (catalogue cards only). */
 export function extractTopModels(provider: ModelsDevProvider, maxModels = 5): ModelInfo[] {
-  const modelEntries = Object.entries(provider.models);
-
-  const scored = modelEntries.map(([, model]) => {
-    let score = 0;
-    if (model.reasoning) score += 3;
-    if (model.tool_call) score += 2;
-    if (model.structured_output) score += 1;
-    if (model.attachment) score += 2;
-    score += Math.log10(model.limit?.context ?? 1);
-    return { model, score };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-
-  return scored.slice(0, maxModels).map(({ model }) => {
-    const capabilities: string[] = [];
-    if (model.modalities?.input?.includes('text')) capabilities.push('text');
-    if (model.modalities?.input?.includes('image')) capabilities.push('image');
-    if (model.modalities?.input?.includes('audio')) capabilities.push('audio');
-    if (model.modalities?.input?.includes('pdf')) capabilities.push('pdf');
-    if (model.reasoning) capabilities.push('reasoning');
-    if (model.tool_call) capabilities.push('tools');
-
-    const parts: string[] = [];
-    if (capabilities.length > 0) parts.push(capabilities.join(' + '));
-    if (model.limit?.context) {
-      // Collapse millions into "M" (1000K and 1050K both read as 1M); only use
-      // "K" below 1M. Avoids the confusing "1000K context" / "2000K context".
-      const c = model.limit.context;
-      const ctx =
-        c >= 1_000_000
-          ? `${Math.round(c / 1_000_000)}M context`
-          : c >= 1_000
-            ? `${Math.round(c / 1_000)}K context`
-            : `${c} context`;
-      parts.push(ctx);
-    }
-
-    return {
-      id: model.id,
-      name: model.name,
-      provider: provider.id,
-      description: parts.join(', ') || 'Text generation',
-      contextWindow: model.limit?.context ?? 0,
-      capabilities,
-    };
-  });
+  return listChatModels(provider).slice(0, maxModels);
 }
 
 export function getAvailableProviders(): AvailableProvider[] {
@@ -225,7 +265,9 @@ export function getAvailableProviders(): AvailableProvider[] {
       npm: provider.npm,
       doc: provider.doc,
       env: provider.env,
-      modelCount: Object.keys(provider.models).length,
+      // Chat models only, so «N modelos» matches what «Modelos activos» lists.
+      modelCount: Object.values(provider.models).filter((m) => isChatCapableModel(provider.id, m))
+        .length,
       popular: POPULAR_PROVIDER_IDS.includes(provider.id),
       models: extractTopModels(provider),
     });
@@ -276,4 +318,31 @@ export function getModelEffortSpec(providerId: string, modelId: string): EffortS
   const found = findModelsDevModel(providerId, modelId);
   if (!found) return null;
   return getEffortSpec(providerId, modelId, getEffortMetadata(found.provider, found.model));
+}
+
+/**
+ * The provider options of one effort level, namespaced the way the AI SDK
+ * reads them (`{ openai: {...} }`, `{ anthropic: {...} }`, or the provider id
+ * for OpenAI-compatible endpoints, like packages/providers/src/effort.ts).
+ * Null when the model has no such effort.
+ */
+export function getModelEffortOptions(
+  providerId: string,
+  modelId: string,
+  effort: string
+): Record<string, Record<string, unknown>> | null {
+  const found = findModelsDevModel(providerId, modelId);
+  if (!found) return null;
+  const meta = getEffortMetadata(found.provider, found.model);
+  const variant = getEffortSpec(providerId, modelId, meta)?.variants.find((v) => v.id === effort);
+  if (!variant || Object.keys(variant.options).length === 0) return null;
+  const ns =
+    meta.npm === '@ai-sdk/openai'
+      ? 'openai'
+      : meta.npm === '@ai-sdk/anthropic'
+        ? 'anthropic'
+        : meta.npm === '@ai-sdk/google'
+          ? 'google'
+          : providerId.split('.')[0]!.trim();
+  return { [ns]: variant.options };
 }

@@ -56,6 +56,27 @@ describe('i18n locales — completeness', () => {
     }
   });
 
+  it.each(REQUIRED_KEYS)('es.json has key %s', (key) => {
+    const value = read(es, key);
+    expect(value).toBeTypeOf('string');
+    expect((value as string).length).toBeGreaterThan(0);
+  });
+
+  // First-run onboarding is the main barrier for new users (2026-11-08
+  // app-ux): every string there must exist in both languages.
+  it.each(['onboarding', 'settings.providerRow'])(
+    '%s namespace has the same (deep) keys in English and Spanish',
+    (ns) => {
+      const flatten = (obj: unknown, prefix = ''): string[] =>
+        obj && typeof obj === 'object'
+          ? Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
+              flatten(v, prefix ? `${prefix}.${k}` : k)
+            )
+          : [prefix];
+      expect(flatten(read(es, ns)).sort()).toEqual(flatten(read(en, ns)).sort());
+    }
+  );
+
   it('search namespace has the same keys in every locale', () => {
     const enKeys = Object.keys(en.search).sort();
     for (const [fileName, locale] of LOCALES) {
@@ -63,11 +84,16 @@ describe('i18n locales — completeness', () => {
     }
   });
 
-  it('all locales expose the same translation key paths', () => {
-    const enPaths = collectKeyPaths(en);
-    for (const [fileName, locale] of LOCALES) {
-      expect(collectKeyPaths(locale), fileName).toEqual(enPaths);
-    }
+  it('en.json and es.json expose the same translation key paths', () => {
+    expect(collectKeyPaths(es)).toEqual(collectKeyPaths(en));
+  });
+
+  // Chinese is translated progressively, so it may lag behind en/es. What it
+  // must never contain is a key that does not exist upstream: that means a
+  // typo (the string would silently fall back to English forever).
+  it('zh.json only contains keys that exist in en.json', () => {
+    const enPaths = new Set(collectKeyPaths(en));
+    expect(collectKeyPaths(zh).filter((key) => !enPaths.has(key))).toEqual([]);
   });
 
   it('locale JSON files do not contain duplicate keys at the same object level', () => {

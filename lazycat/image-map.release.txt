@@ -1,0 +1,2 @@
+api -> registry.lazycat.cloud/u34886459/mint13/roundtable-api:8fe01626d6beac7c
+web -> registry.lazycat.cloud/u34886459/mint13/roundtable-web:e171f2436ddbba52

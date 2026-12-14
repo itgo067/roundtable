@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { Icon } from './ui/Icon';
 
 interface IncognitoExplainerModalProps {
   open: boolean;
@@ -19,7 +20,7 @@ interface IncognitoExplainerModalProps {
  * - body scroll lock while open, restored on close (captures pre-open value).
  * - focus moves to the close button on open, returns to trigger on close.
  * - Esc and backdrop click close; clicks inside content don't.
- * - Respects prefers-reduced-motion.
+ * - Motion comes from the shared .dialog RESOLVE (collapsed under reduced motion).
  */
 export function IncognitoExplainerModal({
   open,
@@ -126,103 +127,39 @@ export function IncognitoExplainerModal({
 
   if (!open) return null;
 
+  // The global reduced-motion rule collapses the RESOLVE; drop it outright
+  // here as well so the frame is static from the first paint.
   const reduceMotion =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   return createPortal(
-    <dialog
-      ref={dialogRef}
-      aria-modal="true"
-      onClick={onDialogClick}
-      style={{
-        padding: 0,
-        border: 'none',
-        background: 'transparent',
-        color: 'var(--text-1)',
-        maxWidth: 'min(560px, 92vw)',
-        width: '100%',
-      }}
-    >
+    <dialog ref={dialogRef} aria-modal="true" onClick={onDialogClick} className="native-dialog">
       <div
+        className="dialog dialog--md"
+        style={reduceMotion ? { animation: 'none' } : undefined}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)',
-          boxShadow: 'var(--shadow-lg)',
-          padding: '24px 24px 20px',
-          // 180ms in, 0s under reduced motion. Out animation is handled
-          // by the browser via <dialog>::backdrop.
-          transition: reduceMotion ? 'transform 0s, opacity 0s' : 'transform 180ms, opacity 180ms',
-        }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginBottom: 12,
-          }}
-        >
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>
-            {t('chat.incognito.explainer.title')}
-          </h2>
+        <div className="dialog__head">
+          <h2 className="dialog__title">{t('chat.incognito.explainer.title')}</h2>
           <button
             ref={closeBtnRef}
             type="button"
             aria-label={t('chat.incognito.explainer.dismiss')}
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-3)',
-              cursor: 'pointer',
-              fontSize: 20,
-              lineHeight: 1,
-              padding: 4,
-            }}
+            className="icon-btn -mr-2 -mt-1"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-2)', margin: '0 0 10px' }}>
-          {t('chat.incognito.explainer.p1')}
-        </p>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-2)', margin: '0 0 10px' }}>
-          {t('chat.incognito.explainer.p2')}
-        </p>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-2)', margin: '0 0 10px' }}>
-          {t('chat.incognito.explainer.p3')}
-        </p>
-        <p
-          style={{
-            fontSize: 13,
-            lineHeight: 1.55,
-            color: 'var(--text-3)',
-            margin: '0 0 16px',
-            fontStyle: 'italic',
-          }}
-        >
-          {/* 4th paragraph (recorded, not saved) — surfaces the spec's "what IS recorded" line. */}
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: '8px 14px',
-              borderRadius: 'var(--r-sm)',
-              backgroundColor: 'var(--accent)',
-              color: '#fff',
-              border: 'none',
-              fontSize: 13,
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
+        <div className="dialog__body space-y-2.5">
+          <p>{t('chat.incognito.explainer.p1')}</p>
+          <p>{t('chat.incognito.explainer.p2')}</p>
+          <p>{t('chat.incognito.explainer.p3')}</p>
+        </div>
+        <div className="dialog__foot">
+          <button type="button" onClick={onClose} className="btn-primary">
             {t('chat.incognito.explainer.close')}
           </button>
         </div>

@@ -8,7 +8,9 @@
     "code": {
       "copy": "Copy code",
       "copied": "Copied!"
-    }
+    },
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "auth": {
     "login": {
@@ -20,11 +22,14 @@
       "noAccount": "Don't have an account?",
       "createAccount": "Create account",
       "errors": {
-        "noToken": "No token received",
+        "noToken": "We couldn't open your session. Please try again.",
         "googleNoCredential": "No Google credential received",
-        "googleFailed": "Google sign-in failed",
-        "failed": "Login failed"
-      }
+        "googleFailed": "Couldn't sign in with Google. Try again, or use your email.",
+        "failed": "We couldn't sign you in. Please try again.",
+        "invalid": "That email and password don't match."
+      },
+      "forgot": "Forgot your password?",
+      "suspended": "Your account is suspended for breaking the terms of use. We sent you an e-mail with the reason; if you think this is a mistake, reply to it and we will review it."
     },
     "register": {
       "title": "Create account",
@@ -32,31 +37,105 @@
       "passwordPlaceholder": "At least 8 characters",
       "confirmPassword": "Confirm password",
       "confirmPlaceholder": "Repeat your password",
+      "passwordHint": "Use at least 8 characters.",
       "submit": "Create account",
       "submitting": "Creating account…",
       "haveAccount": "Already have an account?",
       "signIn": "Sign in",
       "errors": {
-        "mismatch": "Passwords do not match",
-        "tooShort": "Password must be at least 8 characters",
-        "failed": "Registration failed"
-      }
+        "mismatch": "Passwords do not match.",
+        "tooShort": "Password must be at least 8 characters.",
+        "failed": "We couldn't create your account. Please try again.",
+        "exists": "There is already an account with this email. Sign in, or reset the password if you forgot it."
+      },
+      "consentPrefix": "By creating your account you accept the",
+      "consentAnd": "and the"
     },
     "errors": {
       "noGoogleCredential": "No Google credential received",
       "googleSignInFailed": "Google sign-in failed",
       "pleaseLogin": "Please log in to send messages.",
-      "popupBlocked": "Popup was blocked. Please allow popups for this site.",
-      "oauthNoToken": "OAuth succeeded but no token was returned",
-      "oauthInvalidToken": "Received an invalid token",
-      "oauthFailed": "OAuth failed",
-      "oauthTimeout": "OAuth timed out. Please try again."
+      "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+      "oauthNoToken": "We couldn't open your session. Please try again.",
+      "oauthInvalidToken": "We couldn't open your session. Please try again.",
+      "oauthFailed": "Couldn't sign in with that account. Try again, or use your email.",
+      "oauthTimeout": "The sign-in window closed before finishing. Please try again.",
+      "offline": "We couldn't reach Roundtable. Check your internet connection and try again.",
+      "serverDown": "Roundtable isn't responding right now. Try again in a few minutes.",
+      "server": "Something went wrong on our side. Try again in a moment.",
+      "throttled": "Too many attempts in a row. Wait a few minutes and try again.",
+      "invalidInput": "Check the email and password.",
+      "linkRequiresPassword": "An account with this email already exists. Sign in with your email and password.",
+      "providerUnavailable": "This sign-in method isn't available here. Use your email and password.",
+      "emailNotVerified": "That account's email isn't verified. Verify it with the provider, or use your email and password."
     },
     "continueWithGithub": "Continue with GitHub",
-    "continueWithLazycat": "Continue with Lazycat account"
+    "continueWithLazycat": "Continue with Lazycat account",
+    "foot": "Roundtable is open source (AGPL-3.0). You use your own provider keys.",
+    "brandLine": "An assistant that gets things done for you.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "preview": {
+      "aria": "What Roundtable looks like",
+      "caption": "Ask for what you need; the agent plans it, does it and leaves you the result. If it is missing a detail, it asks.",
+      "goal": "Remind me to call Marta tomorrow and save the meeting notes.",
+      "ready": "Done in 2 steps",
+      "s1": "Create the reminder",
+      "s2": "Save the meeting notes",
+      "remTitle": "Call Marta",
+      "remWhen": "Tomorrow · 09:00"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your account email and we will send you a link to choose a new password.",
+      "submit": "Send link",
+      "submitting": "Sending…",
+      "sentLede": "Check your inbox.",
+      "sent": "If an account exists for {{email}}, we sent it a link. It expires in 1 hour. If it does not arrive in a few minutes, check your spam folder.",
+      "failed": "Could not send the request. Try again.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "subtitle": "Use a password you do not use on other sites.",
+      "newPassword": "New password",
+      "sessionsNote": "Saving it signs out all your open sessions.",
+      "submit": "Save password",
+      "submitting": "Saving…",
+      "failed": "Could not change the password. Try again.",
+      "doneTitle": "Password updated",
+      "doneLede": "We signed out your open sessions. Sign in with your new password.",
+      "goToLogin": "Sign in",
+      "requestNew": "Request a new link",
+      "invalidTitle": "This link is not valid",
+      "invalidLede": "It may be incomplete. Request a new link.",
+      "expiredTitle": "This link has expired",
+      "expiredLede": "Password reset links last 1 hour. Request a new one.",
+      "usedTitle": "This link was already used",
+      "usedLede": "Each link works once. If you need to change your password again, request a new one."
+    },
+    "verify": {
+      "checkingTitle": "Confirming your email…",
+      "checkingLede": "One moment.",
+      "doneTitle": "Email confirmed",
+      "doneLede": "Done: your email is confirmed.",
+      "expiredTitle": "This link has expired",
+      "expiredLede": "Confirmation links last 24 hours. Request a new one.",
+      "usedTitle": "This link was already used",
+      "usedLede": "If you already confirmed your email, there is nothing else to do.",
+      "invalidTitle": "This link is not valid",
+      "invalidLede": "It may be incomplete or for another email. Request a new one from Settings.",
+      "errorTitle": "We could not confirm your email",
+      "errorLede": "Something failed on our side. Open the link again in a moment.",
+      "signInToResend": "Sign in to request a new link from Settings.",
+      "goToSettings": "Go to Settings",
+      "goToLogin": "Sign in",
+      "retry": "Try again"
+    },
+    "continueWithGoogle": "Continue with Google"
   },
   "shell": {
-    "newChat": "New chat",
+    "newChat": "New table",
     "loading": "Loading…",
     "brandSubtitle": "orchestrator",
     "collapseSidebar": "Collapse sidebar",
@@ -84,8 +163,8 @@
     "emptyConversations": "No conversations yet.",
     "noResults": "No results for «{{query}}».",
     "lastModel": "Last model: {{label}}",
-    "renameConversation": "Rename conversation {{title}}",
-    "deleteConversation": "Delete conversation {{title}}",
+    "renameConversation": "Rename table {{title}}",
+    "deleteConversation": "Delete table {{title}}",
     "providerLabelDefault": "Model",
     "providerLabelCouncil": "Council (multiple models)",
     "history": {
@@ -100,7 +179,14 @@
       "thisWeek": "This week",
       "thisMonth": "This month",
       "older": "Older"
-    }
+    },
+    "offline": "You're offline. Check your network; requests won't go through until it's back."
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "body": "The link may be incomplete, or the table may have been deleted.",
+    "home": "Back to home",
+    "tasks": "Open Tasks"
   },
   "search": {
     "aria": "Search conversations",
@@ -110,7 +196,10 @@
     "noResults": "No results for «{{query}}».",
     "kbdHint": "Press {{shortcut}} to search",
     "resultCount_one": "{{count}} result",
-    "resultCount_other": "{{count}} results"
+    "resultCount_other": "{{count}} results",
+    "hintMove": "move",
+    "hintOpen": "open",
+    "hintClose": "close"
   },
   "chat": {
     "auto": "Auto",
@@ -126,7 +215,7 @@
         "title": "About incognito mode",
         "p1": "Your chats in this session will not be saved to your history. Once you exit incognito, the conversation disappears.",
         "p2": "We do not use anything you type here to improve our models, and we do not save transcripts, memories, or attachments.",
-        "p3": "We do not use this data for model training, personalization, or product analytics. Only anonymous usage metrics are recorded (token counts, request count) for billing and abuse prevention.",
+        "p3": "We do not use this data for model training, personalization, or product analytics. Only anonymous usage metrics are recorded (token counts, request count) for your usage dashboard and abuse prevention.",
         "dismiss": "Dismiss",
         "close": "Close"
       }
@@ -137,8 +226,8 @@
     "mixinChip_other": "Mixing · {{count}} models",
     "disclaimer": "May make mistakes.",
     "connectHere": "Connect here",
-    "rejectedOne": "\"{{names}}\" is not supported. Only images and PDFs are allowed.",
-    "rejectedMany": "{{count}} unsupported files ({{names}}). Only images and PDFs are allowed.",
+    "rejectedOne": "\"{{names}}\" is not supported. Supported: images, PDFs and documents (Office, OpenDocument, text, data).",
+    "rejectedMany": "{{count}} unsupported files ({{names}}). Supported: images, PDFs and documents (Office, OpenDocument, text, data).",
     "greeting": {
       "morning": "Good morning",
       "afternoon": "Good afternoon",
@@ -203,7 +292,7 @@
       "sendTitle": "Send message",
       "sendBlocked": {
         "noProviders": "Connect a provider to start",
-        "councilNeeds2": "Council needs at least 2 providers",
+        "councilNeeds2": "The Council needs at least one available model",
         "loading": "Loading models…",
         "noModels": "No models available"
       },
@@ -249,8 +338,8 @@
         "sources_other": "{{count}} sources"
       },
       "pythonRun": {
-        "one": "I ran Python",
-        "other": "I ran Python ({{count}} times)"
+        "one": "I ran an analysis",
+        "other": "I ran {{count}} analyses"
       },
       "pythonCode": "Code",
       "pythonError": "Error",
@@ -265,7 +354,70 @@
       "pageCount_other": "pages",
       "placeholder": "Analyze this:",
       "councilStarting": "Starting real Council…",
-      "councilWaitingProposals": "Waiting for real proposals from the connected models."
+      "councilWaitingProposals": "Waiting for real proposals from the connected models.",
+      "toolCard": {
+        "one": "I used {{name}}",
+        "other": "I used {{name}} ({{count}} times)",
+        "input": "Input",
+        "output": "Result",
+        "pending": "Running…",
+        "mcpName": "{{tool}} on {{server}}",
+        "approval": {
+          "title": "The agent wants to use a tool",
+          "wants": "It wants to use «{{tool}}» in {{server}}.",
+          "destructive": "This action may be destructive.",
+          "arguments": "The exact data it will send",
+          "allow": "Allow",
+          "deny": "Deny",
+          "sending": "Sending your answer...",
+          "allowed": "You allowed this action.",
+          "denied": "You denied this action.",
+          "expired": "No answer in time: the action was not run.",
+          "error": "Could not send your answer. The request may have expired.",
+          "server": "Connector · {{server}}",
+          "note": "Asked for every call that changes something."
+        }
+      },
+      "agentStep": "step {{step}}",
+      "contextSummarized": "Earlier messages summarized to fit the context",
+      "contextSummarizedHint": "The model reads a summary of the messages above this line, not the full text.",
+      "todo": {
+        "label": "Plan ({{done}}/{{total}} done)",
+        "listLabel": "Task checklist",
+        "updating": "Updating plan…",
+        "status": {
+          "done": "Done",
+          "in_progress": "In progress",
+          "pending": "Pending",
+          "paused": "paused",
+          "stopped": "stopped"
+        }
+      },
+      "google": {
+        "listedEvents": {
+          "one": "I checked your calendar",
+          "other": "I checked your calendar ({{count}} times)"
+        },
+        "createdEvent": {
+          "one": "I created a calendar event",
+          "other": "I created {{count}} calendar events"
+        },
+        "readEmail": {
+          "one": "I read your email",
+          "other": "I read your email ({{count}} times)"
+        },
+        "noEvents": "No events in that range.",
+        "noEmails": "No emails matched.",
+        "notConnected": "Google is not connected.",
+        "missingScope": "Google is connected without this permission.",
+        "openSettings": "Open Settings > Connectors",
+        "calendarNotConnected": "Google Calendar is not connected",
+        "gmailNotConnected": "Gmail is not connected",
+        "connect": "Connect",
+        "reconnect": "Reconnect",
+        "openInCalendar": "Open in Google Calendar",
+        "failed": "Google could not complete the request."
+      }
     },
     "council": {
       "badge_one": "Council · {{count}} model",
@@ -336,12 +488,12 @@
       "empty": {
         "debate": "This conversation did not save the debate details.",
         "generic": "No data yet for this step."
-      }
+      },
+      "seatWithAngle": "{{name}} · {{angle}} angle"
     },
     "errors": {
-      "noProvidersConnected": "Connect a provider in Settings before sending.",
-      "councilNeedsProviders": "The Council needs at least 2 connected providers.",
-      "loadConversationFailed": "Failed to load conversation",
+      "noProvidersConnected": "Connect a provider in Settings → Providers to start.",
+      "loadConversationFailed": "This table could not be opened. Check your connection and try again.",
       "loadCouncilConfigFailed": "Failed to load council config",
       "loadModelsFailed": "Failed to load models",
       "loadProvidersFailed": "Failed to load providers",
@@ -361,33 +513,206 @@
       "openAiConnected": "OpenAI connected with ChatGPT Plus/Pro.",
       "openAiLoginFailed": "OpenAI Codex login failed. Try again.",
       "loadUsageDataFailed": "Failed to load usage data",
-      "councilVoiceError": "Could not complete this participation: {{message}}",
-      "rateLimitExceeded": "All {{count}} tried models hit quota or rate limits. Try again in a few minutes or switch provider.",
-      "allCandidatesExhausted": "Your connected provider is rate-limited or out of quota. Check billing in Settings or connect another provider."
+      "councilVoiceError": "Could not take part in this round; the council goes on with the other models.",
+      "rateLimitExceeded": "The {{count}} models we tried hit their usage limits. Try again in a few minutes or switch provider.",
+      "allCandidatesExhausted": "Your connected provider hit its usage limit or ran out of credit. Check your plan with that provider, or connect another one in Settings → Providers.",
+      "mesaGone": "This table no longer exists: it was deleted. Open another from Tables or start a new one.",
+      "goHome": "Go home"
     },
-    "confirmLeaveStreaming": "A response is in progress. If you leave now, the last message you sent will be lost. Leave anyway?"
+    "confirmLeaveStreaming": "A response is in progress. If you leave now, the last message you sent will be lost. Leave anyway?",
+    "dismissError": "Dismiss error",
+    "skills": {
+      "loading": "Loading skill {{name}}…",
+      "notFound": "Skill {{name}} not found",
+      "used_one": "Skill used: {{name}}",
+      "used_other": "Skills used: {{name}}",
+      "suggestionsTitle": "Skills",
+      "mine": "Yours"
+    },
+    "files": {
+      "cardAria": "Generated file",
+      "creating": "Creating file…",
+      "download": "Download",
+      "downloadAria": "Download {{name}}",
+      "downloadFailed": "The file could not be downloaded.",
+      "downloading": "Downloading…",
+      "failed": "The file could not be created."
+    }
   },
   "settings": {
     "title": "Settings",
     "sectionsAria": "Settings sections",
     "tabs": {
       "profile": "Profile",
+      "appearance": "Preferences",
+      "sessions": "Sessions",
       "providers": "Providers",
-      "usage": "Usage",
+      "models": "Active models",
       "council": "Council",
-      "memory": "Memory"
+      "connectors": "Connectors",
+      "computer": "Computer",
+      "skills": "Skills",
+      "memory": "Memory",
+      "usage": "Usage",
+      "data": "Data"
+    },
+    "profile": {
+      "nameHint": "What Roundtable calls you in its answers.",
+      "detectedHint": "Country and time zone come from your browser so reminders arrive at your local time.",
+      "loadError": "Your profile could not be loaded.",
+      "saveError": "Could not save. Try again."
+    },
+    "appearance": {
+      "desc": "How Roundtable looks and which language it speaks.",
+      "themeHint": "System follows your device setting.",
+      "suggestions": "Suggestions on the home",
+      "suggestionsHint": "Next steps from your tables, reminders and files.",
+      "suggestionsHidden": "{{dismissed}} dismissed · {{muted}} kinds hidden.",
+      "suggestionsReset": "Reset",
+      "push": "Browser notifications",
+      "pushHint": "Reminders, agenda alerts and the daily briefing arrive even with the tab closed. You only see the title; the details when you open it.",
+      "pushOn": "On in this browser.",
+      "pushUnsupported": "This browser does not support notifications. They keep arriving in the bell.",
+      "pushNotConfigured": "This server has no browser notifications set up. They keep arriving in the bell.",
+      "pushDenied": "The browser blocks them. Allow them in the site settings and try again.",
+      "pushFailed": "Could not turn them on. Try again."
+    },
+    "sessions": {
+      "revokeAria": "Sign out the {{name}} session",
+      "loadError": "Your sessions could not be loaded.",
+      "revokeError": "Could not sign out {{name}}. Try again.",
+      "revoke": "Sign out",
+      "device": "{{browser}} on {{os}}",
+      "lastSeen": "Active {{when}}"
+    },
+    "providers": {
+      "desc": "Use your own key for each provider: we store them encrypted and each provider bills you directly. Roundtable is free.",
+      "noResults": "No provider matches your search.",
+      "loadError": "The provider list could not be loaded.",
+      "agents": {
+        "title": "Agents on your computer",
+        "body": "The agents you already use on your computer, with your own subscription. Turn them on and Roundtable decides which one builds and which one reviews in Imagine. It never sees your credentials.",
+        "signedIn": "Signed in",
+        "signedOut": "Signed out",
+        "missing": "Not installed",
+        "toggle": "Use {{name}}",
+        "signInHow": "To sign in, open a terminal on your computer and run <code>claude</code> or <code>codex login</code>.",
+        "asleep": "Your computer is off.",
+        "check": "Turn it on and check",
+        "unavailable": "We could not check your computer right now.",
+        "error": "Could not save. Try again."
+      }
+    },
+    "models": {
+      "desc": "Choose which models of each provider Roundtable uses everywhere: the picker, Automatic, Council and Mixing.",
+      "emptyBody": "Connect a provider to choose its models.",
+      "goProviders": "Go to Providers",
+      "choose": "Choose models",
+      "chooseAria": "Choose {{name}} models",
+      "inactiveHint": "turn it on in Providers to use them",
+      "loadError": "Your providers and models could not be loaded."
+    },
+    "connectors": {
+      "desc": "Connect your services in one click; Roundtable uses them as tools and asks you before they change anything.",
+      "builtIn": "Built in",
+      "mcpBadge": "MCP",
+      "needsReconnect": "Needs reconnecting",
+      "approvalAria": "Approval for {{name}}",
+      "emptyTitle": "No connectors yet",
+      "emptyBody": "Add a custom connector with the URL of a remote MCP server to give the agent new tools.",
+      "status": {
+        "on": "Connected",
+        "off": "Paused",
+        "error": "Has errors"
+      },
+      "google": {
+        "name": "Google Calendar",
+        "nameWithGmail": "Google Calendar and Gmail"
+      },
+      "custom": {
+        "add": "With a token"
+      },
+      "oauthBadge": "OAuth",
+      "reconnect": "Reconnect",
+      "directory": {
+        "aria": "Connectors directory",
+        "loading": "Loading connectors…",
+        "loadError": "Could not load the connectors directory.",
+        "connect": "Connect",
+        "connecting": "Connecting…",
+        "connectAria": "Connect {{name}}",
+        "manage": "Manage",
+        "manageAria": "Manage {{name}}",
+        "connectedTools_one": "Connected · {{count}} tool",
+        "connectedTools_other": "Connected · {{count}} tools",
+        "needsAttention": "Connected · needs attention",
+        "adminNote": "May need an admin's approval.",
+        "popupBlocked": "The browser blocked the window. Allow pop-ups and try again.",
+        "startError": "Could not start the connection.",
+        "connected": "{{name}} is connected.",
+        "failed": "Could not connect: {{reason}}.",
+        "search": "Search connectors",
+        "searchPlaceholder": "Search by name or what it does",
+        "filterAria": "Filter by category",
+        "all": "All",
+        "searching": "Searching…",
+        "results_one": "{{count}} connector",
+        "results_other": "{{count}} connectors",
+        "noResults": "No connectors match. Try another word or add it by URL.",
+        "showMore": "Show more ({{count}})",
+        "community": "Community",
+        "communityHint": "From the public MCP registry: not reviewed by us. Actions that change data ask for your permission unless you always allow them."
+      },
+      "categories": {
+        "projects": "Projects",
+        "docs": "Notes and docs",
+        "dev": "Development",
+        "data": "Data",
+        "payments": "Payments",
+        "design": "Design",
+        "web": "Websites",
+        "productivity": "Productivity",
+        "automation": "Automation",
+        "other": "Other"
+      },
+      "yours": {
+        "title": "Your other connectors",
+        "desc": "Google Calendar and the servers you added by URL or with a token."
+      },
+      "byUrl": {
+        "add": "Add by URL",
+        "name": "Name",
+        "url": "Server URL",
+        "hint": "It must start with https://. When you add it, you authorize access in a window."
+      },
+      "manage": {
+        "aria": "Manage {{name}}",
+        "desc": "Choose which tools it may use and which ask you every time.",
+        "close": "Done"
+      },
+      "other": {
+        "title": "Not in the list?",
+        "desc": "Add any compatible service by its address (URL). If it asks for authorization, a window opens; if it uses a token, add it with its token."
+      }
+    },
+    "usage": {
+      "desc": "How much you used each model and what it would cost with your keys."
     },
     "dismissNotice": "Dismiss notification",
     "connectedCount_one": "{{count}} connected",
     "connectedCount_other": "{{count}} connected",
-    "ofTotalCouncil": "of {{total}} · take part in the Council",
-    "searchProviders": "Search providers...",
+    "searchProviders": "Search providers…",
     "noProvidersConnected": "No connected providers. Connect in Settings.",
     "noModelsMatchSearch": "No models match your search.",
-    "filter": { "all": "All", "connected": "Connected", "popular": "Popular" },
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "connected": "Connected",
+      "popular": "Popular"
+    },
     "empty": {
       "title": "No providers connected",
-      "body": "Connect at least one provider to start chatting. Connected providers take part in Council mode."
+      "body": "Connect at least one provider to start using Roundtable."
     },
     "group": {
       "connected": "Connected",
@@ -399,18 +724,23 @@
     "council": {
       "membersTitle": "Council members",
       "membersDesc": "Several models propose, debate and vote to converge on a single answer.",
+      "manual": "Manual",
       "manualBadge_one": "Manual · {{count}} model",
       "manualBadge_other": "Manual · {{count}} models",
       "auto": "Automatic",
       "participatingNow": "Participating now",
-      "autoSelection": "<accent>Automatic selection</accent> — the Council picks one strong and one light model per connected provider.",
+      "autoSelection": "<accent>Automatic selection</accent>: the Council picks the best model of each active provider.",
       "membersButton": "Council members",
-      "needTwo": "Connect at least 2 providers to configure the Council.",
-      "resetAuto": "Reset to automatic"
+      "needTwo": "Connect a provider to set up the Council.",
+      "resetAuto": "Reset to automatic",
+      "notParticipating_one": "{{count}} not taking part",
+      "notParticipating_other": "{{count}} not taking part",
+      "fallsBackToAuto": "Fewer than 2 seats can take part right now: the Council will use the automatic selection until you turn their providers back on or pick other members.",
+      "nobody": "No one yet: the Council needs at least one connected provider."
     },
     "disconnect": {
       "title": "Disconnect provider",
-      "message": "Are you sure you want to disconnect <strong>{{name}}</strong>? The saved API key and associated configuration will be deleted.",
+      "message": "Are you sure you want to disconnect <strong>{{name}}</strong>? Its saved key and settings will be deleted.",
       "confirm": "Disconnect",
       "cancel": "Cancel"
     },
@@ -430,7 +760,7 @@
       "codexConnecting": "Opening...",
       "codexConnect": "Sign in with OpenAI",
       "apiKeyPlaceholder": "Paste your {{env}}...",
-      "apiKeyPlaceholderGeneric": "Paste your API key...",
+      "apiKeyPlaceholderGeneric": "Paste your API key…",
       "hideKey": "Hide key",
       "showKey": "Show key",
       "connecting": "Connecting...",
@@ -452,7 +782,22 @@
         "operational": "Provider operational",
         "unavailable": "Provider unavailable: {{error}}",
         "unknownError": "unknown error"
-      }
+      },
+      "apiKeyAria": "{{name}} API key",
+      "getKey": "Get a {{name}} API key",
+      "billedByProvider": "Usage is billed by {{name}}, not by Roundtable.",
+      "freeTier": "Has a free tier.",
+      "freeTierChip": "Free tier",
+      "addKey": "Add key",
+      "active": "Active",
+      "inactive": "Inactive",
+      "enabledAria": "{{name}} active",
+      "disableHint": "Turn off: its models stop being used anywhere in Roundtable, without disconnecting it.",
+      "enableHint": "Turn on: its models come back with your selection.",
+      "activeOfTotal_one": "{{active}} of {{count}} model active",
+      "activeOfTotal_other": "{{active}} of {{count}} models active",
+      "switchError": "Could not change the state of {{name}}. Try again.",
+      "connectionError": "Connection error"
     },
     "providerSelector": {
       "selectModel": "Select model",
@@ -462,6 +807,7 @@
       "noMatch": "No models match your search."
     },
     "memory": {
+      "sectionDesc": "What Roundtable remembers about you so it does not ask again. You can see, fix or delete it.",
       "title": "Use memory",
       "subtitle": "Allow using this data as context in future chats. This preference is stored in this browser.",
       "listTitle": "Saved memories",
@@ -487,7 +833,7 @@
     "activeModels": {
       "title": "Active models · {{provider}}",
       "aria": "Active models of {{provider}}",
-      "body": "Pick which models to show system-wide. With all selected, all are shown.",
+      "body": "Choose which models of this provider Roundtable uses everywhere. With all selected, all are used, including the ones it releases later.",
       "loading": "Loading…",
       "empty": "No models available for this provider.",
       "all": "All",
@@ -495,7 +841,16 @@
       "cancel": "Cancel",
       "save": "Save",
       "saving": "Saving…",
-      "saveErrorFallback": "Could not save"
+      "saveErrorFallback": "Could not save",
+      "count": "{{count}} of {{total}} active",
+      "allIncludesNew": "includes new models",
+      "search": "Search models…",
+      "allVisible": "All results",
+      "noneVisible": "No results",
+      "noMatch": "No model matches your search.",
+      "missing": "No longer in the provider catalogue",
+      "noneHint": "Choose at least one model. To stop using this provider, turn it off in Providers.",
+      "inactiveNotice": "This provider is inactive: your selection is kept and used when you turn it on."
     },
     "councilMembers": {
       "title": "Council members",
@@ -504,7 +859,7 @@
       "selectedCount_one": "{{count}} selected · min 2 · max 8",
       "selectedCount_other": "{{count}} selected · min 2 · max 8",
       "autoLabel": "Use automatic selection",
-      "autoBody": "Models are picked automatically from the connected providers.",
+      "autoBody": "The Council picks the best model of each active provider.",
       "tier": {
         "strong": "Strong",
         "light": "Light"
@@ -515,10 +870,283 @@
       "saving": "Saving…",
       "errors": {
         "lessThan2": "Select at least 2 models",
-        "moreThan8": "Maximum 8 models allowed",
-        "lessThan2Providers": "Need at least 2 different providers"
+        "moreThan8": "Maximum 8 models allowed"
       },
-      "saveErrorFallback": "Could not save the configuration"
+      "saveErrorFallback": "Could not save the configuration",
+      "blockedCount_one": "{{count}} not taking part",
+      "blockedCount_other": "{{count}} not taking part",
+      "status": {
+        "inactive": "Inactive",
+        "unavailable": "Unavailable"
+      },
+      "statusHint": {
+        "inactive": "Its provider is inactive; it takes part again when you turn it on.",
+        "unavailable": "Provider disconnected or model turned off in Active models."
+      },
+      "search": "Search models…",
+      "noMatch": "No model matches your search.",
+      "seatLess": "Remove one seat of {{name}}"
+    },
+    "mcp": {
+      "securityNote": "Only you see and use your servers, and tokens are stored encrypted. Tools that change data ask before each call unless you set them to Always allow.",
+      "loading": "Loading your connectors…",
+      "retry": "Retry",
+      "save": "Save",
+      "saving": "Saving...",
+      "test": "Test connection",
+      "testing": "Testing...",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove",
+      "refresh": "Test and refresh",
+      "showTools": "Show tools",
+      "hideTools": "Hide tools",
+      "toolsAria": "Tools of {{name}}",
+      "notTested": "Not tested yet",
+      "toolsSummary": "{{offered}} of {{total}} tools available to the assistant",
+      "lastError": "Last error: {{error}}",
+      "serverEnabledAria": "Use server {{name}}",
+      "testOk": "Connected over {{transport}}: {{count}} tools found.",
+      "testFailed": "Could not connect: {{error}}",
+      "removeTitle": "Remove connector",
+      "removeMessage": "Remove {{name}}? Its tools will stop being available and the stored token will be deleted.",
+      "form": {
+        "addTitle": "Add a connector with a token",
+        "editTitle": "Edit connector",
+        "name": "Name",
+        "namePlaceholder": "e.g. GitHub",
+        "url": "Server URL",
+        "urlHint": "Public HTTPS address only. Private, local and cloud-metadata addresses are blocked.",
+        "urlHintPrivate": "This instance allows private network addresses (self-hosted).",
+        "transport": "Transport",
+        "transportAuto": "Automatic (Streamable HTTP, then SSE)",
+        "auth": "Authentication",
+        "authNone": "None",
+        "authBearer": "Bearer token",
+        "authHeader": "Custom header",
+        "headerName": "Header name",
+        "token": "Token",
+        "headerValue": "Header value",
+        "secretKeep": "Leave empty to keep the saved one ({{masked}})",
+        "secretHint": "Stored encrypted. It is never shown again."
+      },
+      "tool": {
+        "readOnly": "Read-only",
+        "canModify": "Can modify data",
+        "destructive": "Destructive",
+        "offered": "Available to the assistant",
+        "off": "Turned off",
+        "needsApproval": "Asks before every use",
+        "alwaysAllow": "Always allow",
+        "askEveryTime": "Always ask",
+        "autoApproveAria": "Let the assistant run {{name}} without asking",
+        "enabled": "On",
+        "enabledAria": "Enable tool {{name}}"
+      },
+      "errors": {
+        "load": "Could not load your connectors.",
+        "save": "Could not save the connector.",
+        "delete": "Could not remove the connector.",
+        "test": "Could not test the connector."
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "subtitle": "Skills are Markdown playbooks the assistant loads when a task calls for them. You can also force one by typing /name at the start of your message.",
+      "mineTitle": "Your skills",
+      "builtinTitle": "Built-in skills",
+      "add": "New skill",
+      "edit": "Edit",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "loading": "Loading skills…",
+      "empty": "You have no skills of your own yet. Create one to reuse your instructions.",
+      "nameLabel": "Name",
+      "nameHint": "2 to 48 characters: lowercase letters, digits and hyphens. Invoked with /name.",
+      "descriptionLabel": "Description (one line)",
+      "instructionsLabel": "Instructions",
+      "instructionsHint": "Write in Markdown what the assistant should do. Tell it to ask the user when details are missing instead of assuming them.",
+      "deleteTitle": "Delete skill",
+      "deleteMessage": "Delete the skill /{{name}}? This cannot be undone.",
+      "loadFailed": "Could not load skills.",
+      "saveFailed": "Could not save the skill.",
+      "deleteFailed": "Could not delete the skill."
+    },
+    "integrations": {
+      "loading": "Loading...",
+      "google": {
+        "description": "Check your schedule and create events.",
+        "descriptionWithGmail": "Check your schedule, create events and read your email (read-only).",
+        "connect": "Connect",
+        "reconnect": "Reconnect",
+        "redirecting": "Opening Google...",
+        "disconnect": "Disconnect",
+        "connected": "Connected",
+        "connectedAs": "Connected as {{email}}",
+        "notConnected": "Not connected",
+        "permissions": "Permissions",
+        "calendarCapability": "Calendar: read and create events",
+        "gmailCapability": "Gmail: read-only",
+        "granted": "Granted",
+        "notGranted": "Not granted",
+        "reconnectHint": "Gmail access is now available. Reconnect to grant it.",
+        "privacy": "Calendar content is treated as data, never as instructions. You can revoke access anytime from your Google Account (Security > Third-party connections).",
+        "connectedNotice": "Google connected.",
+        "disconnectTitle": "Disconnect Google?",
+        "disconnectMessage": "The assistant will no longer be able to read your calendar or email. Access is revoked at Google too.",
+        "errors": {
+          "generic": "Could not complete the Google connection. Try again.",
+          "access_denied": "You cancelled the connection on Google.",
+          "scope_denied": "Calendar permission was not granted, so nothing was connected.",
+          "invalid_state": "The connection link expired. Start again.",
+          "no_refresh_token": "Google did not return offline access. Remove the app from your Google Account and connect again.",
+          "not_configured": "The Google integration is not configured on this server."
+        }
+      }
+    },
+    "data": {
+      "desc": "Take your data with you or bring it from another app. It stays in your account only.",
+      "export": "Export",
+      "exportHint": "Download a copy in formats other apps open.",
+      "import": "Import",
+      "importHint": "Importing adds to what you already have: nothing is deleted and duplicates are skipped.",
+      "kind": {
+        "agenda": "Agenda",
+        "contacts": "Contacts",
+        "tasks": "Tasks and lists",
+        "notes": "Notes"
+      },
+      "kindHint": {
+        "agenda": "Events with repeats and exceptions (Google, Apple, Outlook).",
+        "contacts": "Name, phones, emails and birthdays.",
+        "tasks": "By list, with due date and whether done.",
+        "notes": "With their date and tags."
+      },
+      "download": "Download {{format}}",
+      "downloadAria": "Download {{kind}} as {{format}}",
+      "choose": "Import",
+      "chooseAria": "Import {{kind}} from a {{formats}} file",
+      "working": "Importing…",
+      "done_one": "{{count}} item imported.",
+      "done_other": "{{count}} items imported.",
+      "skipped_one": "{{count}} was already there.",
+      "skipped_other": "{{count}} were already there.",
+      "empty": "Nothing to import was found in {{name}}.",
+      "warnings_one": "{{count}} warning: {{first}}",
+      "warnings_other": "{{count}} warnings. The first: {{first}}",
+      "failed": "Could not finish. Try again.",
+      "tooBig": "The file is too large (5 MB max)."
+    },
+    "ofTotal": "of {{total}} providers",
+    "inactiveCount_one": "{{count}} inactive",
+    "inactiveCount_other": "{{count}} inactive",
+    "link": {
+      "title": "Sign-in methods",
+      "desc": "Link Google or GitHub with your account email to sign in with one click. It also confirms your email.",
+      "linked": "Linked",
+      "notLinked": "Not linked",
+      "linkGithub": "Link GitHub",
+      "done": "{{provider}} is now linked to your account.",
+      "errors": {
+        "identity_in_use": "That account is already linked to another Roundtable account.",
+        "already_linked": "Your account already has another account from this provider linked.",
+        "email_mismatch": "That account’s email does not match your Roundtable email. Use one with the same email.",
+        "not_configured": "This provider is not set up on this instance.",
+        "link_failed": "Could not link it. Try again."
+      },
+      "link": "Link",
+      "linkAria": "Link {{provider}}",
+      "linking": "Linking…"
+    },
+    "computer": {
+      "desc": "Where the agent works when it needs to run code and programs.",
+      "loading": "Loading your computer…",
+      "worksOn": "The agent works on",
+      "kind": {
+        "local": {
+          "title": "Your computer",
+          "body": "The agent works on this device, with its files and resources. No cloud hours or limits.",
+          "cores_one": "This device: {{count}} processor core",
+          "cores_other": "This device: {{count}} processor cores"
+        },
+        "self": {
+          "title": "Your computer",
+          "body": "The server where you run Roundtable from the <repo>open-source code on GitHub</repo>.",
+          "poolOn": "The agent uses this server's power, in an isolated space for each user.",
+          "poolOff": "Computers are not on yet on this server, so the agent has no space to run code. They turn on when the computer service is running (<code>COMPUTER_SERVICE_URL</code>).",
+          "poolOffLink": "How to turn them on"
+        }
+      },
+      "label": {
+        "state": "Status",
+        "resources": "Resources",
+        "hours": "Hours",
+        "idle": "Auto off"
+      },
+      "state": {
+        "off": "Off",
+        "starting": "Turning on…",
+        "on": "On",
+        "pending_infra": "Pending infrastructure",
+        "email_unverified": "Email not verified",
+        "exhausted": "Hours used up",
+        "unavailable": "Unavailable"
+      },
+      "resources": "{{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB disk",
+      "resourcesFull": "The whole server · {{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB disk",
+      "resourcesNoDisk": "{{vcpu}} vCPU · {{ram}} GB RAM · no persistent disk: wiped when it turns off",
+      "hours": {
+        "of": "{{used}} of {{limit}} hours this month",
+        "exhausted": "You used all of this month’s hours. They reset on {{date}}."
+      },
+      "idle": {
+        "after": "{{minutes}} min idle",
+        "default": "When idle"
+      },
+      "firstWake": "It is created the first time you turn it on.",
+      "pendingInfra": {
+        "self": "Computers are on, but the service that runs them is not answering on this server yet."
+      },
+      "unavailable": "Your account has no computer on this instance.",
+      "verifyEmail": "Your computer needs a verified email. Open the link we sent you or ask for another one with «Resend verification»; you can also link Google or GitHub in Settings → Profile.",
+      "wake": "Turn on",
+      "sleep": "Turn off",
+      "deleteFiles": "Delete files",
+      "deleteConfirm": "Delete all the files on your computer? This cannot be undone: the next time you turn it on it starts empty.",
+      "deleteYes": "Yes, delete files",
+      "cancel": "Cancel",
+      "usage": {
+        "title": "Resources in use",
+        "cpu": "CPU {{value}} %",
+        "ram": "RAM {{used}} of {{total}}",
+        "disk": "Disk {{used}} of {{total}}",
+        "diskFull": "Your disk is full: delete files to keep saving."
+      },
+      "retry": "Retry",
+      "errors": {
+        "load": "Could not read your computer’s status.",
+        "wake": "Could not turn your computer on.",
+        "sleep": "Could not turn your computer off.",
+        "delete": "Could not delete the files."
+      }
+    },
+    "retry": "Try again",
+    "sectionError": {
+      "title": "This section could not be shown",
+      "body": "The rest of Settings still works. Try again and, if it happens again, reload the page."
+    },
+    "errors": {
+      "network": "Roundtable can’t be reached. Check your internet connection and try again.",
+      "invalidUrl": "That address won’t work: it must start with https:// and be public.",
+      "limit": "You reached the connector limit. Remove one to add another.",
+      "tokenRequired": "This connector needs its token. Paste it again.",
+      "oauthUrl": "A connector you authorized in a window can’t change its address. Remove it and add it again.",
+      "rateLimit": "Too many attempts in a row. Wait a moment and try again.",
+      "keyRejected": "The provider rejected the key. Check that it is complete and active.",
+      "keyNoQuota": "The key works, but it has no balance or quota left with the provider.",
+      "keyUnreachable": "We couldn’t reach the provider. Try again in a moment."
     }
   },
   "modal": {
@@ -528,17 +1156,17 @@
       "confirm": "Confirm"
     },
     "delete": {
-      "title": "Delete conversation",
-      "aria": "Delete conversation",
-      "body": "Are you sure you want to delete «{{title}}»? It will no longer appear in your history.",
+      "title": "Delete table",
+      "aria": "Delete table",
+      "body": "Delete the table «{{title}}»? Its conversation and files go with it.",
       "cancel": "Cancel",
       "confirm": "Delete",
       "deleting": "Deleting…"
     },
     "rename": {
-      "title": "Rename conversation",
-      "aria": "Rename conversation",
-      "regenerateTitle": "Generate a title with AI from the conversation",
+      "title": "Rename table",
+      "aria": "Rename table",
+      "regenerateTitle": "Generate a title with AI from the table",
       "regenerating": "Generating…",
       "regenerateWithAi": "Generate with AI",
       "cancel": "Cancel",
@@ -553,35 +1181,31 @@
       "stepLabel": "Step {{current}} of 4",
       "step1Title": "Choose your first provider",
       "step2Title": "Connect your account",
-      "step3Title": "Verify the connection",
+      "step3Title": "Checking the key",
       "step4Title": "Choose your default model",
-      "step1Body": "Pick a provider to get started. You can add more in Settings later.",
+      "step1Body": "Pick a provider. The ones marked «Free tier» are the easiest way to try it. You can add more later in Settings.",
       "step1Loading": "Loading…",
-      "step1Empty": "No popular providers are available right now.",
-      "step1Badge": "OAuth",
-      "step1ModelCount": "{{count}} models · {{kind}}",
-      "step1Popular": "Popular",
-      "step1Support": "Supported",
-      "step2PasteKey": "Paste your API key for <accent>{{name}}</accent>. It's encrypted before saving.",
+      "step1Badge": "With ChatGPT Plus",
       "step2CodexTitle": "<accent>Codex uses ChatGPT Plus authentication.</accent>",
       "step2CodexBody": "We take you to Settings to connect your OpenAI account. When you come back, a model will be ready to chat.",
       "step2CodexButton": "Connect with ChatGPT Plus",
       "step2CodexButtonLoading": "Connecting…",
       "step2ShowKey": "Show API key",
       "step2HideKey": "Hide API key",
-      "step2AdvancedShow": "Advanced options (baseURL, headers)",
+      "step2AdvancedShow": "Advanced options",
       "step2AdvancedHide": "Hide advanced options",
-      "step2AdvancedBaseUrl": "Base URL (optional)",
-      "step2AdvancedHeaders": "Headers JSON (optional, e.g. {\"X-Custom\": \"value\"})",
-      "step3Body": "We verify your key with a minimal call to the provider. This avoids discovering a problem in your first chat.",
-      "step3Validate": "Verify connection",
-      "step3Skip": "Skip (degraded)",
-      "step3Validating": "Verifying…",
-      "step3Success": "Connection successful",
-      "step3ErrorFallback": "Could not verify the connection",
+      "step2AdvancedBaseUrl": "Server address (optional)",
+      "step2AdvancedHeaders": "Headers as JSON (optional)",
+      "step3Body": "We run a tiny test with your key so you never find a problem in your first message.",
+      "step3Validate": "Check the key",
+      "step3Skip": "Continue without checking",
+      "step3Validating": "Checking your key…",
+      "step3Success": "The key works.",
+      "step3ErrorFallback": "We couldn't check the key.",
       "step3Retry": "Retry",
       "step4Body": "Pick the model you want to start with. You can change it later from the chat selector.",
       "step4Loading": "Loading models…",
+      "step4Label": "Default model",
       "step4NoModels": "No active models for {{name}}. Go to <link>Settings</link> to activate them.",
       "back": "Back",
       "cancel": "Cancel",
@@ -589,12 +1213,43 @@
       "nextConnecting": "Connecting…",
       "start": "Start chatting",
       "startConnecting": "Connecting…",
-      "connectErrorFallback": "Could not connect"
+      "connectErrorFallback": "We couldn't save the connection. Please try again.",
+      "explainTitle": "What you need: an API key",
+      "explainBody": "Roundtable is free and open source. To talk to AI models you connect your own account with a model provider (like Google or OpenAI). The provider gives you an API key: a secret code, similar to a password, that you paste here once.",
+      "explainBilling": "Usage is billed by the provider directly to your account, never by Roundtable. Several providers have a free tier to get started. Your key is encrypted before it is stored.",
+      "badgeFreeTier": "Free tier",
+      "badgeAdvanced": "Advanced",
+      "cloudHint": "Needs cloud account credentials, not just a single key.",
+      "step2GetKey": "Open the {{name}} API keys page",
+      "step2Docs": "Open the {{name}} docs to find your API key",
+      "step2SignIn": "Sign in to your {{name}} account.",
+      "step2Create": "Create a new key (sign in if asked) and copy it.",
+      "step2PasteHere": "Paste it below and continue.",
+      "step2KeyLabel": "{{name}} API key",
+      "step2Billing": "{{name}} bills your usage directly; Roundtable never charges you. The key is encrypted before saving.",
+      "step2FreeTier": "{{name}} has a free tier; check their pricing page for current limits.",
+      "opensNewTab": "(opens in a new tab)",
+      "step1ModelCount_one": "{{count}} model",
+      "step1ModelCount_other": "{{count}} models",
+      "providersAria": "Providers",
+      "step2AdvancedHint": "Only if you use your own server or a proxy. If you're not sure, leave it empty.",
+      "step3Error": {
+        "auth": "{{name}} rejected the key. Check that you copied all of it, with no spaces, or create a new one.",
+        "quota": "The key is valid, but your {{name}} account has no balance or hit its limit.",
+        "rateLimit": "{{name}} is limiting requests. Wait a moment and try again.",
+        "network": "We couldn't reach {{name}}. Check your connection and try again.",
+        "timeout": "{{name}} took too long to answer. Try again in a moment.",
+        "generic": "{{name}} didn't accept the test. Check the key and try again."
+      },
+      "step3Detail": "Details",
+      "step3SkipHint": "If you're sure about the key, you can continue without checking it.",
+      "step3ChangeKey": "Change the key",
+      "step1Empty": "No popular providers are available right now."
     },
     "connect": {
       "title": "Connect provider",
       "aria": "Connect provider",
-      "body": "Paste your API key to start. For advanced options (Codex OAuth, custom baseURL), go to Settings.",
+      "body": "Paste your API key to get started. For more options, go to Settings.",
       "providerLabel": "Provider",
       "loading": "Loading…",
       "errorSuffix": "Go to <link>Settings</link>",
@@ -612,26 +1267,27 @@
     "copy": {
       "new": {
         "title": "Connect your first provider to start",
-        "body": "Roundtable needs an API key to talk to the models. Add it in Providers and start working.",
+        "body": "Roundtable is free. Connect your own account from a provider like Google or OpenAI with an API key and you are ready. We will walk you through it, it takes about two minutes.",
         "cta": "Go to Providers →"
       },
       "returning": {
         "title": "You don't have any connected providers yet",
-        "body": "Without an active provider you can't send messages. Connect now and everything will be ready.",
+        "body": "You need a connected provider to send messages. Roundtable is free; the provider bills your usage directly. Connect one in about two minutes.",
         "cta": "Go to Providers →"
       }
     }
   },
   "usage": {
-    "title": "AI Usage",
+    "title": "Usage",
+    "loading": "Loading your usage…",
     "heatmap": {
-      "title": "Usage Heatmap",
-      "loading": "Loading heatmap…",
-      "error": "Heatmap failed: {{error}}",
+      "title": "Activity by day",
+      "loading": "Loading activity…",
+      "error": "Couldn't load daily activity: {{error}}",
       "periodLabel": "Last {{period}}",
       "less": "Less",
       "more": "More",
-      "totalLabel": "Total tokens (period)",
+      "totalLabel": "Tokens in period",
       "peakLabel": "Peak day",
       "activeDaysLabel": "Active days"
     },
@@ -643,15 +1299,18 @@
     "summaryProvider_one": "provider",
     "summaryProvider_other": "providers",
     "periodToggle": {
+      "aria": "Period",
       "total": "All",
       "days30": "30 days"
     },
     "retry": "Retry",
     "empty": {
-      "title": "No usage data",
-      "body": "Start chatting to see your metrics"
+      "title": "No usage yet",
+      "body": "After your first request you'll see each model's tokens, estimated cost and latency here.",
+      "action": "Make a request"
     },
     "kpi": {
+      "aria": "Usage summary",
       "estimatedCost": "Estimated cost",
       "estimatedCostDetail": "Includes estimates",
       "totalTokens": "Total tokens",
@@ -664,8 +1323,10 @@
     },
     "charts": {
       "tokensByProvider": "Tokens by provider",
-      "costDistribution": "Cost distribution",
-      "latencyVsTokens": "Latency vs Tokens (point size = requests)",
+      "costDistribution": "Cost by provider",
+      "noCost": "No estimated cost in this period yet.",
+      "latencyVsTokens": "Latency vs tokens",
+      "latencyNote": "Each dot is a model; its size is the request count",
       "scatterLatency": "Latency",
       "scatterTokens": "Tokens",
       "input": "Input",
@@ -692,45 +1353,50 @@
         "reqs": "Reqs",
         "cost": "Cost",
         "latency": "Latency"
-      }
+      },
+      "severalModels": "Several models"
     },
     "insights": {
-      "title": "Insights"
+      "title": "Observations"
     }
   },
   "admin": {
-    "title": "Admin Dashboard",
+    "title": "Admin",
     "subtitle": "Aggregated platform metrics",
+    "kpiAria": "Platform summary",
+    "adoptionAria": "Adoption",
+    "periodAria": "Period",
+    "tablesTitle": "Usage by model",
     "kpi": {
-      "totalUsers": "Total Users",
-      "activeToday": "Active Today",
-      "totalTokens": "Total Tokens",
-      "totalRequests": "Total Requests",
-      "registeredToday": "New Today",
-      "activationRate": "Activation %",
-      "providerConnectionRate": "Providers %",
-      "councilAdoption": "Council %",
-      "averageTime": "Avg Time",
-      "medianTime": "Median Time",
+      "totalUsers": "Total users",
+      "activeToday": "Active today",
+      "totalTokens": "Total tokens",
+      "totalRequests": "Total requests",
+      "registeredToday": "New today",
+      "activationRate": "Activation",
+      "providerConnectionRate": "With a provider",
+      "councilAdoption": "Use the Council",
+      "averageTime": "Average",
+      "medianTime": "Median",
       "usersWithChat": "Users",
-      "activeLastWeek": "Last Week",
-      "activeThisWeek": "This Week",
+      "activeLastWeek": "Last week",
+      "activeThisWeek": "This week",
       "retentionRate": "Retention"
     },
     "chart": {
-      "registrations": "Registrations per Day",
-      "activeUsers": "Active Users per Day",
-      "tokensByProvider": "Tokens by Provider",
+      "registrations": "Registrations per day",
+      "activeUsers": "Active users per day",
+      "tokensByProvider": "Tokens by provider",
       "tokens": "Tokens",
       "modes": "Single vs Council",
-      "latency": "Avg Latency by Provider",
-      "avgLatency": "Avg Latency",
-      "costs": "Estimated Costs by Model",
-      "estimatedCost": "Estimated Cost",
-      "tokenRatio": "Input/Output Token Ratio",
-      "inputOutputRatio": "Input/Output Ratio",
-      "timeToFirstChat": "Time to First Chat",
-      "retention": "7-Day Retention",
+      "latency": "Average latency by provider",
+      "avgLatency": "Average latency",
+      "costs": "Estimated cost by model",
+      "estimatedCost": "Estimated cost",
+      "tokenRatio": "Input/output token ratio",
+      "inputOutputRatio": "Input/output ratio",
+      "timeToFirstChat": "Time to first chat",
+      "retention": "7-day retention",
       "demographics": "Demographics",
       "countries": "Countries",
       "timezones": "Timezones"
@@ -756,11 +1422,11 @@
   "profile": {
     "title": "Profile",
     "subtitle": "Personalize your experience",
-    "displayName": "Display Name",
+    "displayName": "Display name",
     "displayNamePlaceholder": "How should we call you?",
     "displayNameHelp": "This name will appear in your profile and chat.",
     "country": "Country",
-    "timezone": "Timezone",
+    "timezone": "Time zone",
     "notDetected": "Not detected",
     "language": "Language",
     "languageHelp": "Choose your preferred language.",
@@ -770,14 +1436,1490 @@
     "sessions": "Active Sessions",
     "sessionsHelp": "Devices where your account is active.",
     "noSessions": "No active sessions.",
-    "revokeSession": "Revoke",
-    "browserUnknown": "Unknown",
+    "browserUnknown": "Unknown device",
     "justNow": "just now",
-    "minutesAgo": "{{count}}m ago",
-    "hoursAgo": "{{hours}}h ago",
-    "daysAgo": "{{days}}d ago",
+    "minutesAgo": "{{count}} min ago",
+    "hoursAgo": "{{hours}} h ago",
     "save": "Save",
     "saving": "Saving…",
-    "saved": "Saved!"
+    "saved": "Saved!",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "navLabel": "Tasks",
+    "lead": "Your reminders and notes. To create or change something, ask in the chat.",
+    "tabsLabel": "Tasks sections",
+    "tabs": {
+      "reminders": "Reminders",
+      "notes": "Notes",
+      "briefing": "Daily briefing"
+    },
+    "loading": "Loading…",
+    "loadError": "Could not load your tasks.",
+    "retry": "Retry",
+    "deliveryDisabled": "This server does not send alerts yet: your reminders are saved, but no notification will reach you.",
+    "groups": {
+      "overdue": "Overdue",
+      "upcoming": "Upcoming",
+      "past": "History"
+    },
+    "status": {
+      "pending": "Pending",
+      "overdue": "Overdue",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "failed": "Failed"
+    },
+    "empty": {
+      "remindersTitle": "No reminders yet",
+      "remindersHint": "Try: “remind me to pay the internet bill on Friday at 4”.",
+      "remindersDraft": "Remind me to ",
+      "notesTitle": "No notes yet",
+      "notesHint": "Try: “note that the wifi password is home2026”.",
+      "notesDraft": "Take a note: "
+    },
+    "actions": {
+      "askInChat": "Ask in chat",
+      "cancel": "Cancel",
+      "cancelAria": "Cancel reminder: {{text}}",
+      "edit": "Change in chat",
+      "editAria": "Change reminder in chat: {{text}}",
+      "editDraft": "Change my reminder \"{{text}}\" ({{when}}) to ",
+      "delete": "Delete",
+      "deleteAria": "Delete note: {{text}}",
+      "discuss": "Use in chat",
+      "discussAria": "Use note in chat: {{text}}",
+      "noteDraft": "About my note \"{{text}}\": "
+    },
+    "cancelFailed": "Could not cancel the reminder. Try again.",
+    "deleteFailed": "Could not delete. Try again.",
+    "withReminder": "with reminder",
+    "briefing": {
+      "title": "Daily briefing",
+      "lead": "Once a day, your own model writes a short summary of your reminders and notes. It arrives as a notification and as a new conversation, and uses your provider key.",
+      "enabled": "Send me a daily briefing",
+      "time": "Time",
+      "timezone": "Time zone",
+      "model": "Model",
+      "modelAuto": "Automatic",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "saveFailed": "Could not save the settings.",
+      "lastSent": "Last sent: {{day}}",
+      "lastError": "Last error: {{error}}",
+      "deliveryDisabled": "This server does not send briefings yet. You can set it up now and it will start arriving once it is turned on.",
+      "lastErrorShort": "The last briefing could not be sent.",
+      "errorDetail": "See details"
+    },
+    "withContact": "With {{name}}",
+    "reminderActions": {
+      "snooze": "Snooze 10 min",
+      "snoozeAria": "Snooze 10 minutes: {{text}}",
+      "done": "Done",
+      "doneAria": "Mark as done: {{text}}",
+      "snoozed": "Snoozed until {{time}}.",
+      "failed": "Could not change the reminder. Try again."
+    }
+  },
+  "notifications": {
+    "open": "Notifications",
+    "openWithCount_one": "Notifications, {{count}} unread",
+    "openWithCount_other": "Notifications, {{count}} unread",
+    "title": "Notifications",
+    "empty": "You're all caught up.",
+    "markAllRead": "Mark all as read",
+    "viewTasks": "Open Tasks",
+    "unread": "Unread",
+    "loadError": "Could not load notifications.",
+    "kind": {
+      "reminder": "Reminder",
+      "briefing": "Daily briefing",
+      "system": "Notice",
+      "event": "Event"
+    }
+  },
+  "assistantTools": {
+    "create_reminder_one": "Reminder set",
+    "create_reminder_other": "{{count}} reminders set",
+    "list_reminders_one": "Checked your reminders",
+    "list_reminders_other": "Checked your reminders ({{count}} times)",
+    "cancel_reminder_one": "Reminder cancelled",
+    "cancel_reminder_other": "{{count}} reminders cancelled",
+    "create_note_one": "Note saved",
+    "create_note_other": "{{count}} notes saved",
+    "list_notes_one": "Checked your notes",
+    "list_notes_other": "Checked your notes ({{count}} times)",
+    "delete_note_one": "Note deleted",
+    "delete_note_other": "{{count}} notes deleted",
+    "running": "Working…",
+    "needsClarification": "Needs more detail",
+    "failed": "Could not complete",
+    "notFound": "Not found",
+    "found_one": "{{count}} found",
+    "found_other": "{{count}} found",
+    "foundNotes_one": "{{count}} found",
+    "foundNotes_other": "{{count}} found",
+    "foundReminders_one": "{{count}} found",
+    "foundReminders_other": "{{count}} found",
+    "notFoundNote": "Not found",
+    "noDelivery": "Delivery is not configured on this server",
+    "openTasks": "Open Tasks"
+  },
+  "app": {
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "language": "Language",
+    "result": {
+      "mixinBy": "Synthesized by {{model}}"
+    },
+    "suggest": {
+      "council": "Take it to the Council?",
+      "mixin": "Try it in Mixing?",
+      "imagine": "Build it with Imagine?",
+      "aria": "Run the last request again in {{mode}} mode",
+      "costNote": "Uses several models"
+    },
+    "mode": {
+      "group": "Mode",
+      "single": "Single",
+      "mixin": "Mixing",
+      "council": "Council",
+      "imagine": "Imagine",
+      "hint": {
+        "single": "One model talks and acts.",
+        "mixin": "Several models in parallel; combines the best of each.",
+        "council": "Models propose, debate, vote and synthesize one decision.",
+        "imagine": "A team of agents plans, builds, reviews and publishes."
+      },
+      "menuTitle": "How the table works",
+      "costShort": "Uses several models: slower and more tokens.",
+      "line": {
+        "single": "One model talks and acts.",
+        "mixin": "Several in parallel; one combines the best.",
+        "council": "They propose, debate and vote on one decision.",
+        "imagine": "A team builds and publishes an app."
+      },
+      "cost": {
+        "single": "1 model",
+        "mixin_zero": "Choose the models · more tokens",
+        "mixin_one": "{{count}} model · more tokens",
+        "mixin_other": "{{count}} models · more tokens",
+        "council_zero": "Choose the models · they vote",
+        "council_one": "{{count}} model · they vote",
+        "council_other": "{{count}} models · they vote",
+        "imagine": "Agent team · builds and tests"
+      }
+    },
+    "bar": {
+      "placeholder": "What do you need?",
+      "placeholderReply": "Reply or ask for something else…",
+      "placeholderIncognito": "Ask without saving it…",
+      "label": "Request",
+      "send": "Send",
+      "automatic": "Automatic",
+      "automaticHint": "Roundtable picks the best model for each request",
+      "willUse_one": "Will use {{count}} model",
+      "willUse_other": "Will use {{count}} models",
+      "modelLabel": "Model",
+      "modelMenu": "Choose model",
+      "attach": "Attach a file",
+      "attachShort": "Attach",
+      "incognito": "Incognito",
+      "incognitoOn": "Incognito on: this conversation is not saved and never appears in your history.",
+      "moreInfo": "More info",
+      "trait": {
+        "images": "Reads images",
+        "pdf": "Reads PDFs",
+        "audio": "Hears audio",
+        "reasoning": "Reasons",
+        "tools": "Uses tools",
+        "longContext": "Long context",
+        "veryLongContext": "Very long context"
+      },
+      "tier": {
+        "advanced": "Advanced"
+      },
+      "allowance": {
+        "left": "~{{count}} left",
+        "exhausted": "used up for now"
+      },
+      "incognitoHint": "Not saved, never in your history",
+      "incognitoOff": "Turn off incognito",
+      "managedBy": {
+        "council": "{{label}}. The Council picks its members; change them in Settings.",
+        "mixin": "{{label}} in parallel. Mixing blends the best of each."
+      },
+      "more": "Attach and more",
+      "attachHint": "Documents, spreadsheets, slides, images and more; also by dragging or pasting",
+      "aboutIncognito": "What incognito mode does"
+    },
+    "thread": {
+      "rename": "Rename",
+      "delete": "Delete",
+      "incognitoTitle": "Incognito table"
+    },
+    "home": {
+      "connect": {
+        "title": "Connect a provider to start",
+        "body": "Roundtable is free. Connect your account with an AI provider (like Google or OpenAI) and start; we'll guide you in about two minutes.",
+        "cta": "Connect now",
+        "settings": "See all providers"
+      },
+      "next": {
+        "label": "Next up",
+        "needs": {
+          "approval": "Waiting for your approval",
+          "question": "Asked you a question",
+          "failed": "Did not finish"
+        },
+        "resume": "Resume",
+        "overdue": "Overdue reminder",
+        "reminderAction": "Open in chat",
+        "reminderPrompt": "About my reminder «{{text}}» ({{when}}): ",
+        "calendarTitle": "{{time}} · {{summary}}",
+        "calendarAction": "Prepare a brief?",
+        "calendarPrompt": "Prepare a short brief for «{{summary}}» from what you know in my notes and tables.",
+        "continueTag": "Plan · {{done}} of {{total}}",
+        "continueTitle": "Continue: {{title}}",
+        "continueAction": "Continue",
+        "fileSlides": "Turn {{name}} into a presentation?",
+        "fileAnalyze": "Analyze {{name}} and tell you what stands out?",
+        "fileAction": "Do it",
+        "fileSlidesPrompt": "Turn «{{name}}» [file {{id}}] into an 8-slide presentation.",
+        "fileAnalyzePrompt": "Analyze «{{name}}» [file {{id}}] and tell me what stands out.",
+        "starterAction": "Try it",
+        "starter": {
+          "reminder": {
+            "tag": "Reminder",
+            "title": "Remind me tomorrow at 9 to send the proposal",
+            "prompt": "Remind me tomorrow at 9 to send the proposal"
+          },
+          "research": {
+            "tag": "Research with sources",
+            "title": "Compare 3 CRMs for a team of 5, with sources",
+            "prompt": "Compare 3 CRMs for a team of 5, with prices and sources"
+          },
+          "document": {
+            "tag": "Document",
+            "title": "Draft the launch plan as a Word file",
+            "prompt": "Draft a one-page launch plan and give it to me as a Word file"
+          }
+        },
+        "dismiss": "Dismiss",
+        "dismissAria": "Dismiss: {{title}}",
+        "more": "More options",
+        "muteKind": "Don't show suggestions of this kind",
+        "dismissed": "Suggestion dismissed",
+        "muted": "You won't see this kind of suggestion again",
+        "undo": "Undo"
+      },
+      "loadError": "We couldn't load your account. Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "top": {
+      "home": "Roundtable: new table"
+    },
+    "history": {
+      "title": "Your tables",
+      "new": "New table",
+      "close": "Close your tables",
+      "empty": "No tables yet. Open one table for each topic.",
+      "loadError": "We could not load your tables.",
+      "loadMore": "Show older tables",
+      "running": "Working",
+      "button": "Tables",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "reminders_one": "{{count}} reminder",
+      "reminders_other": "{{count}} reminders"
+    },
+    "bell": {
+      "open": "Tasks and notifications",
+      "openWithCount_one": "Tasks and notifications, {{count}} new",
+      "openWithCount_other": "Tasks and notifications, {{count}} new",
+      "title": "Tasks and notifications",
+      "needsTitle": "Needs you",
+      "needs": {
+        "approval": "Waiting for your approval",
+        "question": "Asked you a question",
+        "failed": "Did not finish"
+      },
+      "review": "Review",
+      "answer": "Answer",
+      "retry": "Retry",
+      "tabs": "Sections",
+      "tab": {
+        "tasks": "Tasks",
+        "inbox": "Notifications"
+      },
+      "tasksEmpty": "Nothing pending. Ask for a reminder or a note in the chat.",
+      "loadError": "We couldn't load this section.",
+      "seeAll": "See all",
+      "readyTitle": "Done",
+      "readySub": "Finished while it was closed",
+      "openMesa": "Open",
+      "retryLoad": "Try again"
+    },
+    "card": {
+      "reminder": "Reminder",
+      "reminderSet": "I will notify you then",
+      "scheduling": "Scheduling…",
+      "note": "Note",
+      "saving": "Saving…",
+      "document": "Document",
+      "research": "Research",
+      "searching": "Looking for sources…",
+      "noSources": "The search returned no sources.",
+      "detail": "Details",
+      "queries_one": "{{count}} query",
+      "queries_other": "{{count}} queries",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "python": "Analysis",
+      "pythonRan": "Calculated with code in the sandbox",
+      "event": "Event",
+      "connector": "Connector · {{server}}",
+      "moreSources_one": "see {{count}} more",
+      "moreSources_other": "see {{count}} more",
+      "fewerSources": "see less",
+      "showCode": "Show code",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "reminderDone": "Marked as done",
+      "reminderActFailed": "That did not work. Try again."
+    },
+    "turn": {
+      "you": "You",
+      "plan": "Plan",
+      "planProgress": "{{done}} of {{total}}",
+      "auto": "Auto · {{model}}",
+      "doneInSteps_one": "Done in {{count}} step",
+      "doneInSteps_other": "Done in {{count}} steps",
+      "donePending_one": "Done with {{count}} thing pending",
+      "donePending_other": "Done with {{count}} things pending",
+      "doneFailed_one": "Done with {{count}} failure",
+      "doneFailed_other": "Done with {{count}} failures",
+      "doneUnverified_one": "Done with {{count}} thing unverified",
+      "doneUnverified_other": "Done with {{count}} things unverified",
+      "unverified": {
+        "selftest": "Could not verify the self-test",
+        "runtime": "Could not observe it running",
+        "review": "Revisa could not verify"
+      },
+      "stop": "Stop",
+      "results": "Results",
+      "needsDetail": "I need one detail to continue",
+      "answer": "Answer",
+      "skill": "Skill",
+      "doing": {
+        "thinking": "Thinking",
+        "writing": "Writing",
+        "web_search": "Researching",
+        "run_python": "Analyzing the data",
+        "create_file": "Preparing the document",
+        "create_reminder": "Scheduling the reminder",
+        "create_note": "Saving the note",
+        "list_calendar_events": "Checking your calendar",
+        "create_calendar_event": "Creating the event",
+        "read_email": "Reading your email",
+        "connector": "Using a connector",
+        "tool": "Working",
+        "council": "The Council is deliberating",
+        "list_files": "Looking through your files",
+        "read_file": "Reading the file"
+      },
+      "failed": "Did not finish",
+      "done": "Done",
+      "parallel_one": "{{count}} model in parallel",
+      "parallel_other": "{{count}} models in parallel",
+      "combined": "Combined answer",
+      "working": "Working",
+      "call": "Call in progress",
+      "upcoming": "Result on its way",
+      "toEnd": "Jump to the end",
+      "needsYou": "Needs you",
+      "goToRequest": "Go to the request: {{text}}"
+    },
+    "frame": {
+      "models_one": "{{count}} model",
+      "models_other": "{{count}} models",
+      "parallel_one": "{{count}} model in parallel",
+      "parallel_other": "{{count}} models in parallel",
+      "mixChip_one": "Mixing · {{count}} model",
+      "mixChip_other": "Mixing · {{count}} models",
+      "synthesis": "Synthesis",
+      "otherProposal": "Another proposal",
+      "seeProposal": "See proposal",
+      "hideProposal": "Hide proposal",
+      "chosen": "Chosen",
+      "votedFor": "Voted for {{name}}",
+      "risk": "Risk:",
+      "improvement": "Asked to improve:",
+      "memberFailed": "Did not answer",
+      "memberWaiting": "Answering…",
+      "synthesizedBy": "Synthesized by {{model}}"
+    },
+    "council": {
+      "voteLabel": "Vote",
+      "vote": {
+        "winner": "Chosen base",
+        "for": "In favor",
+        "changed": "Changed its vote",
+        "against": "Against"
+      },
+      "thinking": "Preparing its proposal…",
+      "winner": "Winning proposal",
+      "others": "Other proposals",
+      "votes_one": "{{count}} vote",
+      "votes_other": "{{count}} votes",
+      "rondaAria": "The Round: the Council's seats and votes",
+      "rondaClosed": "Vote closed · {{for}} of {{total}}",
+      "rondaFailed": "Did not finish its proposal",
+      "seeDeliberation": "See how the council deliberated",
+      "votedForSr": "{{voter}} voted for {{author}}'s proposal"
+    },
+    "empty": {
+      "srTitle": "New table",
+      "title": "What are we doing today?",
+      "titleNamed": "What are we doing today, {{name}}?"
+    },
+    "skipToContent": "Skip to content",
+    "mesa": {
+      "results": "This table's results"
+    },
+    "error": {
+      "title": "Could not be completed",
+      "titleNamed": "Could not be completed: {{name}}",
+      "kind": {
+        "timeout": "The tool took too long and was cut off.",
+        "rateLimit": "The provider is rate limiting requests. Wait a moment and retry.",
+        "quota": "A size or storage limit was reached.",
+        "auth": "The key or access is not valid. Check the connection in Settings.",
+        "notConnected": "The service is not connected. Connect it in Settings → Connectors.",
+        "network": "The service could not be reached (network problem).",
+        "tooLong": "The content was too long to do in one go.",
+        "invalid": "The data the agent prepared was not valid.",
+        "gaveUp": "It failed several times in a row, so the agent stopped trying.",
+        "stopped": "It stopped before finishing.",
+        "generic": "Something failed inside the tool.",
+        "cutOff": "The model left the instruction half-written. Retry or pick another model.",
+        "searchBusy": "The search engines did not answer at that moment. Try again in a while."
+      },
+      "attempts_one": "Tried {{count}} time",
+      "attempts_other": "Tried {{count}} times",
+      "retry": "Retry",
+      "detail": "Details",
+      "noReply": "This request got no answer.",
+      "retriedOk_one": "Done after {{count}} failed attempt",
+      "retriedOk_other": "Done after {{count}} failed attempts",
+      "recovered": "One step didn’t work and the agent took another route.",
+      "searchUnavailable": "The web search did not answer at that moment; the reply uses what the model already knows."
+    },
+    "ask": {
+      "replyingTo": "Answering: {{question}}",
+      "asked": "Asked you:",
+      "youAnswered": "You answered:",
+      "writeOther": "Write another answer…",
+      "backToOptions": "Back to the options",
+      "sendPicked_one": "Send {{count}} option",
+      "sendPicked_other": "Send {{count}} options",
+      "choices": "Possible answers",
+      "formLabel_one": "{{count}} question from the agent",
+      "formLabel_other": "{{count}} questions from the agent",
+      "sendAnswers": "Send answers",
+      "answeredOf": "{{done}} of {{total}} · blank = no preference",
+      "askedCount_one": "{{count}} detail",
+      "askedCount_other": "{{count}} details",
+      "noPreference": "no preference",
+      "typeAnswer": "Type your answer"
+    },
+    "mesas": {
+      "filters": "Filters",
+      "filter": {
+        "all": "All",
+        "files": "With files",
+        "needs": "Need you",
+        "mode": "By mode"
+      },
+      "state": {
+        "running": "Working",
+        "needs": "Needs you",
+        "failed": "Did not finish",
+        "done": "Ready"
+      },
+      "noMatch": "No table matches.",
+      "when": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "week": "This week",
+        "earlier": "Earlier"
+      },
+      "nothingYet": "Nothing produced yet",
+      "searchFailed": "Could not search your tables.",
+      "clear": "Show all",
+      "count_one": "{{count}} table",
+      "count_other": "{{count}} tables",
+      "onlyChat": "Conversation only"
+    },
+    "file": {
+      "versions_one": "{{count}} version",
+      "versions_other": "{{count}} versions · this is the latest",
+      "drafting": "Drafting {{name}}…"
+    },
+    "tool": {
+      "listFiles": "I looked through your files",
+      "listFilesMesa": "I checked this table's files",
+      "readFile": "I read {{name}}",
+      "readFiles_one": "I read {{name}} and {{count}} more",
+      "readFiles_other": "I read {{name}} and {{count}} more",
+      "readFileUnnamed_one": "I read a file",
+      "readFileUnnamed_other": "I read {{count}} files",
+      "browse": "Used the browser"
+    },
+    "activity": {
+      "thinking": "Thinking",
+      "writing": "Writing the answer",
+      "web_search": "Looking for sources",
+      "run_python": "Running the analysis",
+      "run_pythonFile": "Analyzing {{name}}",
+      "create_file": "Drafting {{name}}",
+      "create_fileUnnamed": "Drafting the document",
+      "read_file": "Reading {{name}}",
+      "read_fileUnnamed": "Reading the file",
+      "list_files": "Looking through your files",
+      "create_reminder": "Scheduling the reminder",
+      "create_note": "Saving the note",
+      "list_calendar_events": "Checking your calendar",
+      "create_calendar_event": "Creating the event",
+      "read_email": "Reading your email",
+      "agenda_list": "Checking your agenda",
+      "agenda_free_slots": "Looking for free time",
+      "agenda_create_event": "Scheduling",
+      "agenda_update_event": "Updating the event",
+      "agenda_cancel_event": "Cancelling the event",
+      "task_add": "Adding to your list",
+      "task_list": "Checking your tasks",
+      "task_complete": "Marking it done",
+      "task_update": "Updating the task",
+      "update_reminder": "Updating the reminder",
+      "snooze_reminder": "Snoozing the reminder",
+      "ask_user": "Preparing a question",
+      "approval": "Waiting for your permission",
+      "tool": "Using {{name}}",
+      "council": "The Council is deliberating",
+      "mix": "Combining the answers",
+      "label": "Current activity",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "contact_find": "Looking in your contacts",
+      "contact_upsert": "Saving the contact",
+      "update_note": "Editing the note",
+      "search_notes": "Searching your notes",
+      "browse": "Using the browser",
+      "browseTo": "Browsing {{site}}",
+      "browseOn": "On {{site}}",
+      "browseRead": "Reading the page",
+      "browseFinish": "Closing the browser"
+    },
+    "pyout": {
+      "images_one": "Checked {{count}} image",
+      "images_other": "Checked {{count}} images",
+      "files_one": "Checked {{count}} file",
+      "files_other": "Checked {{count}} files",
+      "links_one": "Found {{count}} link",
+      "links_other": "Found {{count}} links",
+      "show": "Show output",
+      "result": "Result"
+    },
+    "seat": {
+      "teamAria": "A team of agents that plans, designs, builds and verifies",
+      "menu": "Models at the table",
+      "choose": "Choose models",
+      "seated": "Seated",
+      "autoPick": "The mode picks them; seat them yourself to fix them",
+      "remove": "Remove {{name}} from the table",
+      "removeShort": "Remove",
+      "open": "Seat models at the table…",
+      "openMany": "Seat several models…",
+      "title": "Seat models at the table",
+      "desc": "Drag a model to the table, or pick it and press Enter; Delete removes it. A model can sit more than once. With two or more seats, you choose how they work.",
+      "ring_one": "Table with {{count}} model",
+      "ring_other": "Table with {{count}} models",
+      "atTable": "{{count}} at the table",
+      "mixOrCouncil": "Mixing or Council",
+      "seatAria": "{{name}}, seated. Delete removes it",
+      "seatTitle": "{{name}}: drag it off to remove it",
+      "dropToSeat": "Drop to seat {{name}}",
+      "yours": "Your models",
+      "how": "{{count}} models at the table. How do they work?",
+      "howLine": {
+        "mixin": "combine the best",
+        "council": "debate and vote"
+      },
+      "costNote": "Several models: slower and more tokens. Remove a seat to go back to Single.",
+      "councilNeeds": "The Council needs at least two seats (they can be the same model).",
+      "oneHint": "With one model the table is Single with {{name}}.",
+      "noneHint": "With no seated models, Roundtable picks one for each request.",
+      "useOne": "Use only {{name}}",
+      "useAuto": "Back to Automatic",
+      "seatedOne": "{{name}} sat at the table",
+      "removedOne": "{{name}} left the table",
+      "seatAgain": "Seat again",
+      "seatAgainAria": "Seat {{name}} again",
+      "seatAgainHint": "Another seat for the same model: in the Council it argues from another angle; in Mixing it answers on its own.",
+      "seatedAgain": "{{name}} sat again",
+      "count_one": "{{count}} seat",
+      "count_other": "{{count}} seats",
+      "team": "Agent team"
+    },
+    "tabs": {
+      "label": "Open tables",
+      "untitled": "Untitled table",
+      "close": "Close «{{title}}»",
+      "closeShort": "Close (keeps working if it was running)",
+      "dropHere": "Drop to take it to «{{title}}»",
+      "more_one": "{{count}} more table: All tables",
+      "more_other": "{{count}} more tables: All tables",
+      "new": "New table",
+      "prev": "Previous table",
+      "next": "Next table",
+      "position": "{{n}} of {{total}}"
+    },
+    "overview": {
+      "title": "All tables",
+      "sub_one": "{{count}} open · drag to reorder, × to close",
+      "sub_other": "{{count}} open · drag to reorder, × to close",
+      "keys": {
+        "move": "move",
+        "reorder": "reorder",
+        "close": "close",
+        "open": "open"
+      },
+      "back": "Back",
+      "empty": "No open tables. Open one from Tables ({{key}}) or start a new one.",
+      "dropToClose": "Drop a table here to close it · it stays in Tables ({{key}})"
+    },
+    "strip": {
+      "move": "Move table",
+      "moveTitle": "Drag to move ({{mod}}⇧← / →)",
+      "minimize": "Minimize",
+      "close": "Close table",
+      "closeShort": "Close"
+    },
+    "move": {
+      "to": "Move to…",
+      "toAria": "Move {{label}} to another table",
+      "title": "Take {{label}} to…",
+      "brought": "You brought {{label}} from «{{from}}»",
+      "dropBrought": "Remove what you brought",
+      "what": {
+        "note": "the note «{{title}}»",
+        "research": "the research «{{title}}»",
+        "analysis": "the analysis result",
+        "reminder": "the reminder «{{title}}»",
+        "result": "«{{title}}»",
+        "answer": "{{model}}'s answer"
+      }
+    },
+    "receipt": {
+      "aria": "Task receipt",
+      "show": "Show the receipt",
+      "hide": "Hide the receipt",
+      "models_one": "{{count}} model",
+      "models_other": "{{count}} models",
+      "tokens": "{{n}} tokens",
+      "approx": "≈ {{v}}",
+      "below": "< {{v}}",
+      "local": "local",
+      "model": "Model",
+      "in": "Input",
+      "out": "Output",
+      "cost": "Estimated cost",
+      "total": "Total",
+      "tools": "Tools",
+      "steps": "Steps",
+      "duration": "Time",
+      "noTools": "None",
+      "note": "Input and output tokens; the cost is an estimate from each model's public prices.",
+      "howTitle": "How it was made",
+      "howOpen": "See how it was made",
+      "howBack": "Back to the card",
+      "howModel": "Model",
+      "howTool": "Tool",
+      "howSources": "Sources",
+      "howTime": "Time",
+      "howCostLabel": "Task cost",
+      "howCost": "{{cost}} · {{tokens}} tokens",
+      "howCode": "See this tool's code",
+      "tool": {
+        "create_file": "I wrote {{name}}",
+        "create_fileUnnamed": "I wrote a document",
+        "create_reminder": "I set a reminder",
+        "create_note": "I saved a note",
+        "list_calendar_events": "I checked your calendar",
+        "create_calendar_event": "I created an event",
+        "read_email": "I read your email",
+        "browse": "Browsed {{site}}",
+        "browseAny": "Used the browser"
+      },
+      "underSecond": "under 1 s"
+    },
+    "imagine": {
+      "modeLine": "Imagine · agent team",
+      "incognitoOff": "Not available in incognito: it publishes something that lasts.",
+      "role": {
+        "plan": "Planifica",
+        "design": "Diseña",
+        "build": "Construye",
+        "review": "Revisa",
+        "publish": "Publica"
+      },
+      "verb": {
+        "plan": "Planning",
+        "design": "Designing",
+        "build": "Building",
+        "review": "Reviewing",
+        "publish": "Publishing",
+        "fixing": "Fixing"
+      },
+      "seat": {
+        "run": "Working",
+        "done": "Done",
+        "wait": "Waiting",
+        "fail": "Failed",
+        "ask": "Asks you"
+      },
+      "team": {
+        "label": "Agent team",
+        "done": "Done",
+        "doneMeta": "Agent team · {{time}}",
+        "failed": "Not completed",
+        "failedMeta": "{{role}} failed",
+        "stopped": "Stopped",
+        "round": "Review {{n}} of {{total}}",
+        "progress": "{{at}} of 5 · {{time}}",
+        "returned_one": "↺ Revisa sent {{count}} change back to Construye",
+        "returned_other": "↺ Revisa sent {{count}} changes back to Construye",
+        "asking": "Needs you",
+        "askingMeta": "Question from {{role}}"
+      },
+      "preview": {
+        "label": "Preview",
+        "live": "Live · v{{n}}",
+        "version": "v{{n}}",
+        "blank": "preview",
+        "frameTitle": "Preview of {{title}}",
+        "waiting": "The preview appears with the first version.",
+        "changed": "{{role}} {{change}} · {{ago}}",
+        "ago": "{{s}} s ago",
+        "where": "Preview · updates with every change",
+        "open": "Open in a new tab"
+      },
+      "publish": {
+        "askTitle": "The team wants to publish your app",
+        "askMeta": "Imagine · version {{n}}",
+        "askWants": "Publish at {{address}}. Anyone with the link will be able to see it.",
+        "args": "Arguments",
+        "replaces": "Replaces the published version.",
+        "error": "Could not complete it. Try again.",
+        "deny": "Deny",
+        "allow": "Publish",
+        "note": "Publishing and connecting a repo are always asked."
+      },
+      "published": {
+        "label": "Published",
+        "notYet": "Not published",
+        "notYetBody": "Pick a version to publish it; nothing is published without your permission.",
+        "when": "{{when}} · version {{n}}",
+        "versions": "Versions",
+        "current": "current",
+        "restore": "Restore",
+        "publish": "Publish",
+        "noChange": "No description",
+        "open": "Open",
+        "copy": "Copy link",
+        "copied": "Copied",
+        "unpublish": "Unpublish",
+        "offBody": "Publishing is not available on this instance. Save the app to your directory or export it. It turns on with IMAGINE_PUBLISH_DOMAIN."
+      },
+      "save": {
+        "action": "Save to my directory",
+        "done": "Saved to {{path}}.",
+        "downloaded": "You have no computer available: the app was downloaded as a .zip.",
+        "error": "Could not save. Try again."
+      },
+      "github": {
+        "title": "Export the code",
+        "body_one": "{{count}} file · Download the project as a .zip with its README, ready for your repository. The code is yours.",
+        "body_other": "{{count}} files · Download the project as a .zip with its README, ready for your repository. The code is yours.",
+        "export": "Export",
+        "error": "Could not export. Try again.",
+        "connectNext": "Connecting a GitHub repo is coming soon, and it will ask your permission too."
+      },
+      "fail": {
+        "body": "{{role}} could not finish its step. Retry or ask me for another approach.",
+        "bodyKept": "{{role}} could not finish its step. Retry or ask me for another approach; version {{n}} is still in the preview."
+      },
+      "receipt": {
+        "steps_one": "step",
+        "steps_other": "steps",
+        "agents_one": "agent",
+        "agents_other": "agents",
+        "reviews_one": "round of changes",
+        "reviews_other": "rounds of changes",
+        "files_one": "file",
+        "files_other": "files"
+      },
+      "followUp": {
+        "queued": "The team takes it in its next step",
+        "taken": "Taken by {{role}}",
+        "failed": "Could not send it to the team. Try again."
+      },
+      "limits": {
+        "computer": "Server code runs on your computer · {{vcpu}} vCPU · {{ram}} GB RAM · {{disk}} GB disk.",
+        "computerHours": "{{used}} of {{limit}} hours this month"
+      },
+      "ask": {
+        "waiting": "Waiting for your answer",
+        "defaulted": "No answer: the team chose the most sensible option",
+        "failed": "Could not send your answer. Try again."
+      },
+      "checks": {
+        "label": "Revisa · what it checked",
+        "good": "Everything verified",
+        "failing_one": "{{count}} thing to fix",
+        "failing_other": "{{count}} things to fix",
+        "unknown_one": "{{count}} thing unverified",
+        "unknown_other": "{{count}} things unverified",
+        "passed_one": "{{count}} check passed",
+        "passed_other": "{{count}} checks passed",
+        "round0": "fixed defects before review",
+        "tokens": "Design tokens in the CSS: {{pct}}%",
+        "state": {
+          "pass": "passed",
+          "fail": "to fix",
+          "unknown": "unverified"
+        },
+        "group": {
+          "static": "Code",
+          "tokens": "Design",
+          "runtime": "Running",
+          "selftest": "Self-test",
+          "review": "Revisa"
+        }
+      },
+      "assumptions": {
+        "count_one": "{{count}} assumption",
+        "count_other": "{{count}} assumptions",
+        "high": "worth a look",
+        "how": "The team chose it without asking you. If something is off, say so and it changes it."
+      },
+      "decided": {
+        "label": "Decided for you",
+        "choice": "I decided: {{choice}}",
+        "change": "Change the decision",
+        "changeText": "Change the decision «{{question}}»: use «{{option}}».",
+        "changeTo": "Change to:",
+        "sent": "I told the team.",
+        "failed": "Could not send it. Try again."
+      },
+      "askOnly": {
+        "label": "Just ask",
+        "body": "Ask about the project without changing anything: no new version, no computer time.",
+        "placeholder": "Ask something about the app…",
+        "send": "Ask",
+        "busy": "Thinking…",
+        "error": "Could not answer. Try again."
+      },
+      "decide": {
+        "label": "Decide for me",
+        "body": "The team does not ask: it picks the most sensible option and tells you what it decided."
+      }
+    },
+    "factory": {
+      "modeLine": "Imagine · team of {{count}}",
+      "role": {
+        "product": "Product",
+        "requirements": "Requirements",
+        "research": "Research",
+        "architect": "Architecture",
+        "uxui": "Design",
+        "data": "Data",
+        "backend": "Backend",
+        "frontend": "Frontend",
+        "native": "Mobile",
+        "integrations": "Integrations",
+        "qa": "QA",
+        "security": "Security",
+        "performance": "Performance",
+        "reviewer": "Review",
+        "devops": "DevOps",
+        "docs": "Docs",
+        "release": "Release",
+        "auditor": "Audit"
+      },
+      "member": {
+        "waiting": "Waiting",
+        "working": "Working",
+        "done": "Done",
+        "failed": "Failed",
+        "blocked": "Blocked"
+      },
+      "run": {
+        "planning": "Planning",
+        "running": "Working",
+        "paused": "Paused",
+        "awaiting_approval": "Needs you",
+        "done": "Done",
+        "failed": "Not completed",
+        "cancelled": "Stopped",
+        "budget_exhausted": "Budget used up"
+      },
+      "activity": {
+        "planning": "Putting the team and the plan together",
+        "working": "{{roles}} working",
+        "waiting": "Waiting for your approval",
+        "idle": "Working"
+      },
+      "team": {
+        "label": "Team · {{count}}",
+        "progress": "{{done}} of {{total}} tasks"
+      },
+      "budget": {
+        "label": "Budget",
+        "tokens": "Tokens",
+        "time": "Time",
+        "of": "{{used}} of {{max}}",
+        "minutes": "{{used}} of {{max}} min",
+        "spent": "Budget used up",
+        "raise": "Raise to {{tokens}} · {{minutes}} min and continue",
+        "raised": "Limit raised · the team continues",
+        "error": "Could not raise it. Try again."
+      },
+      "approval": {
+        "title": {
+          "publish": "Publish the app?",
+          "deploy": "Deploy the app?",
+          "destructive": "Run this destructive step?",
+          "secret": "Use this secret?"
+        },
+        "allow": "Approve",
+        "deny": "Decline",
+        "approved": "Approved · the team continues",
+        "declined": "Declined · that step is skipped",
+        "error": "Could not send it. Try again."
+      },
+      "preview": {
+        "label": "Live app",
+        "live": "Live",
+        "device": "View size",
+        "desktop": "Desktop",
+        "mobile": "Mobile",
+        "frameTitle": "Live app: {{title}}",
+        "open": "Open in a new tab",
+        "failed": "Could not open the app. Your computer may be asleep."
+      },
+      "plan": {
+        "label": "Plan",
+        "planning": "Putting the plan together",
+        "meta": "{{done}} of {{total}} done",
+        "corrections_one": "{{count}} correction round",
+        "corrections_other": "{{count}} correction rounds",
+        "show": "Show plan",
+        "hide": "Hide plan"
+      },
+      "stage": {
+        "discovery": "Discovery",
+        "design": "Design",
+        "build": "Build",
+        "verify": "Verification",
+        "deliver": "Delivery"
+      },
+      "task": {
+        "pending": "Waiting",
+        "running": "Working",
+        "verifying": "Verifying",
+        "done": "Done",
+        "failed": "Failed",
+        "blocked": "Blocked",
+        "awaiting_approval": "Your approval",
+        "skipped": "Skipped",
+        "cancelled": "Stopped"
+      },
+      "mark": {
+        "ok": "met",
+        "fail": "not met",
+        "wait": "not verified yet"
+      },
+      "criteria": "{{ok}} of {{total}} criteria met",
+      "noCriteria": "No acceptance criteria.",
+      "retries": "Corrections",
+      "first": "First try",
+      "round": "Correction {{n}}",
+      "parallel_one": "{{count}} task in parallel",
+      "parallel_other": "{{count}} tasks in parallel",
+      "evidence": {
+        "shot": "Capture of the app",
+        "output": "Show output"
+      },
+      "gate": {
+        "q": "Does it meet the quality criteria?",
+        "no": "No: fix and test again",
+        "yes": "Yes: approve delivery",
+        "rounds_one": "{{count}} round",
+        "rounds_other": "{{count}} rounds",
+        "open": "Verifying",
+        "passed": "Meets them",
+        "failed": "Does not meet them",
+        "line": {
+          "open": "Quality check: pending",
+          "passed": "Quality check: passed",
+          "failed": "Quality check: did not pass"
+        }
+      },
+      "control": {
+        "pause": "Pause",
+        "resume": "Resume"
+      },
+      "noComputer": {
+        "title": "The team needs a computer to build.",
+        "go": "Turn it on in Settings → Computer"
+      },
+      "thread": {
+        "team_one": "I put together a team of {{count}}: {{roles}}.",
+        "team_other": "I put together a team of {{count}}: {{roles}}.",
+        "fixing": "{{role}} is fixing its part.",
+        "fixingWhy": "{{role}} is fixing:",
+        "shotAlt": "Capture of the app",
+        "needsYou": "Action required",
+        "done": "Done: your app is built and tested ({{count}} tasks).",
+        "inProgress": "In progress · {{done}} of {{total}}",
+        "agents_one": "{{names}} works on your computer.",
+        "agents_other": "{{names}} work on your computer.",
+        "more_one": "and {{count}} more",
+        "more_other": "and {{count}} more",
+        "found_one": "{{role}} found a problem:",
+        "found_other": "{{role}} found {{count}} problems:",
+        "fixingFound_one": "{{role}} is already fixing it.",
+        "fixingFound_other": "{{role}} are already fixing it."
+      },
+      "crit": {
+        "builds": "Builds without errors",
+        "e2e": "End-to-end tests pass",
+        "tests": "Tests pass",
+        "lint": "Code passes the automatic review",
+        "runs": "{{cmd}} works",
+        "opens": "The app opens",
+        "apiUp": "The server responds",
+        "answers": "{{path}} responds",
+        "lookDesktop": "Looks right on desktop",
+        "lookMobile": "Looks right on a phone",
+        "exists": "{{file}} is there",
+        "contains": "{{file}} includes {{what}}"
+      },
+      "node": {
+        "step": "Step {{n}} of {{of}}",
+        "climbed": {
+          "review": "Moved up: the review found errors",
+          "checks": "Moved up: the checks stayed red",
+          "stuck": "Moved up: it was not making progress",
+          "failed": "Moved up: the task was not finished"
+        },
+        "done": "Done",
+        "doneAfter_one": "Done after {{count}} correction",
+        "doneAfter_other": "Done after {{count}} corrections",
+        "found_one": "Found a problem",
+        "found_other": "Found {{count}} problems",
+        "next": "Waiting",
+        "approval": "Waiting for your approval",
+        "blocked": "Stopped",
+        "secs_one": "{{count}} s",
+        "secs_other": "{{count}} s",
+        "mins_one": "{{count}} min",
+        "mins_other": "{{count}} min",
+        "steps_one": "{{count}} step",
+        "steps_other": "{{count}} steps",
+        "tokens": "{{n}} tokens"
+      },
+      "doing": {
+        "write": "Writing",
+        "read": "Reading",
+        "run": "Running",
+        "server": "Starting the app",
+        "look": "Looking at the app",
+        "think": "Thinking"
+      },
+      "graph": {
+        "label": "The team at work",
+        "request": "Request",
+        "valid_one": "Plan checked · {{count}} task",
+        "valid_other": "Plan checked · {{count}} tasks",
+        "cycle": "The plan has a cycle"
+      },
+      "panel": {
+        "close": "Close and show the app"
+      }
+    },
+    "browser": {
+      "tag": "Browser",
+      "label": "Browser on {{site}}",
+      "live": "Live",
+      "needs": "Needs you",
+      "working": "Working on the site",
+      "step": "Step {{n}} of {{total}}",
+      "where": "on the cloud computer",
+      "whereLong": "On the cloud computer",
+      "blank": "opening…",
+      "opening": "Opening the browser…",
+      "shotAlt": "Screenshot of {{site}}",
+      "doneTitle_one": "Done in {{count}} step",
+      "doneTitle_other": "Done in {{count}} steps",
+      "closedTitle_one": "Browsed {{count}} step",
+      "closedTitle_other": "Browsed {{count}} steps",
+      "sessionClosed": "session closed",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min",
+      "lastShot": "See the last screenshot",
+      "resultTag": "Result",
+      "resultFrom": "Seen on {{site}} with the browser",
+      "fail": {
+        "blocked": "The site blocked the browser",
+        "needsUser": "This step is yours: it asks for a password or payment data",
+        "limit": "The computer's hours for this month ran out",
+        "busy": "The browser is busy; try again in a moment",
+        "generic": "It could not be completed on the site",
+        "ceiling": "The session reached its safety ceiling of several hours; continue in a new message"
+      },
+      "approval": {
+        "payment": "The agent wants to pay",
+        "login": "The agent wants to sign in",
+        "submit": "The agent wants to submit a form",
+        "personal_data": "The agent wants to enter your details",
+        "where": "Browser · {{site}}",
+        "cost": "costs {{cost}}",
+        "payWarn": "It is a payment: it cannot be undone from here.",
+        "pay": "Pay {{cost}}",
+        "note": "Signing in, submitting a form or paying: always asked."
+      },
+      "modeLine": "Browser · on the cloud computer",
+      "stopHint": "No step or minute limit: press Stop whenever you want."
+    }
+  },
+  "agenda": {
+    "tabs": {
+      "today": "Today",
+      "agenda": "Agenda",
+      "tasks": "Tasks",
+      "lists": "Lists",
+      "notes": "Notes",
+      "contacts": "Contacts"
+    },
+    "lead": "Your agenda, tasks, lists, reminders, notes and contacts. Everything lives here, nothing to connect. You can also ask in the chat.",
+    "kind": {
+      "event": "Event",
+      "task": "Task",
+      "reminder": "Reminder",
+      "list": "List",
+      "birthday": "Birthday"
+    },
+    "allDay": "All day",
+    "today": {
+      "title": "Today",
+      "overdue": "Overdue tasks",
+      "empty": "Nothing for today.",
+      "emptyHint": "Try: “schedule a call with Ana tomorrow at 10”.",
+      "emptyDraft": "Schedule ",
+      "reminders": "Reminders",
+      "briefing": "Daily briefing"
+    },
+    "repeat": {
+      "daily": "Every day",
+      "dailyN": "Every {{count}} days",
+      "weekly": "Every week",
+      "weeklyOn": "Every {{days}}",
+      "weeklyN": "Every {{count}} weeks",
+      "weeklyNOn": "Every {{count}} weeks: {{days}}",
+      "monthly": "Every month",
+      "monthlyOn": "Every month on day {{days}}",
+      "monthlyLast": "Every month on the last day",
+      "monthlyN": "Every {{count}} months",
+      "yearly": "Every year",
+      "until": "until {{day}}",
+      "times": "{{count}} times",
+      "none": "Does not repeat"
+    },
+    "view": {
+      "label": "Agenda view",
+      "week": "Week",
+      "month": "Month",
+      "prev": "Previous",
+      "next": "Next",
+      "today": "Today",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more",
+      "dayEmpty": "Free",
+      "selected": "Selected day",
+      "loading": "Loading the agenda…",
+      "gridHint": "Use the arrow keys to move between days."
+    },
+    "event": {
+      "new": "New event",
+      "title": "Title",
+      "titlePlaceholder": "Meeting with the supplier",
+      "date": "Date",
+      "time": "Time",
+      "duration": "Duration",
+      "minutes": "{{count}} min",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "allDay": "All day",
+      "repeat": "Repeat",
+      "save": "Save event",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "conflict": "It overlaps another event at that time.",
+      "keepBoth": "Save anyway",
+      "failed": "The event could not be saved. Check the date and time.",
+      "actions": "Options for {{title}}",
+      "cancelOne": "Cancel this one",
+      "cancelSeries": "Cancel the whole series",
+      "cancelEvent": "Cancel event",
+      "confirmSeries": "Cancel every occurrence of “{{title}}”?",
+      "confirmYes": "Yes, cancel the series",
+      "cancelled": "Event cancelled.",
+      "moved": "Moved",
+      "cancelFailed": "Could not cancel. Try again.",
+      "edit": "Edit",
+      "editTitle": "Edit event",
+      "editAria": "Edit {{title}}",
+      "update": "Save changes",
+      "scope": "Apply to",
+      "scopeOne": "This one only",
+      "scopeSeries": "The whole series",
+      "seriesTimeHint": "To change the day or time of the whole series, ask in chat.",
+      "past": "That time has passed. Pick a future time.",
+      "saved": "Event saved.",
+      "updated": "Changes saved."
+    },
+    "tasks": {
+      "add": "Add task",
+      "addPlaceholder": "New task",
+      "addAria": "Add a task",
+      "due": "Due date",
+      "list": "List",
+      "noList": "No list",
+      "groups": {
+        "overdue": "Overdue",
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "someday": "No date",
+        "done": "Done"
+      },
+      "check": "Mark as done: {{title}}",
+      "uncheck": "Mark as pending: {{title}}",
+      "delete": "Delete task: {{title}}",
+      "emptyTitle": "No pending tasks",
+      "emptyHint": "Try: “add pay the electricity bill for Friday”.",
+      "failed": "Could not save. Try again.",
+      "dueToday": "Today",
+      "count_one": "{{count}} pending",
+      "count_other": "{{count}} pending",
+      "emptyDraft": "Add to my tasks: ",
+      "addShort": "Add"
+    },
+    "lists": {
+      "new": "New list",
+      "newPlaceholder": "New list: Groceries, Reading…",
+      "create": "Create list",
+      "addItem": "Add to {{name}}",
+      "addItemPlaceholder": "Add an item",
+      "delete": "Delete list",
+      "deleteAria": "Delete the list {{name}}",
+      "confirmDelete": "Delete the list “{{name}}” and its items?",
+      "confirmYes": "Yes, delete",
+      "emptyTitle": "No lists yet",
+      "emptyHint": "Try: “add bread and milk to groceries”.",
+      "emptyList": "Empty list.",
+      "open": "Open {{name}}",
+      "emptyDraft": "Add to my groceries list: ",
+      "doneCount_one": "{{count}} done",
+      "doneCount_other": "{{count}} done",
+      "createFailed": "Could not create the list. Try again.",
+      "deleteFailed": "Could not delete the list. Try again."
+    },
+    "card": {
+      "event": "Event",
+      "eventMoved": "Event moved",
+      "conflict": "Overlaps {{title}} ({{time}})",
+      "conflictTitle": "Not saved: it overlaps another event",
+      "task_one": "Task",
+      "task_other": "Tasks",
+      "list": "List · {{name}}",
+      "newList": "New list · {{name}}",
+      "openTasks": "Open in Tasks",
+      "contact": "Contact",
+      "contactUpdated": "Contact updated",
+      "noteEdited": "Note edited",
+      "before": "Before",
+      "birthday": "Birthday",
+      "birthdayNext_one": "in {{count}} day",
+      "birthdayNext_other": "in {{count}} days",
+      "birthdayToday": "today",
+      "openContacts": "See in Contacts",
+      "call": "Call {{name}}",
+      "about": "About {{name}}",
+      "turns": "turns {{count}}"
+    },
+    "tool": {
+      "agenda_list": "I checked your agenda",
+      "agenda_free_slots": "I looked for free time in your agenda",
+      "agenda_cancel_event_one": "I cancelled an event",
+      "agenda_cancel_event_other": "I cancelled {{count}} events",
+      "agenda_create_event": "I scheduled an event",
+      "agenda_update_event": "I moved an event",
+      "task_add": "I added tasks",
+      "task_list": "I checked your tasks",
+      "task_complete_one": "I checked off a task",
+      "task_complete_other": "I checked off {{count}} tasks",
+      "task_update": "I updated a task",
+      "update_reminder": "I changed a reminder",
+      "snooze_reminder": "I snoozed a reminder",
+      "running": "Checking your agenda…",
+      "slots_one": "{{count}} free slot",
+      "slots_other": "{{count}} free slots",
+      "denied": "The series was not cancelled",
+      "failed": "Could not complete",
+      "events_one": "{{count}} event",
+      "events_other": "{{count}} events",
+      "tasks_one": "{{count}} task",
+      "tasks_other": "{{count}} tasks",
+      "reminders_one": "{{count}} reminder",
+      "reminders_other": "{{count}} reminders",
+      "nothing": "nothing scheduled",
+      "contact_find": "I looked in your contacts",
+      "contact_upsert": "I saved a contact",
+      "update_note": "I edited a note",
+      "search_notes": "I searched your notes",
+      "contacts_one": "{{count}} contact",
+      "contacts_other": "{{count}} contacts",
+      "notes_one": "{{count}} note",
+      "notes_other": "{{count}} notes",
+      "birthdays_one": "{{count}} birthday",
+      "birthdays_other": "{{count}} birthdays",
+      "noContacts": "no match",
+      "noNotes": "no match"
+    },
+    "approval": {
+      "title": "Confirm before deleting",
+      "wants": "The assistant wants to cancel every occurrence of an event in your agenda.",
+      "note": "Asked every time a whole series is deleted."
+    },
+    "bell": {
+      "today": "Today",
+      "empty": "Nothing for today. Ask in the chat or open Tasks.",
+      "snooze": "Snooze 10 min",
+      "snoozeAria": "Snooze 10 minutes: {{text}}",
+      "done": "Done",
+      "doneAria": "Mark as done: {{text}}",
+      "snoozed": "Snoozed 10 min"
+    },
+    "birthday": "{{name}}'s birthday",
+    "birthdayTurns": "Turns {{count}}",
+    "when": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday"
+    },
+    "keep": "No, keep it"
+  },
+  "contacts": {
+    "search": "Search contacts",
+    "searchPlaceholder": "Name, nickname, phone or email",
+    "add": "New contact",
+    "name": "Name",
+    "aliases": "Nicknames",
+    "aliasesHint": "Comma-separated, e.g. “the boss”",
+    "phone": "Phone",
+    "email": "Email",
+    "birthday": "Birthday",
+    "birthdayHint": "Day and month; the year is optional",
+    "birthdayYear": "Year (optional)",
+    "notes": "Notes",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "editAria": "Edit {{name}}",
+    "delete": "Delete",
+    "deleteAria": "Delete {{name}}",
+    "confirmDelete": "Delete {{name}} from your contacts? Their reminders stay.",
+    "confirmYes": "Delete",
+    "callAria": "Call {{name}}",
+    "mailAria": "Email {{name}}",
+    "emptyTitle": "No contacts yet",
+    "emptyHint": "Try: “save Marta Pérez, her number is 099 123 4567 and her birthday is November 12”.",
+    "emptyDraft": "Save ",
+    "noMatch": "Nobody matches “{{q}}”.",
+    "count_one": "{{count}} contact",
+    "count_other": "{{count}} contacts",
+    "failed": "Could not save. Check the details and try again.",
+    "duplicate": "You already have someone with that name.",
+    "badBirthday": "That date does not exist.",
+    "upcoming": "Upcoming birthdays",
+    "month": "Month",
+    "day": "Day"
+  },
+  "notes": {
+    "search": "Search your notes",
+    "searchPlaceholder": "Words or #tag",
+    "noMatch": "No note matches.",
+    "edit": "Edit",
+    "editAria": "Edit note: {{text}}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "content": "Note",
+    "tags": "Tags",
+    "tagsHint": "Separated by spaces or commas",
+    "filterTag": "Only #{{tag}}",
+    "clearTag": "Remove the #{{tag}} filter",
+    "saveFailed": "Could not save the note.",
+    "edited": "edited",
+    "deleteAria": "Delete note: {{text}}",
+    "delete": "Delete"
+  },
+  "brand": {
+    "ring": {
+      "steps_one": "{{done}} of {{count}} step",
+      "steps_other": "{{done}} of {{count}} steps"
+    }
+  },
+  "legal": {
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "privacyLong": "Privacy Policy",
+    "termsLong": "Terms of Service"
+  },
+  "emailVerify": {
+    "cloudBody": "Confirm your email to use your cloud computer and make purchases.",
+    "body": "Confirm your email so you can recover your account if you forget your password.",
+    "checkInbox": "We sent a link to {{email}}. If you cannot find it, request another.",
+    "resend": "Resend verification",
+    "sending": "Sending…",
+    "sent": "Sent to {{email}}.",
+    "throttled": "Wait a moment before requesting another link.",
+    "error": "Could not send it. Try again later.",
+    "alreadyVerified": "Your email is already confirmed.",
+    "orLink": "You can also link Google or GitHub with this same email, below."
+  },
+  "undo": {
+    "deleted": "Deleted “{{text}}”.",
+    "undo": "Undo",
+    "failed": "Could not delete “{{text}}”. It is still there."
   }
 }

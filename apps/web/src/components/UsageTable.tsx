@@ -1,7 +1,8 @@
+import { providerDisplayName } from '../lib/modes';
 import type { UsageRow } from '../lib/usage-helpers';
 import { useTranslation } from 'react-i18next';
-import { getProviderColor, formatCost, formatLatency } from '../lib/usage-helpers';
-import { Icons } from '../lib/usage-icons';
+import { formatCost, formatLatency, usageModelName } from '../lib/usage-helpers';
+import { modelVoiceColor } from './brand/voices';
 
 interface UsageTableProps {
   rows: UsageRow[];
@@ -11,110 +12,98 @@ interface UsageTableProps {
 /** Per-model detail table with input/output/total tokens, requests, cost, latency. */
 export function UsageTable({ rows, hasEstimatedCosts }: UsageTableProps) {
   const { t } = useTranslation();
+  const headers = [
+    { key: 'provider', label: t('usage.table.headers.provider'), numeric: false },
+    { key: 'model', label: t('usage.table.headers.model'), numeric: false },
+    { key: 'input', label: t('usage.table.headers.input'), numeric: true },
+    { key: 'output', label: t('usage.table.headers.output'), numeric: true },
+    { key: 'total', label: t('usage.table.headers.total'), numeric: true },
+    { key: 'reqs', label: t('usage.table.headers.reqs'), numeric: true },
+    { key: 'cost', label: t('usage.table.headers.cost'), numeric: true },
+    { key: 'latency', label: t('usage.table.headers.latency'), numeric: true },
+  ] as const;
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] overflow-hidden mb-8">
-      <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-[var(--text-1)]">{t('usage.table.title')}</h3>
+    <section className="section" aria-labelledby="usage-table-title">
+      <div className="section__head">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="usage-table-title" className="section__title">
+            {t('usage.table.title')}
+          </h2>
           {hasEstimatedCosts && (
-            <div
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
-              style={{
-                backgroundColor: 'var(--accent-quiet)',
-                color: 'var(--accent-text)',
-                border: '1px solid var(--accent-line)',
-              }}
-              title={t('usage.table.estimatedTooltip')}
-            >
-              {Icons.info}
-              <span>{t('usage.table.estimatedBadge')}</span>
-            </div>
+            <span className="chip" title={t('usage.table.estimatedTooltip')}>
+              {t('usage.table.estimatedBadge')}
+            </span>
           )}
         </div>
-        <span className="text-xs text-[var(--text-3)]">
+        <span className="section__desc tnum" style={{ marginTop: 0 }}>
           {t(`usage.table.modelCount_${rows.length === 1 ? 'one' : 'other'}`, {
             count: rows.length,
           })}
         </span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full">
+      <div className="panel data-table-wrap">
+        <table className="data-table">
+          <caption className="sr-only">{t('usage.table.title')}</caption>
           <thead>
-            <tr className="border-b border-[var(--border)]">
-              {(
-                [
-                  { key: 'provider', label: t('usage.table.headers.provider') },
-                  { key: 'model', label: t('usage.table.headers.model') },
-                  { key: 'input', label: t('usage.table.headers.input') },
-                  { key: 'output', label: t('usage.table.headers.output') },
-                  { key: 'total', label: t('usage.table.headers.total') },
-                  { key: 'reqs', label: t('usage.table.headers.reqs') },
-                  { key: 'cost', label: t('usage.table.headers.cost') },
-                  { key: 'latency', label: t('usage.table.headers.latency') },
-                ] as const
-              ).map(({ key, label }) => (
-                <th
-                  key={key}
-                  className="px-6 py-3 text-left text-xs font-medium text-[var(--text-3)] uppercase tracking-wider"
-                >
+            <tr>
+              {headers.map(({ key, label, numeric }) => (
+                <th key={key} scope="col" data-numeric={numeric || undefined}>
                   {label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
+          <tbody>
             {rows.map((row) => (
-              <tr
-                key={`${row.providerId}-${row.modelId}`}
-                className="group hover:bg-[var(--hover)] transition-colors"
-              >
-                <td className="px-6 py-3">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: getProviderColor(row.providerId) }}
-                    />
-                    <span className="text-sm font-medium text-[var(--text-1)]">
-                      {row.providerId}
-                    </span>
-                  </div>
+              <tr key={`${row.providerId}-${row.modelId}`}>
+                <td>
+                  <span className="data-table__strong">
+                    {providerDisplayName(row.providerId, t)}
+                  </span>
                 </td>
-                <td className="px-6 py-3 text-sm text-[var(--text-2)]">{row.modelId}</td>
-                <td className="px-6 py-3 text-sm text-[var(--text-2)] tabular-nums">
-                  {row.inputTokens.toLocaleString()}
+                <td>
+                  {(() => {
+                    const name = usageModelName(row);
+                    return name ? (
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="series-dot"
+                          style={{
+                            backgroundColor: modelVoiceColor(row.modelId, row.providerId),
+                          }}
+                        />
+                        <span title={row.modelId}>{name}</span>
+                      </span>
+                    ) : (
+                      <span className="data-table__muted">{t('usage.table.severalModels')}</span>
+                    );
+                  })()}
                 </td>
-                <td className="px-6 py-3 text-sm text-[var(--text-2)] tabular-nums">
-                  {row.outputTokens.toLocaleString()}
-                </td>
-                <td className="px-6 py-3 text-sm font-medium text-[var(--text-1)] tabular-nums">
+                <td data-numeric>{row.inputTokens.toLocaleString()}</td>
+                <td data-numeric>{row.outputTokens.toLocaleString()}</td>
+                <td data-numeric className="data-table__strong">
                   {row.totalTokens.toLocaleString()}
                 </td>
-                <td className="px-6 py-3 text-sm text-[var(--text-2)] tabular-nums">
-                  {row.requestCount}
+                <td data-numeric>{row.requestCount}</td>
+                <td data-numeric className="data-table__strong">
+                  {formatCost(row.estimatedCostUsd)}
+                  {!row.hasBreakdown && row.estimatedCostUsd > 0 && (
+                    <span
+                      className="data-table__est"
+                      title={t('usage.table.estimatedCellTooltip')}
+                      aria-label={t('usage.table.estimatedCellTooltip')}
+                    >
+                      ≈
+                    </span>
+                  )}
                 </td>
-                <td
-                  className="px-6 py-3 text-sm font-medium tabular-nums"
-                  style={{ color: 'var(--accent)' }}
-                >
-                  <div className="flex items-center gap-1.5">
-                    {formatCost(row.estimatedCostUsd)}
-                    {!row.hasBreakdown && row.estimatedCostUsd > 0 && (
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: 'var(--text-4)' }}
-                        title={t('usage.table.estimatedCellTooltip')}
-                      />
-                    )}
-                  </div>
-                </td>
-                <td className="px-6 py-3 text-sm text-[var(--text-2)] tabular-nums">
-                  {formatLatency(row.avgLatencyMs)}
-                </td>
+                <td data-numeric>{formatLatency(row.avgLatencyMs)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }

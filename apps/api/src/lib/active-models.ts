@@ -1,6 +1,8 @@
 import type { ModelInfo } from '../services/model-registry';
 
-const MAX_ACTIVE_MODELS = 200;
+// OpenRouter alone lists several hundred chat models: the cap must fit a
+// provider minus one (e.g. 375 of 376), or «all but one» could never save.
+const MAX_ACTIVE_MODELS = 2000;
 
 /**
  * Filters a flat model list against a per-provider allow-list (mejora #1).

@@ -110,7 +110,10 @@
     "noResults": "没有找到“{{query}}”的结果。",
     "kbdHint": "按 {{shortcut}} 搜索",
     "resultCount_one": "{{count}} 个结果",
-    "resultCount_other": "{{count}} 个结果"
+    "resultCount_other": "{{count}} 个结果",
+    "hintMove": "移动",
+    "hintOpen": "打开",
+    "hintClose": "关闭"
   },
   "chat": {
     "auto": "自动",
@@ -340,7 +343,6 @@
     },
     "errors": {
       "noProvidersConnected": "发送前请先在设置中连接一个提供商。",
-      "councilNeedsProviders": "委员会至少需要 2 个已连接的提供商。",
       "loadConversationFailed": "加载会话失败",
       "loadCouncilConfigFailed": "加载委员会配置失败",
       "loadModelsFailed": "加载模型失败",
@@ -380,11 +382,14 @@
     "dismissNotice": "关闭通知",
     "connectedCount_one": "已连接 {{count}} 个",
     "connectedCount_other": "已连接 {{count}} 个",
-    "ofTotalCouncil": "共 {{total}} 个 · 参与委员会",
     "searchProviders": "搜索提供商...",
     "noProvidersConnected": "没有已连接的提供商。请在设置中连接。",
     "noModelsMatchSearch": "没有匹配的模型。",
-    "filter": { "all": "全部", "connected": "已连接", "popular": "热门" },
+    "filter": {
+      "all": "全部",
+      "connected": "已连接",
+      "popular": "热门"
+    },
     "empty": {
       "title": "没有已连接的提供商",
       "body": "至少连接一个提供商才能开始聊天。已连接的提供商可参与委员会模式。"
@@ -515,8 +520,7 @@
       "saving": "保存中…",
       "errors": {
         "lessThan2": "至少选择 2 个模型",
-        "moreThan8": "最多允许 8 个模型",
-        "lessThan2Providers": "需要至少 2 个不同提供商"
+        "moreThan8": "最多允许 8 个模型"
       },
       "saveErrorFallback": "无法保存配置"
     }
@@ -559,10 +563,6 @@
       "step1Loading": "加载中…",
       "step1Empty": "目前没有可用的热门提供商。",
       "step1Badge": "OAuth",
-      "step1ModelCount": "{{count}} 个模型 · {{kind}}",
-      "step1Popular": "热门",
-      "step1Support": "支持",
-      "step2PasteKey": "粘贴 <accent>{{name}}</accent> 的 API key。保存前会先加密。",
       "step2CodexTitle": "<accent>Codex 使用 ChatGPT Plus 认证。</accent>",
       "step2CodexBody": "我们会带你前往设置连接 OpenAI 账号。回来后会有一个模型可直接聊天。",
       "step2CodexButton": "连接 ChatGPT Plus",
@@ -770,12 +770,10 @@
     "sessions": "活跃会话",
     "sessionsHelp": "你的账号当前登录的设备。",
     "noSessions": "没有活跃会话。",
-    "revokeSession": "撤销",
     "browserUnknown": "未知",
     "justNow": "刚刚",
     "minutesAgo": "{{count}} 分钟前",
     "hoursAgo": "{{hours}} 小时前",
-    "daysAgo": "{{days}} 天前",
     "save": "保存",
     "saving": "保存中…",
     "saved": "已保存！"

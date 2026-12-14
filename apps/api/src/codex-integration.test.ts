@@ -96,11 +96,14 @@ describe('Codex Responses API rewrite — end-to-end wire', () => {
 
     // 3) Capture the outbound HTTP call.
     const fetchedUrls: string[] = [];
-    const fetchedHeaders: Array<Record<string, string>> = [];
+    // HTTP header names are case-insensitive; the AI SDK 7 lowercases them.
+    const fetchedHeaders: Headers[] = [];
+    const fetchedBodies: Array<Record<string, unknown>> = [];
     globalThis.fetch = vi.fn(async (input: unknown, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : (input as Request).url;
       fetchedUrls.push(url);
-      fetchedHeaders.push((init?.headers ?? {}) as Record<string, string>);
+      fetchedHeaders.push(new Headers(init?.headers as HeadersInit | undefined));
+      fetchedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
       return sseDoneResponse();
     }) as unknown as typeof fetch;
 
@@ -126,9 +129,12 @@ describe('Codex Responses API rewrite — end-to-end wire', () => {
     expect(fetchedUrls).toHaveLength(1);
     expect(fetchedUrls[0]).toBe('https://chatgpt.com/backend-api/codex/responses');
     const h = fetchedHeaders[0]!;
-    expect(h.Authorization).toBe('Bearer test-jwt-token');
-    expect(h['ChatGPT-Account-Id']).toBe('acc-test-123');
-    expect(h.originator).toBe('roundtable');
+    expect(h.get('Authorization')).toBe('Bearer test-jwt-token');
+    expect(h.get('ChatGPT-Account-Id')).toBe('acc-test-123');
+    expect(h.get('originator')).toBe('roundtable');
+    // The Codex backend requires both, and rejects stored responses.
+    expect(fetchedBodies[0]?.store).toBe(false);
+    expect(typeof fetchedBodies[0]?.instructions).toBe('string');
   });
 
   it('api-key path: requests still go to api.openai.com/v1/chat/completions unchanged', async () => {

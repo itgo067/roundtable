@@ -2,13 +2,31 @@ import { storage } from '../lib/storage';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UserProvider } from '@chat/sdk';
-import { apiGet, apiPost, apiDelete } from '../lib/api-client';
+import { apiGet, apiPost, apiDelete, apiPatch } from '../lib/api-client';
+import { friendlyError, keyTestError } from '../lib/settings-errors';
 import { clearIsNewFlag } from '../lib/onboarding-helpers';
 import { emitProvidersChanged, PROVIDERS_CHANGED_EVENT } from '../lib/provider-events';
+
+export interface StrictOption {
+  strict?: boolean;
+}
+
+/** The error a provider test answers with `200 { success: false, error }`. */
+export class ProviderTestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProviderTestError';
+  }
+}
 
 export interface UseSettingsReturn {
   userProviders: UserProvider[];
   userProvidersLoading: boolean;
+  /**
+   * GET /providers failed (API down, offline). The list then reads empty, so
+   * callers must not take it as «no provider connected».
+   */
+  userProvidersError: boolean;
   userProviderMap: Map<string, UserProvider>;
   saveMessages: Record<string, { text: string; type: 'success' | 'error' }>;
   saving: Record<string, boolean>;
@@ -17,11 +35,18 @@ export interface UseSettingsReturn {
   codexNotice: { text: string; type: 'success' | 'error' } | null;
   pendingDisconnect: { providerId: string; name: string } | null;
   fetchUserProviders: () => Promise<void>;
-  testConnection: (providerId: string, apiKey: string) => Promise<void>;
+  /**
+   * Shows the result in `saveMessages`. With `{ strict: true }` (the first-run
+   * wizard) it also rejects when the provider refused the key, so the caller
+   * can never report a failed test as a success.
+   */
+  testConnection: (providerId: string, apiKey: string, opts?: StrictOption) => Promise<void>;
+  /** Same contract as testConnection: `{ strict: true }` rejects on failure. */
   handleConnect: (
     providerId: string,
     apiKey: string,
-    options?: Record<string, unknown>
+    options?: Record<string, unknown>,
+    opts?: StrictOption
   ) => Promise<void>;
   requestDisconnect: (providerId: string) => void;
   handleDisconnectConfirmed: () => Promise<void>;
@@ -29,6 +54,11 @@ export interface UseSettingsReturn {
     React.SetStateAction<{ providerId: string; name: string } | null>
   >;
   handleCodexStart: () => Promise<void>;
+  /**
+   * «Activo / Inactivo»: switches a connected provider without disconnecting
+   * it (the key and its model selection are kept). Rejects on failure.
+   */
+  setProviderEnabled: (providerId: string, enabled: boolean) => Promise<void>;
   setSaveMessages: React.Dispatch<
     React.SetStateAction<Record<string, { text: string; type: 'success' | 'error' }>>
   >;
@@ -43,6 +73,7 @@ export function useSettings(): UseSettingsReturn {
 
   const [userProviders, setUserProviders] = useState<UserProvider[]>([]);
   const [userProvidersLoading, setUserProvidersLoading] = useState(true);
+  const [userProvidersError, setUserProvidersError] = useState(false);
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [saveMessages, setSaveMessages] = useState<
     Record<string, { text: string; type: 'success' | 'error' }>
@@ -75,8 +106,10 @@ export function useSettings(): UseSettingsReturn {
     try {
       const data = await apiGet<UserProvider[]>('/providers');
       setUserProviders(data ?? []);
+      setUserProvidersError(false);
     } catch {
       setUserProviders([]);
+      setUserProvidersError(true);
     } finally {
       setUserProvidersLoading(false);
     }
@@ -86,14 +119,15 @@ export function useSettings(): UseSettingsReturn {
     void fetchUserProviders();
   }, [fetchUserProviders]);
 
+  // A provider connected elsewhere (the first-run wizard, another hook
+  // instance) refreshes this list too: the home's «Conecta un proveedor»
+  // panel must not outlive the connection.
   useEffect(() => {
     const handler = () => {
       void fetchUserProviders();
     };
     window.addEventListener(PROVIDERS_CHANGED_EVENT, handler);
-    return () => {
-      window.removeEventListener(PROVIDERS_CHANGED_EVENT, handler);
-    };
+    return () => window.removeEventListener(PROVIDERS_CHANGED_EVENT, handler);
   }, [fetchUserProviders]);
 
   // Codex OAuth callback parsing
@@ -114,8 +148,9 @@ export function useSettings(): UseSettingsReturn {
   }, [t]);
 
   const testConnection = useCallback(
-    async (providerId: string, apiKey: string) => {
+    async (providerId: string, apiKey: string, opts?: StrictOption) => {
       if (!token || !apiKey) return;
+      let failure: unknown = null;
 
       setTesting((prev) => ({ ...prev, [providerId]: true }));
       setSaveMessages((prev) => {
@@ -132,17 +167,17 @@ export function useSettings(): UseSettingsReturn {
         setSaveMessages((prev) => ({
           ...prev,
           [providerId]: {
-            text: data.success
-              ? t('chat.errors.connectionSuccessful')
-              : data.error || t('chat.errors.connectionFailed'),
+            text: data.success ? t('chat.errors.connectionSuccessful') : keyTestError(data.error),
             type: data.success ? 'success' : 'error',
           },
         }));
+        if (!data.success) failure = new ProviderTestError(data.error ?? '');
       } catch (err) {
+        failure = err;
         setSaveMessages((prev) => ({
           ...prev,
           [providerId]: {
-            text: err instanceof Error ? err.message : t('chat.errors.networkErrorDuringTest'),
+            text: friendlyError(err, t('chat.errors.networkErrorDuringTest')),
             type: 'error',
           },
         }));
@@ -156,13 +191,20 @@ export function useSettings(): UseSettingsReturn {
           });
         }, 4000);
       }
+      if (failure && opts?.strict) throw failure;
     },
     [token, t]
   );
 
   const handleConnect = useCallback(
-    async (providerId: string, apiKey: string, options?: Record<string, unknown>) => {
+    async (
+      providerId: string,
+      apiKey: string,
+      options?: Record<string, unknown>,
+      opts?: StrictOption
+    ) => {
       if (!token) return;
+      let failure: unknown = null;
 
       setSaving((prev) => ({ ...prev, [providerId]: true }));
       setSaveMessages((prev) => {
@@ -183,13 +225,15 @@ export function useSettings(): UseSettingsReturn {
           [providerId]: { text: t('chat.errors.connectedSuccessfully'), type: 'success' },
         }));
         await fetchUserProviders();
-        // Onboarding Fase 2.1 (2026-06-14): notify useModels subscribers to refetch.
+        // Every subscriber refetches (useModels, and each useSettings
+        // instance, this one included, through PROVIDERS_CHANGED_EVENT).
         emitProvidersChanged();
       } catch (err) {
+        failure = err;
         setSaveMessages((prev) => ({
           ...prev,
           [providerId]: {
-            text: err instanceof Error ? err.message : t('chat.errors.failedToConnect'),
+            text: friendlyError(err, t('chat.errors.failedToConnect')),
             type: 'error',
           },
         }));
@@ -204,8 +248,9 @@ export function useSettings(): UseSettingsReturn {
           });
         }, 4000);
       }
+      if (failure && opts?.strict) throw failure;
     },
-    [token, fetchUserProviders, t]
+    [token, t]
   );
 
   const requestDisconnect = useCallback(
@@ -240,6 +285,24 @@ export function useSettings(): UseSettingsReturn {
     }
   }, [token, pendingDisconnect, userProviderMap, fetchUserProviders]);
 
+  const setProviderEnabled = useCallback(
+    async (providerId: string, enabled: boolean) => {
+      if (!token) return;
+      setSaving((prev) => ({ ...prev, [providerId]: true }));
+      try {
+        await apiPatch(`/providers/${encodeURIComponent(providerId)}`, { enabled });
+        setUserProviders((prev) =>
+          prev.map((p) => (p.providerId === providerId ? { ...p, enabled } : p))
+        );
+        // Every model list, Auto and the Council / Mezcla previews refetch.
+        emitProvidersChanged();
+      } finally {
+        setSaving((prev) => ({ ...prev, [providerId]: false }));
+      }
+    },
+    [token]
+  );
+
   const handleCodexStart = useCallback(async () => {
     if (!token) return;
     setCodexConnecting(true);
@@ -251,23 +314,24 @@ export function useSettings(): UseSettingsReturn {
         {}
       );
       if (!data.authorizationUrl) {
-        setCodexNotice({ text: 'Could not start Codex login', type: 'error' });
+        setCodexNotice({ text: t('chat.errors.openAiLoginFailed'), type: 'error' });
         return;
       }
       window.location.href = data.authorizationUrl;
     } catch (err) {
       setCodexNotice({
-        text: err instanceof Error ? err.message : 'Network error starting Codex login',
+        text: friendlyError(err, t('chat.errors.openAiLoginFailed')),
         type: 'error',
       });
     } finally {
       setCodexConnecting(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   return {
     userProviders,
     userProvidersLoading,
+    userProvidersError,
     userProviderMap,
     saveMessages,
     saving,
@@ -282,6 +346,7 @@ export function useSettings(): UseSettingsReturn {
     handleDisconnectConfirmed,
     setPendingDisconnect,
     handleCodexStart,
+    setProviderEnabled,
     setSaveMessages,
     setCodexNotice,
   };

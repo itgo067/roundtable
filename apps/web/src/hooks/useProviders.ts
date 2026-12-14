@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AvailableProvider } from '@chat/sdk';
 import { apiGet } from '../lib/api-client';
+import { friendlyError } from '../lib/settings-errors';
 
 interface UseProvidersReturn {
   providers: AvailableProvider[];
@@ -27,7 +28,7 @@ export function useProviders(): UseProvidersReturn {
         setProviders(data.providers ?? []);
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : t('chat.errors.loadProvidersFailed'));
+        setError(friendlyError(err, t('chat.errors.loadProvidersFailed')));
       })
       .finally(() => {
         setLoading(false);

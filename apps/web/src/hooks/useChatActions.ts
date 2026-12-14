@@ -7,6 +7,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import { storage } from '../lib/storage';
+import { apiPost } from '../lib/api-client';
 import { parseSelectedModel } from '../lib/chat-format';
 import type { ChatMessage, CouncilInfo, EffortSpec, MultiInfo } from '../types/chat';
 import type { Attachment, UserProvider } from '@chat/sdk';
@@ -23,6 +24,12 @@ interface ActionArgs {
   selectedModel: string | null;
   multiMode: boolean;
   mixinMode?: boolean;
+  /** Imagine: a team of agents builds the request (`/chat/imagine`). */
+  imagineMode?: boolean;
+  /** Mezcla's seated models ("provider:modelId"); undefined: the automatic group. */
+  mixinModelIds?: string[];
+  /** The mesa's own Council seats ("provider:modelId"); undefined: the default config. */
+  councilModelIds?: string[];
   incognito: boolean;
   /** Connected providers — drives the defensive send gate (2026-06-14). */
   userProviders: UserProvider[];
@@ -38,13 +45,21 @@ export function buildPrefs(args: {
   selectedModel: string | null;
   multiMode: boolean;
   mixinMode?: boolean;
+  imagineMode?: boolean;
+  mixinModelIds?: string[];
+  councilModelIds?: string[];
   incognito: boolean;
   effortSpec: EffortSpec | null;
   selectedEffort: string;
+  /** UI language, forwarded so server tools/prompt know the user's locale. */
+  locale?: string;
 }): Record<string, unknown> {
   const prefs: Record<string, unknown> = {
     multiMode: args.multiMode,
     mixinMode: args.mixinMode,
+    ...(args.imagineMode ? { imagineMode: true } : {}),
+    // «Decídelo tú»: the user's default for NEW Imagine projects.
+    ...(args.imagineMode && storage.get('imagineDecide') === 'true' ? { imagineDecide: true } : {}),
     incognito: args.incognito,
     memoryEnabled: storage.get('memoryEnabled') !== 'false',
     interfaceLanguage: resolveInterfaceLanguage(),
@@ -58,16 +73,31 @@ export function buildPrefs(args: {
   } catch {
     // Intl unavailable (ancient runtime): skip — the API falls back to UTC.
   }
+  if (args.locale) prefs.locale = args.locale;
+  // Mezcla with the models the user seated (else the API picks the group).
+  if (args.mixinMode && args.mixinModelIds && args.mixinModelIds.length > 0) {
+    prefs.mixinModelIds = args.mixinModelIds;
+  }
+  // The Council with the seats of THIS mesa (else the user's default config).
+  if (args.multiMode && args.councilModelIds && args.councilModelIds.length > 0) {
+    prefs.councilModelIds = args.councilModelIds;
+  }
   // In Council or Mixing mode the orchestrator picks the participating models;
   // forcing a model would defeat the purpose, so we omit it.
-  if (args.selectedModel && !args.multiMode && !args.mixinMode) {
+  if (args.selectedModel && !args.multiMode && !args.mixinMode && !args.imagineMode) {
     const parsedModel = parseSelectedModel(args.selectedModel);
     if (parsedModel) {
       prefs.forceProvider = parsedModel.provider;
       prefs.forceModel = parsedModel.modelId;
     }
   }
-  if (!args.multiMode && !args.mixinMode && args.effortSpec && args.selectedEffort !== 'default') {
+  if (
+    !args.multiMode &&
+    !args.mixinMode &&
+    !args.imagineMode &&
+    args.effortSpec &&
+    args.selectedEffort !== 'default'
+  ) {
     prefs.effort = args.selectedEffort;
   }
   return prefs;
@@ -108,8 +138,11 @@ export function useChatActions({
   setFiles,
   setInputText,
   selectedModel,
-  multiMode,
-  mixinMode,
+  multiMode: multiModeState,
+  mixinMode: mixinModeState,
+  imagineMode: imagineModeState = false,
+  mixinModelIds,
+  councilModelIds,
   incognito,
   userProviders,
   effortSpec,
@@ -119,10 +152,18 @@ export function useChatActions({
   startStream,
   stopStream,
 }: ActionArgs) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const handleSend = useCallback(
-    (text: string) => {
+    (
+      text: string,
+      override?: { multiMode: boolean; mixinMode: boolean; imagineMode?: boolean }
+    ) => {
       if (!text.trim() && files.length === 0) return;
+      // A one-tap mode suggestion re-runs the request in another mode without
+      // waiting for the mode state to settle.
+      const multiMode = override ? override.multiMode : multiModeState;
+      const mixinMode = override ? override.mixinMode : mixinModeState;
+      const imagineMode = override ? Boolean(override.imagineMode) : imagineModeState;
 
       // Onboarding UX gate (2026-06-14): defensive check. The visual gate
       // in `ChatInputBar` already disables the send button when these
@@ -133,10 +174,6 @@ export function useChatActions({
       // helpful hint.
       if (userProviders.length === 0) {
         setError(t('chat.errors.noProvidersConnected'));
-        return;
-      }
-      if (multiMode && userProviders.length < 2) {
-        setError(t('chat.errors.councilNeedsProviders'));
         return;
       }
 
@@ -167,7 +204,7 @@ export function useChatActions({
         id: `pending-${Date.now()}`,
         role: 'assistant',
         content: '',
-        provider: multiMode ? 'council' : mixinMode ? 'mixin' : undefined,
+        provider: multiMode ? 'council' : mixinMode ? 'mixin' : imagineMode ? 'imagine' : undefined,
       };
       setMessages((prev) => [...prev, userMsg, pendingMsg]);
 
@@ -189,9 +226,13 @@ export function useChatActions({
         selectedModel,
         multiMode,
         mixinMode,
+        imagineMode,
+        mixinModelIds,
+        councilModelIds,
         incognito,
         effortSpec,
         selectedEffort,
+        locale: i18n.language,
       });
       const allMessages = [...messages, userMsg].map((m) => ({ role: m.role, content: m.content }));
 
@@ -208,14 +249,18 @@ export function useChatActions({
     [
       messages,
       selectedModel,
-      multiMode,
-      mixinMode,
+      multiModeState,
+      mixinModeState,
+      imagineModeState,
+      mixinModelIds,
+      councilModelIds,
       incognito,
       userProviders,
       effortSpec,
       selectedEffort,
       startStream,
       conversationId,
+      i18n.language,
       files,
       setMessages,
       setError,
@@ -229,6 +274,9 @@ export function useChatActions({
 
   const handleRegenerate = useCallback(
     (messageIndex: number) => {
+      const multiMode = multiModeState;
+      const mixinMode = mixinModeState;
+      const imagineMode = imagineModeState;
       setError(null);
       setMultiInfo(null);
       if (multiMode || mixinMode) setCouncilInfo(null);
@@ -254,17 +302,23 @@ export function useChatActions({
         selectedModel,
         multiMode,
         mixinMode,
+        imagineMode,
+        mixinModelIds,
+        councilModelIds,
         incognito,
         effortSpec,
         selectedEffort,
+        locale: i18n.language,
       });
+      // Router learning: the server credits a regeneration to the reply replaced.
+      prefs.regenerate = true;
       const allMessages = keptMessages.map((m) => ({ role: m.role, content: m.content }));
 
       const pendingMsg: ChatMessage = {
         id: `pending-${Date.now()}`,
         role: 'assistant',
         content: '',
-        provider: multiMode ? 'council' : mixinMode ? 'mixin' : undefined,
+        provider: multiMode ? 'council' : mixinMode ? 'mixin' : imagineMode ? 'imagine' : undefined,
       };
       setMessages((prev) => [...prev, pendingMsg]);
 
@@ -279,13 +333,17 @@ export function useChatActions({
     [
       messages,
       selectedModel,
-      multiMode,
-      mixinMode,
+      multiModeState,
+      mixinModeState,
+      imagineModeState,
+      mixinModelIds,
+      councilModelIds,
       incognito,
       effortSpec,
       selectedEffort,
       startStream,
       conversationId,
+      i18n.language,
       setMessages,
       setError,
       setMultiInfo,
@@ -296,8 +354,13 @@ export function useChatActions({
 
   // Wraps stopStream so we don't leave an empty placeholder behind when the
   // user aborts before the first token arrives.
+  // Stop means stop: disconnecting alone no longer ends a background
+  // generation (StreamHub), so ask the server to abort it too.
   const handleStopStream = useCallback(() => {
     stopStream();
+    if (conversationId && !incognito) {
+      void apiPost(`/chat/stream/${encodeURIComponent(conversationId)}/stop`, {}).catch(() => {});
+    }
     setMessages((prev) => {
       const last = prev[prev.length - 1];
       if (
@@ -310,7 +373,7 @@ export function useChatActions({
       }
       return prev;
     });
-  }, [stopStream, setMessages]);
+  }, [stopStream, setMessages, conversationId, incognito]);
 
   return { handleSend, handleRegenerate, handleStopStream };
 }

@@ -1,21 +1,40 @@
 import { storage } from '../lib/storage';
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ModelInfo } from '@chat/sdk';
+import type { AutoSeatsPreview, ModelInfo, ProviderModelSummary } from '@chat/sdk';
 import { apiGet } from '../lib/api-client';
+import { friendlyError } from '../lib/settings-errors';
 import { PROVIDERS_CHANGED_EVENT } from '../lib/provider-events';
 
 export interface UseModelsReturn {
+  /**
+   * Every model the user can use right now: each active chat model of each
+   * connected AND enabled provider (the API's single source of truth).
+   */
   models: ModelInfo[];
+  /** «N de M activos» per connected provider (inactive ones included). */
+  providerSummaries: ProviderModelSummary[];
+  /** Who Consejo / Mezcla seat on their own, as the API will run them. */
+  autoSeats: AutoSeatsPreview;
   loading: boolean;
   error: string | null;
   searchModels: (query: string) => ModelInfo[];
   refetch: () => Promise<void>;
 }
 
+const NO_AUTO: AutoSeatsPreview = { council: [], mixin: [], mixinEligible: 0 };
+
+interface ConnectedResponse {
+  models?: ModelInfo[];
+  providers?: ProviderModelSummary[];
+  auto?: AutoSeatsPreview;
+}
+
 export function useModels(): UseModelsReturn {
   const { t } = useTranslation();
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const [providerSummaries, setProviderSummaries] = useState<ProviderModelSummary[]>([]);
+  const [autoSeats, setAutoSeats] = useState<AutoSeatsPreview>(NO_AUTO);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,15 +45,19 @@ export function useModels(): UseModelsReturn {
     const token = storage.get('token');
     if (!token) {
       setModels([]);
+      setProviderSummaries([]);
+      setAutoSeats(NO_AUTO);
       setLoading(false);
       return;
     }
 
     try {
-      const data = await apiGet<{ models: ModelInfo[] }>('/providers/connected');
+      const data = await apiGet<ConnectedResponse>('/providers/connected');
       setModels(data.models ?? []);
+      setProviderSummaries(data.providers ?? []);
+      setAutoSeats(data.auto ?? NO_AUTO);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('chat.errors.loadModelsFailed'));
+      setError(friendlyError(err, t('chat.errors.loadModelsFailed')));
     } finally {
       setLoading(false);
     }
@@ -56,9 +79,9 @@ export function useModels(): UseModelsReturn {
     return () => window.clearInterval(timer);
   }, [fetchModels]);
 
-  // Onboarding Fase 2.1 (2026-06-14): keep the visible model list in sync
-  // with connect/disconnect events. useSettings emits the event; we refetch.
-  // Listener is added once per mount and removed on unmount.
+  // Keep the visible model list in sync with connect / disconnect, the
+  // «Activo / Inactivo» switch and «Modelos activos» saves: they all emit the
+  // providers-changed event and every consumer refetches.
   useEffect(() => {
     const handler = () => {
       void fetchModels();
@@ -85,6 +108,8 @@ export function useModels(): UseModelsReturn {
 
   return {
     models,
+    providerSummaries,
+    autoSeats,
     loading,
     error,
     searchModels,

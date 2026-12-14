@@ -2,6 +2,12 @@ import type { ProviderPlugin, ModelCapability, RoutingDecision } from '@chat/sdk
 import { prisma } from './db';
 import { getProvider } from './provider-registry';
 import { resolveProviderCredential, type RuntimeProviderCredential } from './provider-credentials';
+import {
+  isActiveInSelection,
+  isChatModel,
+  isInUserScope,
+  loadUserModelScope,
+} from './model-availability';
 
 export interface SelectedProvider {
   model: ModelCapability;
@@ -9,17 +15,25 @@ export interface SelectedProvider {
   credential: RuntimeProviderCredential;
 }
 
-async function getActiveModelAllowlist(userId: string): Promise<Map<string, Set<string>>> {
-  const configs = await prisma.activeModelsConfig.findMany({
-    where: { userId },
-    select: { providerId: true, modelIds: true },
-  });
-  return new Map(configs.map((config) => [config.providerId, new Set(config.modelIds)]));
-}
-
-function isActiveModel(model: ModelCapability, allowlist: Map<string, Set<string>>): boolean {
-  const providerModels = allowlist.get(model.provider);
-  return !providerModels || providerModels.has(model.modelId);
+/**
+ * What Auto may pick for this user: a model in the user's scope (connected +
+ * enabled provider, active model, chat-capable; lib/model-availability). Passed
+ * to `route()` as `isAvailable` so the optimisation runs over the user's real
+ * set and the routing reason names the model that will actually answer. Never
+ * throws: on a DB error Auto simply runs unscoped (the selectors below still
+ * filter).
+ */
+export async function loadRoutingScope(
+  userId: string
+): Promise<((model: ModelCapability) => boolean) | undefined> {
+  try {
+    const scope = await loadUserModelScope(userId);
+    return (model) =>
+      isInUserScope(scope, model.provider, model.modelId) &&
+      isChatModel(model.provider, model.modelId);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -34,7 +48,8 @@ async function resolveCandidate(
   const config = await prisma.providerConfig.findUnique({
     where: { userId_providerId: { userId, providerId: model.provider } },
   });
-  if (!config) return null;
+  // Disconnected, or switched «Inactivo»: its models never run.
+  if (!config || config.isActive === false || config.enabled === false) return null;
 
   const credential = await resolveProviderCredential(config, prisma);
   const provider = getProvider(model.provider, credential.options);
@@ -56,10 +71,10 @@ export async function selectConfiguredProvider(
   decision: RoutingDecision,
   userId: string
 ): Promise<SelectedProvider | null> {
-  const allowlist = await getActiveModelAllowlist(userId);
+  const { activeByProvider } = await loadUserModelScope(userId);
   const candidates = [decision.primary, ...decision.fallbacks];
   for (const model of candidates) {
-    if (!isActiveModel(model, allowlist)) continue;
+    if (!isActiveInSelection(activeByProvider, model.provider, model.modelId)) continue;
     const selected = await resolveCandidate(model, userId);
     if (selected) return selected;
   }
@@ -80,11 +95,11 @@ export async function selectAllConfiguredProviders(
   decision: RoutingDecision,
   userId: string
 ): Promise<SelectedProvider[]> {
-  const allowlist = await getActiveModelAllowlist(userId);
+  const { activeByProvider } = await loadUserModelScope(userId);
   const candidates = [decision.primary, ...decision.fallbacks];
   const out: SelectedProvider[] = [];
   for (const model of candidates) {
-    if (!isActiveModel(model, allowlist)) continue;
+    if (!isActiveInSelection(activeByProvider, model.provider, model.modelId)) continue;
     const selected = await resolveCandidate(model, userId);
     if (selected) out.push(selected);
   }

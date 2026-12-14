@@ -1,9 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import type { Components } from 'react-markdown';
 import { unwrapWholePresentationFence } from '../lib/markdown';
 
@@ -64,6 +63,103 @@ function safeHref(raw: string): string {
   return SAFE_PROTOCOLS.test(raw) ? raw : '#';
 }
 
+/*
+ * Syntax theme built on the app's semantic CSS variables, so the same object
+ * reads correctly on the light surface and in dark mode (the variables flip
+ * with data-theme; no JS theme detection, no re-render). Hues come only from
+ * the brand vocabulary: ink for structure, cobalt for keywords, success for
+ * strings, warning for literals, ink-3 for comments. All are AA on surface.
+ */
+const BASE_CODE: CSSProperties = {
+  color: 'var(--text-1)',
+  background: 'none',
+  fontFamily: 'var(--font-mono)',
+  fontSize: '0.8125rem',
+  lineHeight: 1.6,
+  textAlign: 'left',
+  whiteSpace: 'pre',
+  wordSpacing: 'normal',
+  wordBreak: 'normal',
+  tabSize: 2,
+  hyphens: 'none',
+};
+const tone = (color: string, extra?: CSSProperties): CSSProperties => ({ color, ...extra });
+const CODE_THEME: Record<string, CSSProperties> = {
+  'code[class*="language-"]': BASE_CODE,
+  'pre[class*="language-"]': {
+    ...BASE_CODE,
+    margin: 0,
+    padding: '0.875rem 1rem',
+    overflow: 'auto',
+  },
+  comment: tone('var(--text-3)', { fontStyle: 'italic' }),
+  prolog: tone('var(--text-3)'),
+  doctype: tone('var(--text-3)'),
+  cdata: tone('var(--text-3)'),
+  punctuation: tone('var(--text-2)'),
+  operator: tone('var(--text-2)'),
+  keyword: tone('var(--accent-text)'),
+  atrule: tone('var(--accent-text)'),
+  selector: tone('var(--accent-text)'),
+  tag: tone('var(--accent-text)'),
+  important: tone('var(--accent-text)', { fontWeight: 600 }),
+  string: tone('var(--success)'),
+  char: tone('var(--success)'),
+  'attr-value': tone('var(--success)'),
+  regex: tone('var(--success)'),
+  url: tone('var(--success)'),
+  inserted: tone('var(--success)'),
+  number: tone('var(--warning)'),
+  boolean: tone('var(--warning)'),
+  constant: tone('var(--warning)'),
+  symbol: tone('var(--warning)'),
+  function: tone('var(--text-1)', { fontWeight: 600 }),
+  'class-name': tone('var(--text-1)', { fontWeight: 600 }),
+  builtin: tone('var(--text-1)', { fontWeight: 600 }),
+  property: tone('var(--text-1)'),
+  'attr-name': tone('var(--text-2)'),
+  variable: tone('var(--text-1)'),
+  entity: tone('var(--text-2)'),
+  deleted: tone('var(--danger)'),
+  bold: { fontWeight: 600 },
+  italic: { fontStyle: 'italic' },
+};
+
+function CopyIcon() {
+  return (
+    <svg
+      className="w-4 h-4"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      className="w-4 h-4"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polyline points="5 12.5 10 17.5 19 7.5" />
+    </svg>
+  );
+}
+
 interface CodeBlockProps {
   language: string;
   children: string;
@@ -83,23 +179,49 @@ function CodeBlock({ language, children }: CodeBlockProps) {
     }
   }, [children]);
 
+  const copyLabel = copied ? t('common.code.copied') : t('common.code.copy');
+
   return (
-    <div className="group border border-gray-700/30 rounded-lg overflow-hidden my-3">
-      <div className="flex items-center justify-between px-3 py-2 bg-gray-800/80 border-b border-gray-700/30">
-        <span className="text-xs text-gray-400 font-mono">{language}</span>
+    <div
+      className="my-3 overflow-hidden"
+      style={{
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--r-md)',
+        backgroundColor: 'var(--bg-surface)',
+      }}
+    >
+      <div
+        className="flex items-center justify-between py-1 pl-3 pr-1"
+        style={{ borderBottom: '1px solid var(--border)' }}
+      >
+        <span className="font-mono-ui text-xs" style={{ color: 'var(--text-3)' }}>
+          {language}
+        </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="text-xs text-gray-400 hover:text-gray-200 opacity-0 group-hover:opacity-100 transition-all duration-200"
-          aria-label={copied ? t('common.code.copied') : t('common.code.copy')}
+          className="icon-btn"
+          style={{
+            width: 28,
+            height: 28,
+            color: copied ? 'var(--success)' : undefined,
+          }}
+          aria-label={copyLabel}
+          title={copyLabel}
         >
-          {copied ? t('common.code.copied') : t('common.code.copy')}
+          {copied ? <CheckIcon /> : <CopyIcon />}
         </button>
       </div>
       <SyntaxHighlighter
         language={language === 'text' ? 'text' : language}
-        style={vscDarkPlus}
-        customStyle={{ margin: 0, borderRadius: 0, padding: '1rem', fontSize: '0.875rem' }}
+        style={CODE_THEME}
+        customStyle={{
+          margin: 0,
+          border: 'none',
+          borderRadius: 0,
+          background: 'transparent',
+          padding: '0.875rem 1rem',
+        }}
       >
         {children}
       </SyntaxHighlighter>
@@ -111,152 +233,42 @@ interface MarkdownContentProps {
   content: string;
 }
 
+/**
+ * Model output as Markdown. Typography, lists, quotes, tables and links come
+ * from `.markdown-body` in index.css (one source of truth); the overrides here
+ * only add behaviour: safe links in a new tab, a scroll wrapper for wide
+ * tables, and highlighted code blocks with a copy button.
+ */
 export function MarkdownContent({ content }: MarkdownContentProps) {
   const visibleContent = unwrapWholePresentationFence(content);
   const components: Components = {
-    h1({ children }) {
-      return (
-        <h1
-          className="text-[24px] font-semibold mt-3 mb-3"
-          style={{ color: 'var(--text-1)', lineHeight: 1.2 }}
-        >
-          {children}
-        </h1>
-      );
-    },
-    h2({ children }) {
-      return (
-        <h2
-          className="text-[20px] font-semibold mt-4 mb-2"
-          style={{ color: 'var(--text-1)', lineHeight: 1.3 }}
-        >
-          {children}
-        </h2>
-      );
-    },
-    h3({ children }) {
-      return (
-        <h3
-          className="text-[17px] font-semibold mt-3 mb-1.5"
-          style={{ color: 'var(--text-1)', lineHeight: 1.35 }}
-        >
-          {children}
-        </h3>
-      );
-    },
-    h4({ children }) {
-      return (
-        <h4 className="text-[15px] font-semibold mt-2 mb-1.5" style={{ color: 'var(--text-1)' }}>
-          {children}
-        </h4>
-      );
-    },
-    p({ children }) {
-      return (
-        <p className="mb-2" style={{ color: 'var(--text-1)', lineHeight: 1.5 }}>
-          {children}
-        </p>
-      );
-    },
-    ul({ children }) {
-      return (
-        <ul className="mb-3 pl-5 space-y-1 list-disc" style={{ color: 'var(--text-1)' }}>
-          {children}
-        </ul>
-      );
-    },
-    ol({ children }) {
-      return (
-        <ol className="mb-3 pl-5 space-y-1 list-decimal" style={{ color: 'var(--text-1)' }}>
-          {children}
-        </ol>
-      );
-    },
-    li({ children }) {
-      return <li style={{ lineHeight: 1.5 }}>{children}</li>;
-    },
-    strong({ children }) {
-      return <strong style={{ color: 'var(--text-1)', fontWeight: 600 }}>{children}</strong>;
-    },
-    hr() {
-      return <hr className="my-4" style={{ borderColor: 'var(--border)' }} />;
-    },
-    blockquote({ children }) {
-      return (
-        <blockquote
-          className="my-3 pl-3"
-          style={{
-            borderLeft: '3px solid var(--accent-line)',
-            color: 'var(--text-2)',
-          }}
-        >
-          {children}
-        </blockquote>
-      );
-    },
     table({ children }) {
       return (
         <div
-          className="my-4 overflow-x-auto rounded-lg"
-          style={{ border: '1px solid var(--border)' }}
+          className="my-3 overflow-x-auto"
+          style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}
         >
-          <table className="min-w-full text-sm" style={{ borderCollapse: 'collapse' }}>
+          <table className="min-w-full [&_tr:last-child>td]:border-b-0" style={{ margin: 0 }}>
             {children}
           </table>
         </div>
       );
     },
-    thead({ children }) {
-      return <thead style={{ backgroundColor: 'var(--bg-elevated)' }}>{children}</thead>;
-    },
-    th({ children }) {
-      return (
-        <th
-          className="px-3 py-2 text-left font-semibold"
-          style={{ color: 'var(--text-1)', borderBottom: '1px solid var(--border)' }}
-        >
-          {children}
-        </th>
-      );
-    },
-    td({ children }) {
-      return (
-        <td
-          className="px-3 py-2 align-top"
-          style={{ color: 'var(--text-2)', borderTop: '1px solid var(--border)' }}
-        >
-          {children}
-        </td>
-      );
-    },
     a({ href, children, ...props }) {
       const safeUrl = href ? safeHref(href) : '#';
       return (
-        <a
-          href={safeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-400 hover:underline"
-          {...props}
-        >
+        <a href={safeUrl} target="_blank" rel="noopener noreferrer" {...props}>
           {children}
         </a>
       );
     },
     code({ className, children, ...props }: React.ComponentProps<'code'> & { inline?: boolean }) {
       const match = /language-(\w+)/.exec(className || '');
-      const isInline = !match;
+      // A fence without a language still spans lines: treat it as a block.
+      const isInline = !match && !String(children).includes('\n');
 
       if (isInline) {
-        return (
-          <code
-            className="px-1.5 py-0.5 rounded text-sm"
-            style={{ backgroundColor: 'var(--bg-elevated)', color: '#9BF6C3' }}
-            {...props}
-          >
-            {children}
-          </code>
-        );
+        return <code {...props}>{children}</code>;
       }
 
       const language = match ? match[1] : 'text';
@@ -272,7 +284,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
   };
 
   return (
-    <div className="chat-markdown">
+    <div className="markdown-body chat-markdown">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {visibleContent}
       </ReactMarkdown>

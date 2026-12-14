@@ -1,19 +1,59 @@
 /**
- * File-type whitelist for chat attachments. The composer accepts only images
- * and PDFs for now (see RISKS.md / product roadmap for future expansion). The
- * `accept` attribute on the `<input type="file">` is advisory — the user can
- * still pick "All files" in the OS picker — so this module is the single
- * source of truth used by BOTH the file picker path and the drag-and-drop
- * path to filter what actually gets attached.
+ * File-type whitelist for chat attachments: images, PDFs and the documents the
+ * API can read as text (Office, OpenDocument, EPUB, LaTeX, data and text files;
+ * see docs/deliverables.md, "Reading attachments"). The `accept` attribute on
+ * the `<input type="file">` is advisory — the user can still pick "All files"
+ * in the OS picker — so this module is the single source of truth used by BOTH
+ * the file picker path and the drag-and-drop path to filter what actually gets
+ * attached.
  *
- * The list is intentionally exported so the input element's `accept`
- * attribute can be derived from it and stay in sync.
+ * Documents are matched by extension too: browsers often send an empty or
+ * generic MIME type for .md, .tex, .odt and similar files.
  */
 
 export const ALLOWED_MIME_PREFIXES = ['image/*', 'application/pdf'] as const;
 
-/** Returns true if the file's mime type is allowed for chat attachment. */
+/** Document extensions the API extracts text from. */
+export const DOCUMENT_EXTENSIONS = [
+  'docx',
+  'doc',
+  'odt',
+  'rtf',
+  'xlsx',
+  'xls',
+  'ods',
+  'csv',
+  'tsv',
+  'pptx',
+  'ppt',
+  'odp',
+  'txt',
+  'md',
+  'json',
+  'xml',
+  'yaml',
+  'yml',
+  'html',
+  'htm',
+  'epub',
+  'tex',
+  'bib',
+] as const;
+
+/** Value for the file input's `accept` attribute. */
+export const ACCEPT_ATTRIBUTE = [
+  ...ALLOWED_MIME_PREFIXES,
+  ...DOCUMENT_EXTENSIONS.map((e) => `.${e}`),
+].join(',');
+
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+/** Returns true if the file can be attached to a chat message. */
 export function isAllowedFile(file: File): boolean {
+  if ((DOCUMENT_EXTENSIONS as readonly string[]).includes(extensionOf(file.name))) return true;
   const type = file.type;
   if (!type) return false;
   return ALLOWED_MIME_PREFIXES.some((allowed) => {

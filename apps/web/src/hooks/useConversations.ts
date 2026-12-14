@@ -1,24 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import type { Conversation } from '@chat/sdk';
-import { storage } from '../lib/storage';
-import { apiGet, apiDelete, apiPatch, apiPost } from '../lib/api-client';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiDelete, apiPatch, apiPost } from '../lib/api-client';
 
 /**
- * Owns the sidebar conversation history and every mutation on it: fetch (on
- * navigation + on the `conversation:updated` event from ChatPage), soft-delete,
- * rename, and AI re-title. Keeps all the modal-pending state cohesive in one
- * place so Layout only wires presentation.
+ * Owns every mutation on a conversation: soft-delete, rename and AI re-title,
+ * with their modal-pending state, so Layout only wires presentation. After a
+ * change it dispatches `conversation:updated` (the history feed refetches).
  *
  * @param activeConversationId the open conversation, used to navigate home when
  *   the currently-open conversation is deleted.
  */
 export function useConversations(activeConversationId: string | null) {
-  const location = useLocation();
   const navigate = useNavigate();
 
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loadingConversations, setLoadingConversations] = useState(false);
   // Soft-delete confirmation: holds the conversation pending deletion (or null).
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -28,34 +22,15 @@ export function useConversations(activeConversationId: string | null) {
   const [renaming, setRenaming] = useState(false);
   const [regeneratingTitle, setRegeneratingTitle] = useState(false);
 
-  const fetchConversations = useCallback(() => {
-    const t = storage.get('token');
-    if (!t) return;
-    setLoadingConversations(true);
-    apiGet<Conversation[]>('/conversations')
-      .then((data) => setConversations(Array.isArray(data) ? data : []))
-      .catch(() => setConversations([]))
-      .finally(() => setLoadingConversations(false));
-  }, []);
-
-  useEffect(() => {
-    fetchConversations();
-  }, [fetchConversations, location.pathname]);
-
-  // Listen for "conversation:updated" events emitted by ChatPage so the
-  // sidebar can refresh without forcing a page navigation.
-  useEffect(() => {
-    const handler = () => fetchConversations();
-    window.addEventListener('conversation:updated', handler);
-    return () => window.removeEventListener('conversation:updated', handler);
-  }, [fetchConversations]);
+  // The history feed and the open conversation listen to this event.
+  const notifyUpdated = () => window.dispatchEvent(new CustomEvent('conversation:updated'));
 
   const handleDeleteConfirmed = async () => {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
       await apiDelete(`/conversations/${pendingDelete.id}`);
-      setConversations((prev) => prev.filter((c) => c.id !== pendingDelete.id));
+      notifyUpdated();
       // If the deleted conversation is open, leave it.
       if (activeConversationId === pendingDelete.id) navigate('/');
       setPendingDelete(null);
@@ -81,9 +56,7 @@ export function useConversations(activeConversationId: string | null) {
     setRenaming(true);
     try {
       await apiPatch(`/conversations/${pendingRename.id}`, { title });
-      setConversations((prev) =>
-        prev.map((c) => (c.id === pendingRename.id ? { ...c, title } : c))
-      );
+      notifyUpdated();
       setPendingRename(null);
     } catch {
       // Keep the dialog open so the user can retry.
@@ -103,9 +76,7 @@ export function useConversations(activeConversationId: string | null) {
         {}
       );
       setRenameValue(title);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === pendingRename.id ? { ...c, title } : c))
-      );
+      notifyUpdated();
     } catch {
       // Leave the field untouched so the user can rename manually instead.
     } finally {
@@ -114,8 +85,6 @@ export function useConversations(activeConversationId: string | null) {
   };
 
   return {
-    conversations,
-    loadingConversations,
     // delete
     pendingDelete,
     setPendingDelete,

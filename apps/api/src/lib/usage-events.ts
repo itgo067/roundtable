@@ -1,6 +1,6 @@
 import { prisma } from './db';
 
-export type UsageMode = 'single' | 'council' | 'mixin';
+export type UsageMode = 'single' | 'council' | 'mixin' | 'imagine';
 
 export interface UsageSource {
   provider: string;

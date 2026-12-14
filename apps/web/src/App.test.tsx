@@ -67,6 +67,18 @@ describe('App routing guards', () => {
     expect(screen.queryByText('login-page')).not.toBeInTheDocument();
   });
 
+  it('keeps a signed-in user on an unknown URL inside the shell (404 page)', () => {
+    mockGet.mockReturnValue('a-token');
+    renderAt('/this/does/not/exist');
+    expect(screen.getByText('layout-shell')).toBeInTheDocument();
+  });
+
+  it('sends a logged-out user on an unknown URL to /login', async () => {
+    mockGet.mockReturnValue(null);
+    renderAt('/nope');
+    expect(await screen.findByText('login-page')).toBeInTheDocument();
+  });
+
   it('redirects a logged-in user away from /register into the app', () => {
     mockGet.mockReturnValue('a-token');
     renderAt('/register');

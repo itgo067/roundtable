@@ -1,0 +1,341 @@
+/* overlays: stage-2 screen styles. Built only from the primitives in index.css and the brand tokens. */
+
+/* ---------- Native <dialog> host (explainer, search): the frame is the .dialog / .popover inside ---------- */
+.native-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-1);
+  overflow: visible;
+}
+.native-dialog::backdrop {
+  background: var(--scrim);
+  animation: rt-fade var(--rt-dur-base) var(--rt-ease-out) both;
+}
+.native-dialog > .dialog {
+  border-radius: var(--rt-radius-lg);
+}
+/* ---------- Active models (per provider) ---------- */
+.models-list {
+  padding-top: 0.5rem;
+}
+.models-list__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0 0.625rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}
+.models-list__rows {
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+}
+.models-list__row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.625rem 0.875rem;
+  cursor: pointer;
+}
+.models-list__row:hover {
+  background: var(--hover);
+}
+.models-list__row .row__meta {
+  font-size: 0.75rem;
+}
+/* A native checkbox drawn as the system switch (keeps checkbox semantics). */
+.check-switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 1.25rem;
+  margin: 0;
+  border-radius: var(--rt-radius-pill);
+  background: var(--bg-surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  cursor: pointer;
+  transition: background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.check-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--rt-bg);
+  box-shadow: var(--rt-shadow-sm);
+  transition: transform var(--rt-dur-base) var(--rt-ease-out);
+}
+.check-switch:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+.check-switch:checked::after {
+  transform: translateX(1rem);
+  background: var(--on-accent);
+}
+.check-switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Search box above a long model list (OpenRouter lists hundreds). */
+.models-list__search,
+.council-modal__search {
+  position: relative;
+}
+.council-modal__search {
+  margin: 0.75rem 1.25rem 0;
+}
+.models-list__search {
+  margin-bottom: 0.625rem;
+}
+.models-list__search svg,
+.council-modal__search svg {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.models-list__search .input,
+.council-modal__search .input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding-left: 2.125rem;
+}
+.models-list__row[data-missing='true'] .row__title {
+  color: var(--text-3);
+}
+.seat[data-status='inactive'] .row__title,
+.seat[data-status='unavailable'] .row__title {
+  color: var(--text-3);
+}
+
+/* ---------- Council members: models as seats around one decision ---------- */
+.council-modal__auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 1.25rem 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rt-radius-md);
+  background: var(--bg-surface);
+}
+.council-modal__list {
+  display: grid;
+  gap: 1rem;
+}
+.council-modal__provider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+  text-transform: capitalize;
+}
+.council-modal__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+.council-modal__group .panel {
+  border-radius: var(--rt-radius-md);
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  cursor: pointer;
+  transition: background-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.seat:hover {
+  background: var(--hover);
+}
+.seat[data-checked='true'] {
+  background: var(--accent-quiet);
+}
+.seat[data-disabled='true'] {
+  cursor: default;
+}
+.seat[data-disabled='true']:not([data-checked='true']) {
+  opacity: 0.6;
+}
+.seat__check {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  cursor: inherit;
+  transition:
+    background-color var(--rt-dur-fast) var(--rt-ease-out),
+    border-color var(--rt-dur-fast) var(--rt-ease-out);
+}
+.seat__check:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.seat__check:checked::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 0.3rem;
+  height: 0.55rem;
+  border: solid var(--on-accent);
+  border-width: 0 1.75px 1.75px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.seat__check:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.seat__tier {
+  flex-shrink: 0;
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--rt-radius-sm);
+  border: 1px solid var(--border);
+  font-size: 0.6875rem;
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-2);
+}
+.seat__tier[data-tier='strong'] {
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+}
+/* A checked model's seats: «×2» and «Sentar otra vez» (each seat its angle). */
+.seat__count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  padding: 0 0.875rem 0.5rem 2.75rem;
+  background: var(--accent-quiet);
+  font-size: 0.8125rem;
+  color: var(--text-2);
+}
+
+/* ---------- 404 ---------- */
+.not-found {
+  display: grid;
+  min-height: 70dvh;
+  align-items: center;
+}
+.not-found__code {
+  margin-bottom: 0.75rem;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--accent-text);
+}
+.not-found__path {
+  margin-top: 1rem;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.not-found__path code {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--rt-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-2);
+}
+.not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
+}
+
+/* Dark grounds: the switch knob takes the ink so it reads on the inset track. */
+:root[data-theme='dark'] .check-switch:not(:checked)::after {
+  background: var(--text-1);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .check-switch:not(:checked)::after {
+    background: var(--text-1);
+  }
+}
+
+/* ---------- Floating panels (components/ui/Popover.tsx) ---------- */
+.popover--floating {
+  overscroll-behavior: contain;
+  animation: rt-fade var(--rt-dur-base) var(--rt-ease-out) both;
+}
+
+/* ---------- Skill autocomplete (/skill in the request bar) ---------- */
+.skill-ac {
+  padding: 0.25rem;
+}
+.skill-ac__title {
+  padding: 0.5rem 0.625rem 0.25rem;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-3);
+}
+.skill-ac__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--rt-radius-md);
+  color: var(--text-1);
+  cursor: pointer;
+}
+.skill-ac__option[aria-selected='true'] {
+  background: var(--accent-quiet);
+}
+.skill-ac__icon {
+  margin-top: 0.125rem;
+  color: var(--accent-text);
+}
+.skill-ac__name {
+  font-family: var(--font-mono);
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+}
+.skill-ac__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--rt-text-sm);
+  font-weight: var(--rt-weight-medium);
+  color: var(--text-1);
+}
+.skill-ac__name[data-quiet] {
+  flex: none;
+  font-size: var(--rt-text-xs);
+  font-weight: var(--rt-weight-regular, 400);
+  color: var(--text-3);
+}
+.skill-ac__mine {
+  font-size: 0.6875rem;
+  color: var(--text-3);
+}
+.skill-ac__desc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--rt-text-xs);
+  color: var(--text-3);
+}

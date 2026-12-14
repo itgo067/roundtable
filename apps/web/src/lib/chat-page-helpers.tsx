@@ -4,6 +4,7 @@
 /* ------------------------------------------------------------------ */
 
 import type { CouncilInfo, CouncilVote } from '../types/chat';
+import { voiceOf } from './voices';
 
 export const NEW_CHAT_EVENT = 'roundtable:new-chat';
 
@@ -34,12 +35,13 @@ export function buildGreeting(
   return displayName ? `${prefix}, ${displayName}` : prefix;
 }
 
-export function getCouncilProviderColor(provider: string): string {
-  if (provider === 'openai') return '#5cb08b';
-  if (provider === 'anthropic') return '#cf9a5e';
-  if (provider === 'deepseek') return '#5b91d6';
-  if (provider === 'google') return '#9079ec';
-  return '#7c6cf0';
+/** A Council member's voice: fixed per model family (lib/voices), never by seat. */
+export function getCouncilVoice(member: {
+  modelId: string;
+  provider: string;
+  displayName?: string;
+}): string {
+  return voiceOf({ id: member.modelId, name: member.displayName, provider: member.provider });
 }
 
 export function getCouncilPreviewCount(
@@ -82,6 +84,7 @@ export function mapPersistedCouncilInfo(message: {
       approachLabel: string;
       angle?: string | null;
       vote: string;
+      targetModelId?: string | null;
       proposalText?: string | null;
       sources?: unknown;
       debateText?: string | null;
@@ -121,7 +124,7 @@ export function mapPersistedCouncilInfo(message: {
       modelId: voice.modelId,
       provider: voice.provider,
       displayName: voice.displayName,
-      color: getCouncilProviderColor(voice.provider),
+      color: getCouncilVoice(voice),
     })),
     winnerModelId: message.councilTurn.winnerModelId,
     tally: {
@@ -139,6 +142,11 @@ export function mapPersistedCouncilInfo(message: {
       vote: (['pending', 'for', 'changed', 'against'].includes(voice.vote)
         ? voice.vote
         : 'pending') as CouncilVote['vote'],
+      // Older turns saved only whether the vote backed the winner («for»).
+      targetModelId:
+        voice.targetModelId ??
+        (voice.vote === 'for' ? message.councilTurn?.winnerModelId : undefined) ??
+        undefined,
       isWinner: voice.modelId === message.councilTurn?.winnerModelId,
       proposalText: voice.proposalText ?? undefined,
       sources: safeSources(voice.sources),
@@ -156,99 +164,3 @@ export function mapPersistedCouncilInfo(message: {
     status: 'done',
   };
 }
-
-/* ------------------------------------------------------------------ */
-/*  SVG icon helpers (only used by QuickActions)                       */
-/* ------------------------------------------------------------------ */
-
-function IconPencil({ className = 'w-[16px] h-[16px]' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-    </svg>
-  );
-}
-
-function IconSearch({ className = 'w-[16px] h-[16px]' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="M21 21l-4.35-4.35" />
-    </svg>
-  );
-}
-
-function IconBulb({ className = 'w-[16px] h-[16px]' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 18h6" />
-      <path d="M10 22h4" />
-      <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z" />
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Quick actions (per-task prompts for the single-model empty state)  */
-/* ------------------------------------------------------------------ */
-
-export interface QuickAction {
-  icon: React.ReactNode;
-  /** i18n key under `chat.quickActions.*` for the visible label. */
-  labelKey: 'chat.quickActions.write' | 'chat.quickActions.search' | 'chat.quickActions.ideas';
-  /** Prompt text key injected into the composer when the action is picked. */
-  prefixKey:
-    | 'chat.quickActionPrefixes.write'
-    | 'chat.quickActionPrefixes.search'
-    | 'chat.quickActionPrefixes.ideas';
-  /** Token name applied to the icon color + tinted container. */
-  iconColorToken: '--m-blue' | '--m-green' | '--m-rose';
-}
-
-export const QUICK_ACTIONS: QuickAction[] = [
-  {
-    icon: <IconPencil />,
-    labelKey: 'chat.quickActions.write',
-    prefixKey: 'chat.quickActionPrefixes.write',
-    iconColorToken: '--m-blue',
-  },
-  {
-    icon: <IconSearch />,
-    labelKey: 'chat.quickActions.search',
-    prefixKey: 'chat.quickActionPrefixes.search',
-    iconColorToken: '--m-green',
-  },
-  {
-    icon: <IconBulb />,
-    labelKey: 'chat.quickActions.ideas',
-    prefixKey: 'chat.quickActionPrefixes.ideas',
-    // Ideas uses --m-rose (NOT --m-amber — amber is overloaded: incognito,
-    // Anthropic provider, council medium-confidence, admin).
-    iconColorToken: '--m-rose',
-  },
-];

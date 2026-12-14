@@ -4,9 +4,34 @@ import { z } from 'zod';
 // boundary so malformed input is rejected with a 400 instead of crashing a
 // handler deeper in the stack.
 
+/** Language of the transactional emails (verification, reset). */
+export const EmailLocaleSchema = z.enum(['es', 'en']);
+
 export const RegisterSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  locale: EmailLocaleSchema.optional(),
+  /** Optional opaque attribution reference (e.g. the landing visit), never required. */
+  ref: z.string().max(200).optional(),
+});
+
+// «¿Olvidaste tu contraseña?»: the answer is the same whether the email exists.
+export const ForgotPasswordSchema = z.object({
+  email: z.string().email().max(320),
+  locale: EmailLocaleSchema.optional(),
+});
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().min(1).max(128),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+});
+
+export const VerifyEmailSchema = z.object({
+  token: z.string().min(1).max(128),
+});
+
+export const ResendVerificationSchema = z.object({
+  locale: EmailLocaleSchema.optional(),
 });
 
 export const LoginSchema = z.object({
@@ -16,9 +41,17 @@ export const LoginSchema = z.object({
 
 // The `credential` is the ID token (JWT) returned by Google Identity Services.
 // It is verified server-side; never trust it without verifyIdToken.
-export const GoogleAuthSchema = z.object({
-  credential: z.string().min(1, 'Missing Google credential'),
-});
+export const GoogleAuthSchema = z
+  .object({
+    /** GIS ID token (One Tap / rendered button). */
+    credential: z.string().min(1).max(4096).optional(),
+    /** Access token from the app's own «Continuar con Google» popup. */
+    accessToken: z.string().min(1).max(4096).optional(),
+    ref: z.string().max(200).optional(),
+  })
+  .refine((v) => Boolean(v.credential || v.accessToken), {
+    message: 'Missing Google credential',
+  });
 
 export const CreateConversationSchema = z.object({
   title: z.string().min(1).max(200).optional(),
@@ -51,6 +84,8 @@ export const ChatMessageSchema = z.object({
 export const ChatMessagesSchema = z.array(ChatMessageSchema).min(1);
 
 export type RegisterInput = z.infer<typeof RegisterSchema>;
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
 export type LoginInput = z.infer<typeof LoginSchema>;
 export type GoogleAuthInput = z.infer<typeof GoogleAuthSchema>;
 export type CreateConversationInput = z.infer<typeof CreateConversationSchema>;

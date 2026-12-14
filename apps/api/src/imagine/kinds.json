@@ -1,0 +1,424 @@
+{
+  "version": 1,
+  "kinds": [
+    {
+      "id": "landing",
+      "name": { "es": "Landing", "en": "Landing page" },
+      "interactive": false,
+      "detect": {
+        "es": [
+          "landing",
+          "página de aterrizaje",
+          "sitio web",
+          "página web",
+          "portafolio",
+          "página para mi",
+          "web para mi",
+          "página de presentación"
+        ],
+        "en": ["landing", "website", "web page", "homepage", "portfolio", "site for my"]
+      },
+      "brief": {
+        "es": [
+          "Héroe: la promesa en una frase y UNA llamada a la acción",
+          "Beneficios o servicios en bloques breves",
+          "Prueba social o datos de contacto",
+          "Pie con contacto y enlaces"
+        ],
+        "en": [
+          "Hero: the promise in one sentence and ONE call to action",
+          "Benefits or services in short blocks",
+          "Social proof or contact details",
+          "Footer with contact and links"
+        ]
+      },
+      "libs": [],
+      "checks": ["heading", "cta"],
+      "selftest": { "es": [], "en": [] }
+    },
+    {
+      "id": "tool",
+      "name": { "es": "Herramienta / calculadora", "en": "Tool / calculator" },
+      "interactive": true,
+      "detect": {
+        "es": [
+          "calculadora",
+          "calcular",
+          "conversor",
+          "convertidor",
+          "herramienta",
+          "generador",
+          "simulador",
+          "cotizador"
+        ],
+        "en": [
+          "calculator",
+          "calculate",
+          "converter",
+          "tool",
+          "generator",
+          "simulator",
+          "estimator"
+        ]
+      },
+      "brief": {
+        "es": [
+          "Entradas claras con unidades y valores de ejemplo",
+          "Resultado visible al instante, con formato legible",
+          "Errores de entrada explicados junto al campo",
+          "Botón para reiniciar"
+        ],
+        "en": [
+          "Clear inputs with units and example values",
+          "Result visible instantly, readably formatted",
+          "Input errors explained next to the field",
+          "A reset button"
+        ]
+      },
+      "libs": [
+        {
+          "name": "decimal.js",
+          "url": "https://esm.sh/decimal.js@10.4.3",
+          "why": { "es": "cálculos decimales exactos", "en": "exact decimal maths" }
+        }
+      ],
+      "checks": [
+        {
+          "id": "numeric-input",
+          "when": {
+            "es": [
+              "calculadora",
+              "calcular",
+              "calcula",
+              "cálculo",
+              "cálculos",
+              "conversor",
+              "convertidor",
+              "convertir",
+              "cotizador",
+              "cotización",
+              "presupuesto",
+              "precio",
+              "precios",
+              "monto",
+              "montos",
+              "importe",
+              "cantidad",
+              "cantidades",
+              "porcentaje",
+              "porcentajes",
+              "interés",
+              "préstamo",
+              "cuota",
+              "cuotas",
+              "número",
+              "números",
+              "medida",
+              "medidas",
+              "peso",
+              "edad",
+              "imc",
+              "propina",
+              "propinas",
+              "descuento",
+              "impuesto",
+              "impuestos",
+              "salario",
+              "sueldo",
+              "unidades"
+            ],
+            "en": [
+              "calculator",
+              "calculate",
+              "calculation",
+              "converter",
+              "convert",
+              "estimator",
+              "quote",
+              "budget",
+              "price",
+              "prices",
+              "amount",
+              "amounts",
+              "quantity",
+              "percentage",
+              "interest",
+              "loan",
+              "payment",
+              "number",
+              "numbers",
+              "measure",
+              "weight",
+              "age",
+              "bmi",
+              "tip",
+              "tips",
+              "discount",
+              "tax",
+              "taxes",
+              "salary",
+              "units"
+            ]
+          }
+        }
+      ],
+      "selftest": {
+        "es": [
+          "Escribir valores de ejemplo",
+          "Ver el resultado calculado",
+          "Cambiar un valor y ver que el resultado cambia"
+        ],
+        "en": [
+          "Type example values",
+          "See the computed result",
+          "Change a value and see the result change"
+        ]
+      }
+    },
+    {
+      "id": "dashboard",
+      "name": { "es": "Tablero", "en": "Dashboard" },
+      "interactive": true,
+      "detect": {
+        "es": [
+          "tablero",
+          "dashboard",
+          "panel de control",
+          "métricas",
+          "estadísticas",
+          "gráficos",
+          "indicadores",
+          "reporte"
+        ],
+        "en": ["dashboard", "metrics", "analytics", "charts", "kpi", "stats", "report"]
+      },
+      "brief": {
+        "es": [
+          "Fila de cifras clave arriba",
+          "Uno o dos gráficos con ejes y leyenda",
+          "Tabla con los datos de ejemplo",
+          "Filtro (periodo o categoría) que actualiza todo"
+        ],
+        "en": [
+          "A row of key figures on top",
+          "One or two charts with axes and legend",
+          "A table with the sample data",
+          "A filter (period or category) that updates everything"
+        ]
+      },
+      "libs": [
+        {
+          "name": "chart.js",
+          "url": "https://esm.sh/chart.js@4.4.4/auto",
+          "why": { "es": "gráficos", "en": "charts" }
+        }
+      ],
+      "checks": ["table-or-chart"],
+      "selftest": {
+        "es": [
+          "Cargar los datos de ejemplo",
+          "Ver al menos un gráfico o una tabla con datos",
+          "Aplicar un filtro y ver que los datos cambian"
+        ],
+        "en": [
+          "Load the sample data",
+          "See at least one chart or table with data",
+          "Apply a filter and see the data change"
+        ]
+      }
+    },
+    {
+      "id": "form",
+      "name": { "es": "Formulario / flujo", "en": "Form / flow" },
+      "interactive": true,
+      "detect": {
+        "es": [
+          "formulario",
+          "reservas",
+          "reservar",
+          "turnos",
+          "citas",
+          "registro",
+          "inscripción",
+          "encuesta",
+          "pedido",
+          "cotización"
+        ],
+        "en": [
+          "form",
+          "booking",
+          "book a",
+          "appointment",
+          "signup",
+          "sign-up",
+          "registration",
+          "survey",
+          "order form"
+        ]
+      },
+      "brief": {
+        "es": [
+          "Pasos cortos con progreso visible",
+          "Cada campo con etiqueta y ayuda",
+          "Validación junto al campo, al salir de él",
+          "Confirmación clara (los datos quedan en la página: sin servidor)"
+        ],
+        "en": [
+          "Short steps with visible progress",
+          "Every field with a label and help",
+          "Validation next to the field, on blur",
+          "A clear confirmation (the data stays in the page: no server)"
+        ]
+      },
+      "libs": [],
+      "checks": ["form-labels"],
+      "selftest": {
+        "es": [
+          "Completar el formulario con datos de ejemplo",
+          "Enviar y ver la confirmación",
+          "Enviar vacío y ver los errores"
+        ],
+        "en": [
+          "Fill the form with sample data",
+          "Submit and see the confirmation",
+          "Submit it empty and see the errors"
+        ]
+      }
+    },
+    {
+      "id": "game",
+      "name": { "es": "Juego (canvas)", "en": "Game (canvas)" },
+      "interactive": true,
+      "detect": {
+        "es": ["juego", "videojuego", "arcade", "puntaje", "snake", "tetris", "pong", "memoria"],
+        "en": ["game", "arcade", "high score", "snake", "tetris", "pong", "memory game"]
+      },
+      "brief": {
+        "es": [
+          "Pantalla de inicio con cómo se juega",
+          "Lienzo que se adapta al ancho, controles táctiles y de teclado",
+          "Puntaje y vidas visibles",
+          "Pantalla de fin con «Jugar de nuevo»"
+        ],
+        "en": [
+          "Start screen with how to play",
+          "A canvas that fits the width, touch and keyboard controls",
+          "Visible score and lives",
+          "Game over screen with «Play again»"
+        ]
+      },
+      "libs": [],
+      "checks": ["has-canvas"],
+      "selftest": {
+        "es": [
+          "Iniciar la partida",
+          "Simular una tecla o toque y ver que el estado cambia",
+          "Ver el puntaje en pantalla"
+        ],
+        "en": [
+          "Start the game",
+          "Simulate a key or tap and see the state change",
+          "See the score on screen"
+        ]
+      }
+    },
+    {
+      "id": "slides",
+      "name": { "es": "Presentación", "en": "Presentation" },
+      "interactive": true,
+      "detect": {
+        "es": ["presentación", "diapositivas", "slides", "pitch", "exposición"],
+        "en": ["presentation", "slides", "slide deck", "pitch deck", "deck"]
+      },
+      "brief": {
+        "es": [
+          "Una idea por diapositiva, texto grande",
+          "Navegación con flechas, toque y botones",
+          "Indicador «3 / 10»",
+          "Modo de pantalla completa opcional"
+        ],
+        "en": [
+          "One idea per slide, large text",
+          "Navigation with arrows, tap and buttons",
+          "A «3 / 10» indicator",
+          "Optional full-screen mode"
+        ]
+      },
+      "libs": [],
+      "checks": ["slides-nav"],
+      "selftest": {
+        "es": [
+          "Ver la primera diapositiva",
+          "Avanzar con la flecha derecha",
+          "Volver con la flecha izquierda"
+        ],
+        "en": [
+          "See the first slide",
+          "Go forward with the right arrow",
+          "Go back with the left arrow"
+        ]
+      }
+    },
+    {
+      "id": "quiz",
+      "name": { "es": "Cuestionario / guía de estudio", "en": "Quiz / study guide" },
+      "interactive": true,
+      "detect": {
+        "es": [
+          "cuestionario",
+          "quiz",
+          "trivia",
+          "examen",
+          "guía de estudio",
+          "repaso",
+          "preguntas y respuestas",
+          "tarjetas de estudio",
+          "flashcards",
+          "test de conocimientos",
+          "autoevaluación",
+          "para estudiar"
+        ],
+        "en": [
+          "quiz",
+          "trivia",
+          "exam",
+          "study guide",
+          "flashcards",
+          "flash cards",
+          "practice test",
+          "questions and answers",
+          "self-assessment",
+          "to study"
+        ]
+      },
+      "brief": {
+        "es": [
+          "Una pregunta por pantalla, con su progreso («3 / 10»)",
+          "Opciones grandes y fáciles de tocar",
+          "Respuesta explicada al instante: correcta o no, y por qué",
+          "Resultado final con puntaje y «Repetir»"
+        ],
+        "en": [
+          "One question per screen, with its progress («3 / 10»)",
+          "Large options that are easy to tap",
+          "Each answer explained right away: right or not, and why",
+          "A final result with the score and «Try again»"
+        ]
+      },
+      "libs": [],
+      "checks": ["answer-options"],
+      "selftest": {
+        "es": [
+          "Ver la primera pregunta con sus opciones",
+          "Elegir una opción y ver si es correcta",
+          "Llegar al resultado y ver el puntaje"
+        ],
+        "en": [
+          "See the first question with its options",
+          "Pick an option and see whether it is right",
+          "Reach the result and see the score"
+        ]
+      }
+    }
+  ]
+}

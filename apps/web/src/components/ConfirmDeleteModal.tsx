@@ -1,4 +1,6 @@
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface ConfirmDeleteModalProps {
   title: string;
@@ -15,68 +17,37 @@ export function ConfirmDeleteModal({
   onConfirm,
 }: ConfirmDeleteModalProps) {
   const { t } = useTranslation();
+  const ids = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: true, dialogRef, onClose: onCancel, canClose: !deleting });
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+      className="dialog-scrim"
       onClick={() => {
         if (!deleting) onCancel();
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('modal.delete.aria')}
+        aria-describedby={`${ids}-desc`}
+        tabIndex={-1}
+        className="dialog"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)',
-          padding: 24,
-          maxWidth: 380,
-          width: '100%',
-        }}
       >
-        <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-1)', marginBottom: 8 }}>
-          {t('modal.delete.title')}
-        </h2>
-        <p style={{ fontSize: 13.5, color: 'var(--text-3)', marginBottom: 20, lineHeight: 1.5 }}>
+        <div className="dialog__head">
+          <h2 className="dialog__title">{t('modal.delete.title')}</h2>
+        </div>
+        <p id={`${ids}-desc`} className="dialog__body">
           {t('modal.delete.body', { title })}
         </p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={deleting}
-            style={{
-              fontSize: 13,
-              fontWeight: 500,
-              padding: '8px 14px',
-              borderRadius: 'var(--r-sm)',
-              border: '1px solid var(--border)',
-              backgroundColor: 'transparent',
-              color: 'var(--text-2)',
-              cursor: deleting ? 'default' : 'pointer',
-            }}
-          >
+        <div className="dialog__foot">
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={deleting}>
             {t('modal.delete.cancel')}
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={deleting}
-            style={{
-              fontSize: 13,
-              fontWeight: 600,
-              padding: '8px 14px',
-              borderRadius: 'var(--r-sm)',
-              border: 'none',
-              backgroundColor: 'var(--m-rose)',
-              color: '#fff',
-              opacity: deleting ? 0.7 : 1,
-              cursor: deleting ? 'default' : 'pointer',
-            }}
-          >
+          <button type="button" className="btn-danger" onClick={onConfirm} disabled={deleting}>
             {deleting ? t('modal.delete.deleting') : t('modal.delete.confirm')}
           </button>
         </div>

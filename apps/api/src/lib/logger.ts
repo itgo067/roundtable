@@ -11,7 +11,7 @@ const isTest = process.env.NODE_ENV === 'test';
  * redaction is non-negotiable. Paths cover top-level and one-nested-level
  * occurrences plus the request headers that carry credentials.
  */
-const redactPaths = [
+export const redactPaths = [
   'apiKey',
   'api_key',
   'apikey',
@@ -27,6 +27,9 @@ const redactPaths = [
   'authorization',
   'req.headers.authorization',
   'req.headers.cookie',
+  // pino-http's default `res` serializer logs the response headers: the
+  // refresh-token / OAuth-state cookies travel in Set-Cookie.
+  'res.headers["set-cookie"]',
   '*.apiKey',
   '*.password',
   '*.token',
@@ -49,11 +52,15 @@ export const logger = pino({
  * inbound `x-request-id` (proxy/tracing) or mints a UUID, and echoes it back on
  * the response. Health/readiness probes are not auto-logged to cut noise.
  */
+const SAFE_REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
 export const httpLogger = pinoHttp({
   logger,
   genReqId: (req, res) => {
     const inbound = req.headers['x-request-id'];
-    const id = (Array.isArray(inbound) ? inbound[0] : inbound) ?? randomUUID();
+    const raw = Array.isArray(inbound) ? inbound[0] : inbound;
+    // Echoed and logged: accept only a short opaque id, never arbitrary text.
+    const id = raw && SAFE_REQUEST_ID.test(raw) ? raw : randomUUID();
     res.setHeader('x-request-id', id);
     return id;
   },

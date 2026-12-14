@@ -1,10 +1,10 @@
+import { verifyGoogleIdentity } from '../lib/google-identity';
 import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcrypt';
-import { OAuth2Client } from 'google-auth-library';
 import { RegisterSchema, LoginSchema, GoogleAuthSchema } from '@chat/sdk';
 import { createHash } from 'node:crypto';
 import { prisma } from '../lib/db';
-import { signToken, authMiddleware } from '../middleware/auth';
+import { signToken, authMiddleware, verifyScopedToken } from '../middleware/auth';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import {
@@ -19,12 +19,25 @@ import {
   exchangeCodeForToken,
   fetchGitHubUser,
   fetchPrimaryEmail,
+  fetchVerifiedEmails,
   generateState,
 } from '../lib/github-auth';
 import { refreshCookiePath } from '../lib/refresh-token';
+import {
+  GITHUB_LINK_COOKIE,
+  GITHUB_LINK_SCOPE,
+  LINK_ERRORS,
+  accountView,
+  sendTokenEmail,
+} from './auth-email';
+import {
+  accountBlockFresh,
+  notifySession,
+  notifySignup,
+  sendAccountBlock,
+} from '../lib/account-hooks';
 
 const router = Router();
-const googleClient = new OAuth2Client();
 
 // Precomputed bcrypt hash (cost 12) of a fixed throwaway string — NOT a secret.
 // `/login` compares against it when no user / passwordHash exists so the request
@@ -247,6 +260,7 @@ function oauthCallbackHtml(payload: {
   token?: string;
   error?: string;
   created?: boolean;
+  linked?: boolean;
 }): string {
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><meta charset="utf-8"><title>Sign-in</title></head><body><script>
@@ -260,9 +274,46 @@ function oauthCallbackHtml(payload: {
   </script></body></html>`;
 }
 
+/**
+ * Whether an OAuth sign-in may attach itself to the existing account with the
+ * same email. A password account whose email was never proven may have been
+ * created by someone else in advance («account pre-hijacking»): linking it
+ * would hand the real owner's sign-in to whoever knows that password. Such
+ * accounts sign in with their password (and can link Google/GitHub from
+ * Settings while signed in); accounts already proven (verification link,
+ * Google, GitHub) or with no password at all link as before.
+ */
+export function mayLinkByEmail(user: {
+  passwordHash?: string | null;
+  googleId?: string | null;
+  githubId?: string | null;
+  emailVerifiedAt?: Date | null;
+}): boolean {
+  return (
+    !user.passwordHash ||
+    Boolean(user.googleId) ||
+    Boolean(user.githubId) ||
+    Boolean(user.emailVerifiedAt)
+  );
+}
+
+/** Same address, ignoring case (OAuth providers may change the case). */
+function sameEmail(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** Shown when an OAuth sign-in finds an unproven password account (mayLinkByEmail). */
+export const LINK_REFUSED_ERROR =
+  'Ya existe una cuenta con este correo. Inicia sesión con tu correo y contraseña.';
+
 router.post('/register', validateBody(RegisterSchema), async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, locale, ref } = req.body as {
+      email: string;
+      password: string;
+      locale?: string;
+      ref?: string;
+    };
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -277,6 +328,11 @@ router.post('/register', validateBody(RegisterSchema), async (req, res) => {
 
     const token = signToken(user.id, user.email);
     await issueRefreshCookie(res, user.id, req);
+    // Verification link (docs/email.md). Off without an email provider; never
+    // blocks or fails the sign-up.
+    void sendTokenEmail(user, 'verify', locale, req.log);
+    notifySignup(user.id, req, ref);
+    notifySession(user.id, req, 'register');
     res.status(201).json({ token, user: { id: user.id, email: user.email }, created: true });
   } catch (err) {
     req.log.error({ err }, 'registration failed');
@@ -297,9 +353,15 @@ router.post('/login', validateBody(LoginSchema), async (req, res) => {
       res.status(401).json({ error: 'Invalid credentials' });
       return;
     }
+    const block = await accountBlockFresh(user.id, req);
+    if (block) {
+      sendAccountBlock(res, block);
+      return;
+    }
 
     const token = signToken(user.id, user.email);
     await issueRefreshCookie(res, user.id, req);
+    notifySession(user.id, req, 'password');
     res.json({ token, user: { id: user.id, email: user.email }, created: false });
   } catch (err) {
     req.log.error({ err }, 'login failed');
@@ -481,13 +543,8 @@ router.post('/google', validateBody(GoogleAuthSchema), async (req, res) => {
       return;
     }
 
-    const { credential } = req.body;
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: clientId,
-    });
-    const payload = ticket.getPayload();
-    if (!payload?.email || payload.email_verified !== true) {
+    const payload = await verifyGoogleIdentity(req.body, clientId);
+    if (!payload) {
       res.status(401).json({ error: 'Google account email not verified' });
       return;
     }
@@ -497,21 +554,45 @@ router.post('/google', validateBody(GoogleAuthSchema), async (req, res) => {
     // Prefer matching by googleId; otherwise link to an existing email account.
     let created = false;
     let user = await prisma.user.findUnique({ where: { googleId } });
+    if (user && !user.emailVerifiedAt && sameEmail(user.email, email)) {
+      // Google verified this same address: the account's email is proven.
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: new Date() },
+      });
+    }
     if (!user) {
       const byEmail = await prisma.user.findUnique({ where: { email } });
+      if (byEmail && !mayLinkByEmail(byEmail)) {
+        res.status(409).json({ error: LINK_REFUSED_ERROR, code: 'link_requires_password' });
+        return;
+      }
       if (byEmail) {
         user = await prisma.user.update({
           where: { id: byEmail.id },
-          data: { googleId, name: byEmail.name ?? name },
+          data: {
+            googleId,
+            name: byEmail.name ?? name,
+            emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(),
+          },
         });
       } else {
-        user = await prisma.user.create({ data: { email, googleId, name } });
+        user = await prisma.user.create({
+          data: { email, googleId, name, emailVerifiedAt: new Date() },
+        });
         created = true;
       }
     }
 
+    const block = await accountBlockFresh(user.id, req);
+    if (block) {
+      sendAccountBlock(res, block);
+      return;
+    }
+    if (created) notifySignup(user.id, req, (req.body as { ref?: unknown }).ref);
     const token = signToken(user.id, user.email);
     await issueRefreshCookie(res, user.id, req);
+    notifySession(user.id, req, 'google');
     res.json({ token, user: { id: user.id, email: user.email, name: user.name }, created });
   } catch (err) {
     req.log.error({ err }, 'google authentication failed');
@@ -544,6 +625,12 @@ router.post('/refresh', async (req, res) => {
       res.status(401).json({ error: 'Invalid refresh token' });
       return;
     }
+    const block = await accountBlockFresh(user.id, req);
+    if (block) {
+      clearRefreshCookie(res);
+      sendAccountBlock(res, block);
+      return;
+    }
 
     // Rotation: revoke the consumed token, then mint a new pair.
     // Also update lastSeenAt on the old session so it reflects activity.
@@ -552,6 +639,7 @@ router.post('/refresh', async (req, res) => {
       data: { revokedAt: new Date(), lastSeenAt: new Date() },
     });
     await issueRefreshCookie(res, user.id, req);
+    notifySession(user.id, req, 'refresh');
 
     const token = signToken(user.id, user.email);
     res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
@@ -608,6 +696,10 @@ router.get('/github', (req: Request, res: Response) => {
 
   const state = generateState();
   setGitHubStateCookie(res, state);
+  // `?link=1` comes from Settings («Vincular GitHub», after POST
+  // /auth/link/github/start set the link cookie). A plain sign-in drops any
+  // stale link cookie so it can never turn a sign-in into a link.
+  if (req.query.link !== '1') res.clearCookie(GITHUB_LINK_COOKIE, { path: refreshCookiePath() });
   res.redirect(buildAuthorizeUrl(state, callbackUrl, clientId));
 });
 
@@ -662,6 +754,25 @@ router.get('/github/callback', async (req: Request, res: Response) => {
     const ghUser = await fetchGitHubUser(accessToken);
     const githubId = String(ghUser.id);
 
+    // Link mode: a signed-in user is adding GitHub from Settings.
+    const linkCookie = req.cookies?.[GITHUB_LINK_COOKIE];
+    if (linkCookie) {
+      res.clearCookie(GITHUB_LINK_COOKIE, { path: refreshCookiePath() });
+      const linkUserId = verifyScopedToken(linkCookie, GITHUB_LINK_SCOPE);
+      if (linkUserId) {
+        const result = await linkGitHub(linkUserId, githubId, accessToken);
+        res
+          .status(result.ok ? 200 : 409)
+          .type('html')
+          .send(
+            result.ok
+              ? oauthCallbackHtml({ type: 'oauth-success', token: result.token, linked: true })
+              : oauthCallbackHtml({ type: 'oauth-error', error: result.code })
+          );
+        return;
+      }
+    }
+
     // GitHub may return `email: null` for users who keep their email private.
     // Fall back to the /user/emails endpoint and pick the primary verified one.
     let email = ghUser.email;
@@ -682,23 +793,50 @@ router.get('/github/callback', async (req: Request, res: Response) => {
     // email (link to existing password account), else create.
     let ghCreated = false;
     let user = await prisma.user.findUnique({ where: { githubId } });
+    if (user && !user.emailVerifiedAt && sameEmail(user.email, email)) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: new Date() },
+      });
+    }
     if (!user) {
       const byEmail = await prisma.user.findUnique({ where: { email } });
+      if (byEmail && !mayLinkByEmail(byEmail)) {
+        res
+          .status(409)
+          .type('html')
+          .send(oauthCallbackHtml({ type: 'oauth-error', error: LINK_REFUSED_ERROR }));
+        return;
+      }
       if (byEmail) {
         user = await prisma.user.update({
           where: { id: byEmail.id },
-          data: { githubId, name: byEmail.name ?? ghUser.name ?? ghUser.login },
+          data: {
+            githubId,
+            name: byEmail.name ?? ghUser.name ?? ghUser.login,
+            emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(),
+          },
         });
       } else {
         user = await prisma.user.create({
-          data: { email, githubId, name: ghUser.name ?? ghUser.login },
+          data: { email, githubId, name: ghUser.name ?? ghUser.login, emailVerifiedAt: new Date() },
         });
         ghCreated = true;
       }
     }
 
+    const block = await accountBlockFresh(user.id, req);
+    if (block) {
+      res
+        .status(403)
+        .type('html')
+        .send(oauthCallbackHtml({ type: 'oauth-error', error: block.message }));
+      return;
+    }
+    if (ghCreated) notifySignup(user.id, req);
     const token = signToken(user.id, user.email);
     await issueRefreshCookie(res, user.id, req);
+    notifySession(user.id, req, 'github');
     res
       .status(200)
       .type('html')
@@ -717,6 +855,37 @@ router.get('/github/callback', async (req: Request, res: Response) => {
       .send(oauthCallbackHtml({ type: 'oauth-error', error: 'GitHub authentication failed' }));
   }
 });
+
+/**
+ * Links GitHub to an already signed-in user (audit H1 stays safe: the user
+ * proved who they are by being signed in). GitHub must have verified the
+ * account's own email; the link then also proves it. Returns a fresh access
+ * token for the same user (no new session) so the popup flow stays the same.
+ */
+async function linkGitHub(
+  userId: string,
+  githubId: string,
+  accessToken: string
+): Promise<{ ok: true; token: string } | { ok: false; code: string }> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return { ok: false, code: LINK_ERRORS.failed };
+  if (user.githubId && user.githubId !== githubId) {
+    return { ok: false, code: LINK_ERRORS.alreadyLinked };
+  }
+  const owner = await prisma.user.findUnique({ where: { githubId } });
+  if (owner && owner.id !== user.id) return { ok: false, code: LINK_ERRORS.identityInUse };
+  const verified = await fetchVerifiedEmails(accessToken);
+  if (!verified.includes(user.email.toLowerCase())) {
+    return { ok: false, code: LINK_ERRORS.emailMismatch };
+  }
+  if (user.githubId !== githubId || !user.emailVerifiedAt) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { githubId, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+    });
+  }
+  return { ok: true, token: signToken(user.id, user.email) };
+}
 
 router.get('/sessions', authMiddleware, async (req: AuthenticatedRequest, res) => {
   try {
@@ -797,6 +966,7 @@ router.patch('/profile', authMiddleware, async (req: AuthenticatedRequest, res) 
       country: user.country,
       timezone: user.timezone,
       language: user.language,
+      ...accountView(user),
     });
   } catch (err) {
     req.log.error({ err }, 'profile update failed');
@@ -816,13 +986,21 @@ router.get('/profile', authMiddleware, async (req: AuthenticatedRequest, res) =>
         country: true,
         timezone: true,
         language: true,
+        passwordHash: true,
+        googleId: true,
+        githubId: true,
+        emailVerifiedAt: true,
       },
     });
     if (!user) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    res.json(user);
+    const { passwordHash, googleId, githubId, emailVerifiedAt, ...profile } = user;
+    res.json({
+      ...profile,
+      ...accountView({ passwordHash, googleId, githubId, emailVerifiedAt }),
+    });
   } catch (err) {
     req.log.error({ err }, 'profile fetch failed');
     res.status(500).json({ error: 'Failed to fetch profile' });

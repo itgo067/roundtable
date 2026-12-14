@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Message, ModelCapability } from '@chat/sdk';
 import {
   MAX_MIXIN_MODELS,
+  MAX_MEMBER_ANSWER_CHARS,
   buildMixinSynthesisPrompt,
+  mixinMember,
   selectMixinModels,
+  seatedMixinModels,
   stripImagesForTextOnly,
 } from './mixin';
 
@@ -89,7 +92,7 @@ describe('stripImagesForTextOnly', () => {
 
   it('uses the singular for a single image', () => {
     const result = stripImagesForTextOnly(withImage(), 1);
-    expect(result[1].content).toMatch(/1 imagen que vos no/i);
+    expect(result[1].content).toMatch(/1 imagen que tú no/i);
   });
 
   it('leaves messages without attachments alone', () => {
@@ -101,7 +104,7 @@ describe('stripImagesForTextOnly', () => {
     const messages: Message[] = [
       {
         role: 'user',
-        content: 'mirá esto',
+        content: 'mira esto',
         attachments: [
           {
             type: 'image',
@@ -125,5 +128,61 @@ describe('buildMixinSynthesisPrompt', () => {
 
     expect(prompt).toContain('No menciones modelos, fuentes internas ni el proceso de síntesis.');
     expect(prompt).toContain('Fuente interna (openai/gpt):\nPrimera respuesta');
+  });
+});
+
+describe('mixinMember (the rows of the Mixing frame)', () => {
+  it('keeps each model own answer, trimmed and capped, with its catalogue name', () => {
+    const m = model({
+      modelId: 'claude-haiku-5-5',
+      provider: 'anthropic',
+      name: 'Claude Haiku 5.5',
+    });
+    expect(mixinMember(m, '  Tu barrio, horneado cada mañana. ')).toEqual({
+      modelId: 'claude-haiku-5-5',
+      provider: 'anthropic',
+      name: 'Claude Haiku 5.5',
+      answer: 'Tu barrio, horneado cada mañana.',
+    });
+    expect(mixinMember(m, 'x'.repeat(MAX_MEMBER_ANSWER_CHARS + 50)).answer).toHaveLength(
+      MAX_MEMBER_ANSWER_CHARS
+    );
+  });
+
+  it('a model that failed or said nothing is marked failed (no name when unknown)', () => {
+    expect(mixinMember(model({ modelId: 'x' }), null)).toEqual({
+      modelId: 'x',
+      provider: 'openai',
+      failed: true,
+    });
+    expect(mixinMember(model({ modelId: 'x' }), '   ').failed).toBe(true);
+  });
+});
+
+describe('seated Mixin models', () => {
+  const pool = [
+    model({ provider: 'openai', modelId: 'gpt-5', features: ['a', 'b'] }),
+    model({ provider: 'anthropic', modelId: 'claude', features: ['a'] }),
+    model({ provider: 'google', modelId: 'gemini' }),
+  ];
+
+  it('keeps only the seated models, in the seated order', () => {
+    const out = selectMixinModels(pool, ['google:gemini', 'anthropic:claude']);
+    expect(out.map((m) => m.modelId)).toEqual(['gemini', 'claude']);
+  });
+
+  it('ignores seats that are no longer eligible and falls back when none is', () => {
+    expect(selectMixinModels(pool, ['openai:gone', 'google:gemini']).map((m) => m.modelId)).toEqual(
+      ['gemini']
+    );
+    expect(selectMixinModels(pool, ['openai:gone'])).toHaveLength(3);
+  });
+
+  it('reads preferences.mixinModelIds defensively', () => {
+    expect(seatedMixinModels({ mixinModelIds: ['openai:gpt-5', 3, 'bad'] })).toEqual([
+      'openai:gpt-5',
+    ]);
+    expect(seatedMixinModels({ mixinModelIds: 'openai:gpt-5' })).toBeNull();
+    expect(seatedMixinModels({})).toBeNull();
   });
 });

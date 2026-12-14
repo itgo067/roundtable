@@ -1,8 +1,17 @@
+# Log rotation for every service (privacy policy §7: technical logs rotate;
+# the oldest are discarded). json-file keeps at most 5 files of 20 MB each.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '20m'
+    max-file: '5'
+
 services:
   # --------------------------------------------------------------------------
   # PostgreSQL — primary data store
   # --------------------------------------------------------------------------
   postgres:
+    logging: *default-logging
     image: postgres:16-alpine
     container_name: roundtable-postgres
     restart: unless-stopped
@@ -29,11 +38,14 @@ services:
   # API — Node.js backend
   # --------------------------------------------------------------------------
   api:
+    logging: *default-logging
     build:
       context: .
       dockerfile: docker/Dockerfile.api
     container_name: roundtable-api
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,7 +76,34 @@ services:
       # Public cookie path for auth routes. MUST be /api/auth when the API is
       # served behind the web container's /api proxy; default /auth only works
       # for direct API access in local dev.
-      REFRESH_COOKIE_PATH: ${REFRESH_COOKIE_PATH:-/auth}
+      REFRESH_COOKIE_PATH: ${REFRESH_COOKIE_PATH:-/api/auth}
+      # Redis for the assistant worker (reminders + daily briefing). The API
+      # itself does not connect to Redis; it only reads this to tell users
+      # whether reminder delivery is configured. Unset it (REDIS_URL=) to run
+      # without the worker: reminders are saved but never delivered.
+      REDIS_URL: ${REDIS_URL-redis://redis:6379}
+      # Document services (docs/deliverables.md). Internal network only. Set a
+      # variable to empty in .env to run without that service: PDF falls back to
+      # pdfkit, and the formats that need it are reported as unavailable.
+      GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
+      CONVERTER_URL: ${CONVERTER_URL-http://converter:3000}
+      LATEX_URL: ${LATEX_URL-http://latex:3000}
+      # Browser agent (docs/browser-agent.md). Off unless BROWSER_AGENT_ENABLED
+      # is true AND the `browser` profile is running. The shared secret comes
+      # from .env (BROWSER_SERVICE_TOKEN, 32+ chars); never commit it.
+      BROWSER_AGENT_ENABLED: ${BROWSER_AGENT_ENABLED:-false}
+      BROWSER_SERVICE_URL: ${BROWSER_SERVICE_URL-http://browser:3000}
+      # Cloud computer (docs/computer.md). Off unless COMPUTER_SERVICE_URL is
+      # set AND the `computer` profile (or a worker box) is running. The shared
+      # secret comes from .env (COMPUTER_SERVICE_TOKEN, 32+ chars).
+      COMPUTER_SERVICE_URL: ${COMPUTER_SERVICE_URL-}
+      # Self-host: on whenever COMPUTER_SERVICE_URL is set; "false" turns it off.
+      COMPUTER_POOL_ENABLED: ${COMPUTER_POOL_ENABLED-}
+    networks:
+      - default
+      - docs
+      - browser
+      - computer
     ports:
       # Bound to 127.0.0.1 ONLY. In production the web nginx proxies /api to
       # api:4000 over the compose network, so the API never needs a public host
@@ -86,9 +125,238 @@ services:
       start_period: 25s
 
   # --------------------------------------------------------------------------
+  # Redis — BullMQ backend for the assistant worker (docs/worker.md)
+  # Bound to 127.0.0.1 only (host port 6380 to avoid clashing with a host
+  # Redis). Append-only persistence on a named volume; holds only job
+  # scheduling state (Postgres stays the source of truth).
+  # --------------------------------------------------------------------------
+  redis:
+    logging: *default-logging
+    image: redis:7-alpine
+    container_name: roundtable-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis_data:/data
+    ports:
+      # Host port for debugging only (the API and worker use the compose network).
+      # REDIS_HOST_PORT: pick a free one on a shared server (production: 6381).
+      - '127.0.0.1:${REDIS_HOST_PORT:-6380}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --------------------------------------------------------------------------
+  # Worker — same image as the API, worker entrypoint (docker/entrypoint.sh
+  # worker). Delivers due reminders as in-app notifications and generates the
+  # opt-in daily briefing with each user's own provider key. No ports.
+  # --------------------------------------------------------------------------
+  worker:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: roundtable-worker
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ['worker']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # The API container applies the migrations; start after it is healthy.
+      api:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-chatia}?schema=public
+      REDIS_URL: ${REDIS_URL-redis://redis:6379}
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+
+  # --------------------------------------------------------------------------
+  # Document services (docs/deliverables.md). All three sit ONLY on the internal
+  # `docs` network: no host port, no internet egress (the API embeds images
+  # itself before sending HTML, so they never need to fetch anything).
+  #
+  # Gotenberg (MIT): HTML -> PDF with Chromium (polished PDFs), PDF merge,
+  # office -> PDF with LibreOffice (deck PDF export), PNG screenshots (charts).
+  # --------------------------------------------------------------------------
+  gotenberg:
+    logging: *default-logging
+    image: gotenberg/gotenberg:8.40.0
+    container_name: roundtable-gotenberg
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --api-disable-download-from=true
+      - --webhook-disable=true
+      - --chromium-disable-javascript=true
+      - --chromium-deny-public-ips=true
+      - --log-level=warn
+    mem_limit: 1g
+    networks:
+      - docs
+    healthcheck:
+      test: ['CMD', 'curl', '--silent', '--fail', 'http://localhost:3000/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Converter: headless LibreOffice behind a stdlib HTTP wrapper
+  # (docker/converter). docx -> doc/odt/rtf, xlsx -> xls/ods, pptx -> ppt/odp,
+  # and legacy uploads -> modern formats for reading. Macros disabled.
+  converter:
+    logging: *default-logging
+    build:
+      context: docker/converter
+    image: roundtable-converter:1
+    container_name: roundtable-converter
+    restart: unless-stopped
+    mem_limit: 1g
+    # CPU / process caps: a runaway document (e.g. a TeX loop) cannot starve
+    # the host; the wrapper also kills the whole process group on timeout.
+    cpus: 1
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - docs
+
+  # LaTeX: TeX Live + latexmk behind a stdlib HTTP wrapper (docker/latex).
+  # Shell escape disabled, paranoid file access, hard timeout.
+  latex:
+    logging: *default-logging
+    build:
+      context: docker/latex
+    image: roundtable-latex:1
+    container_name: roundtable-latex
+    restart: unless-stopped
+    mem_limit: 1g
+    # CPU / process caps: a runaway document (e.g. a TeX loop) cannot starve
+    # the host; the wrapper also kills the whole process group on timeout.
+    cpus: 1
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - docs
+
+  # --------------------------------------------------------------------------
+  # Browser — headless Chromium for the agent's `browse` tool
+  # (docs/browser-agent.md). Opt-in: only starts with `--profile browser`, and
+  # meant for development / a single box. PRODUCTION runs it on a SEPARATE
+  # worker box (docker/browser/compose.worker.yml), never next to postgres.
+  # Sits ONLY on the `browser` network (shared with the API, nothing else), no
+  # host port. It may reach the public internet but every connection leaves
+  # through a per-session egress proxy that refuses private, loopback,
+  # link-local, metadata and compose-network addresses after DNS. One
+  # Chromium per session (BROWSER_MAX_SESSIONS=1 → this container's limits
+  # are the session's); scale with `--scale browser=N` + the URL list in
+  # BROWSER_SERVICE_URL. gVisor: BROWSER_RUNTIME=runsc when installed.
+  # --------------------------------------------------------------------------
+  browser:
+    logging: *default-logging
+    profiles: ['browser']
+    build:
+      context: docker/browser
+    image: roundtable-browser:1
+    restart: unless-stopped
+    runtime: ${BROWSER_RUNTIME:-runc}
+    environment:
+      BROWSER_SERVICE_TOKEN: ${BROWSER_SERVICE_TOKEN:-}
+      BROWSER_MAX_SESSIONS: ${BROWSER_MAX_SESSIONS:-1}
+      BROWSER_SESSION_IDLE_MS: ${BROWSER_SESSION_IDLE_MS:-120000}
+      # Technical TTL of one session (6 h): keep >= the API's BROWSER_RUN_CEILING_HOURS.
+      BROWSER_SESSION_MAX_MS: ${BROWSER_SESSION_MAX_MS:-21600000}
+      BROWSER_ACTION_TIMEOUT_MS: ${BROWSER_ACTION_TIMEOUT_MS:-20000}
+      BROWSER_SESSION_MAX_MB: ${BROWSER_SESSION_MAX_MB:-200}
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+      - /home/pwuser:size=64m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    # Docker's default seccomp profile stays on (never `seccomp=unconfined`).
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - browser
+
+  # --------------------------------------------------------------------------
+  # Computer — per-user «computadoras en la nube» (docs/computer.md). Opt-in:
+  # only with `--profile computer`, for development / a single box.
+  # PRODUCTION runs it on a SEPARATE worker box
+  # (docker/computer/compose.worker.yml), never next to postgres.
+  # A small daemon that creates the computers through the Docker socket
+  # (mounted ONLY here). Each computer gets its own internal /28 network with
+  # no route out; its only exit is a per-user egress proxy run by this
+  # service with the browser's net-guard rules. Shares only the `computer`
+  # network with the API; no host port. gVisor: COMPUTER_RUNTIME=runsc.
+  # On Linux set DOCKER_SOCKET_GID to the socket's group (stat -c %g).
+  # --------------------------------------------------------------------------
+  computer:
+    logging: *default-logging
+    profiles: ['computer']
+    build:
+      context: docker
+      dockerfile: computer/Dockerfile
+    image: roundtable-computer:1
+    restart: unless-stopped
+    environment:
+      COMPUTER_SERVICE_TOKEN: ${COMPUTER_SERVICE_TOKEN:-}
+      COMPUTER_IMAGE: roundtable-computer-box:1
+      COMPUTER_RUNTIME: ${COMPUTER_RUNTIME:-runc}
+      COMPUTER_SUBNET_POOL: ${COMPUTER_SUBNET_POOL:-10.213.0.0/16}
+      COMPUTER_MAX_RUNNING: ${COMPUTER_MAX_RUNNING:-5}
+      COMPUTER_IDLE_MINUTES: ${COMPUTER_IDLE_MINUTES:-15}
+      COMPUTER_DISK_QUOTA: ${COMPUTER_DISK_QUOTA:-soft}
+      # Largest computer the service accepts (empty = this host's resources).
+      COMPUTER_MAX_VCPU: ${COMPUTER_MAX_VCPU:-}
+      COMPUTER_MAX_RAM_GB: ${COMPUTER_MAX_RAM_GB:-}
+      COMPUTER_MAX_DISK_GB: ${COMPUTER_MAX_DISK_GB:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - '${DOCKER_SOCKET_GID:-0}'
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - computer
+
+  # Builds the computers' image (docker/computer/box) and exits.
+  computer-box:
+    profiles: ['computer']
+    build:
+      context: docker/computer/box
+    image: roundtable-computer-box:1
+    restart: 'no'
+    command: ['true']
+    network_mode: none
+
+  # --------------------------------------------------------------------------
   # Web — nginx serving the React SPA
   # --------------------------------------------------------------------------
   web:
+    logging: *default-logging
     build:
       context: .
       dockerfile: docker/Dockerfile.web
@@ -99,6 +367,9 @@ services:
         VITE_GITHUB_ENABLED: ${VITE_GITHUB_ENABLED:-true}
         # Codex/ChatGPT Plus OAuth — opt-out for hosted (set false in .env).
         VITE_CODEX_ENABLED: ${VITE_CODEX_ENABLED:-true}
+        VITE_IMAGINE_ENABLED: ${VITE_IMAGINE_ENABLED:-false}
+        # Legal pages linked from the app (empty value hides the links).
+        VITE_LEGAL_BASE_URL: ${VITE_LEGAL_BASE_URL-https://r8e.org}
     container_name: roundtable-web
     restart: unless-stopped
     depends_on:
@@ -116,6 +387,7 @@ services:
   # Adds zero cost (no API key, no signup) and zero vendor lock-in.
   # --------------------------------------------------------------------------
   searxng:
+    logging: *default-logging
     image: searxng/searxng:latest
     container_name: roundtable-searxng
     restart: unless-stopped
@@ -142,8 +414,25 @@ services:
       start_period: 15s
 
 # ----------------------------------------------------------------------------
+# Networks. `docs` is internal: the document services can talk to the API and
+# nothing else (no internet, no host ports). `browser`: see below.
+# ----------------------------------------------------------------------------
+networks:
+  docs:
+    internal: true
+  # `browser` (API + browser service only). Not internal: the cloud browser
+  # needs the public internet; its egress proxy blocks every private range,
+  # so it cannot reach the API, postgres, redis or the host.
+  browser:
+  # `computer` (API + computer service only). Not internal: the per-user
+  # egress proxies run inside the service and need the public internet; the
+  # computers themselves sit on internal networks of their own.
+  computer:
+
+# ----------------------------------------------------------------------------
 # Named volumes for persistent data
 # ----------------------------------------------------------------------------
 volumes:
   postgres_data:
   searxng_data:
+  redis_data:

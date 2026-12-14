@@ -5,11 +5,18 @@ import { storage } from './lib/storage';
 import { apiGet, apiPost } from './lib/api-client';
 import Layout from './components/Layout';
 import ChatPage from './pages/ChatPage';
+import NotFoundPage from './pages/NotFoundPage';
+import { OfflineNotice } from './components/shell/OfflineNotice';
+import { AdminPage } from './lib/optional-admin';
 
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const AdminPage = lazy(() => import('./pages/AdminPage'));
+const TasksPage = lazy(() => import('./pages/TasksPage'));
+const MesasPage = lazy(() => import('./pages/MesasPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 
 function LoadingScreen() {
   const { t } = useTranslation();
@@ -160,28 +167,21 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 function RouteFallback() {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'var(--text-4)',
-        fontSize: 13,
-      }}
-    >
-      {t('shell.loading')}
+    <div role="status" aria-live="polite" className="route-fallback">
+      <span className="rt-spinner" aria-hidden="true" />
+      <span className="sr-only">{t('shell.loading')}</span>
     </div>
   );
 }
 
 function App() {
   return (
-    <Routes>
-      <Route path="/lazycat-signin" element={<LazycatSignIn />} />
-      <Route path="/lazycat-callback" element={<LazycatCallback />} />
+    <>
+      {/* «Estás sin conexión», on every screen while the network is down. */}
+      <OfflineNotice />
+      <Routes>
+        <Route path="/lazycat-signin" element={<LazycatSignIn />} />
+        <Route path="/lazycat-callback" element={<LazycatCallback />} />
       {/* Public auth routes — rendered without the chat layout. A logged-in
           user is redirected to the app instead of seeing the auth forms.
           The auth pages are lazy-loaded so the Google SDK only downloads
@@ -211,6 +211,40 @@ function App() {
         }
       />
 
+      <Route
+        path="/forgot-password"
+        element={
+          <RedirectIfAuth>
+            <AuthShell>
+              <Suspense fallback={<RouteFallback />}>
+                <ForgotPasswordPage />
+              </Suspense>
+            </AuthShell>
+          </RedirectIfAuth>
+        }
+      />
+      {/* Pages behind emailed links (docs/email.md): open signed in or out. */}
+      <Route
+        path="/reset-password"
+        element={
+          <AuthShell>
+            <Suspense fallback={<RouteFallback />}>
+              <ResetPasswordPage />
+            </Suspense>
+          </AuthShell>
+        }
+      />
+      <Route
+        path="/verify-email"
+        element={
+          <AuthShell>
+            <Suspense fallback={<RouteFallback />}>
+              <VerifyEmailPage />
+            </Suspense>
+          </AuthShell>
+        }
+      />
+
       {/* Authenticated app — Settings (and its Usage tab with recharts) is
           lazy-loaded so the dashboard's ~200KB of charting code doesn't
           ship with the initial chat bundle. */}
@@ -236,16 +270,41 @@ function App() {
             }
           />
           <Route
-            path="admin"
+            path="mesas"
             element={
               <Suspense fallback={<RouteFallback />}>
-                <AdminPage />
+                <MesasPage />
               </Suspense>
             }
           />
+          <Route
+            path="tasks"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <TasksPage />
+              </Suspense>
+            }
+          />
+          {AdminPage && (
+            <Route
+              path="admin/*"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <AdminPage />
+                </Suspense>
+              }
+            />
+          )}
+          {/* Signed-in unknown URL: a real 404 inside the shell, with a way home. */}
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
-    </Routes>
+
+      {/* Fallback for anything the guarded tree did not match: home (which in
+          turn redirects to /login when signed out). */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }
 

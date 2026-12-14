@@ -1,18 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none" role="img" aria-label="Roundtable">
-  <title>Roundtable — symbol (mono indigo, works on light or dark)</title>
-  <g stroke="rgba(111,123,242,0.45)" stroke-width="2.4">
-    <line x1="60" y1="24" x2="60" y2="60"></line>
-    <line x1="94.2" y1="48.9" x2="60" y2="60"></line>
-    <line x1="81.2" y1="89.1" x2="60" y2="60"></line>
-    <line x1="38.8" y1="89.1" x2="60" y2="60"></line>
-    <line x1="25.8" y1="48.9" x2="60" y2="60"></line>
-  </g>
-  <g fill="#6f7bf2">
-    <circle cx="60" cy="24" r="6.6"></circle>
-    <circle cx="94.2" cy="48.9" r="6.6"></circle>
-    <circle cx="81.2" cy="89.1" r="6.6"></circle>
-    <circle cx="38.8" cy="89.1" r="6.6"></circle>
-    <circle cx="25.8" cy="48.9" r="6.6"></circle>
-    <circle cx="60" cy="60" r="13.5"></circle>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t"><title id="t">Roundtable</title>
+  <!-- Roundtable mark: a round table seen from above, crossed by a ribbon.
+       The ring is knocked out 1.5 units around the ribbon so the ribbon lies on top. -->
+  <defs>
+    <mask id="rt-k" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+      <rect width="32" height="32" fill="#fff"/>
+      <path d="M18 1.5h4.5v29l-2.25-2.25L18 30.5z" fill="#000" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <circle cx="15.5" cy="16" r="10.5" fill="none" stroke="#141413" stroke-width="3.25" mask="url(#rt-k)"/>
+  <path d="M18 1.5h4.5v29l-2.25-2.25L18 30.5z" fill="#141413"/>
 </svg>

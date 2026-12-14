@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Message } from '@chat/sdk';
-import { convertMessages, throwIfErrorPart } from './utils';
+import { convertMessages, splitInstructions, throwIfErrorPart } from './utils';
 
 describe('throwIfErrorPart', () => {
   it('does nothing for a non-error part', () => {
@@ -67,7 +67,7 @@ const pdfNoText: Message['attachments'] = [
   },
 ];
 
-type ContentPart = { type: string; mimeType?: string; data?: unknown; text?: string };
+type ContentPart = { type: string; mediaType?: string; data?: unknown; text?: string };
 
 /** Normalizes AI SDK content (which can be a string OR an array of parts) to
  *  an array of parts. The pre-change implementation returned a string when
@@ -89,7 +89,7 @@ describe('convertMessages — PDF routing', () => {
     const parts = asParts(out[0].content);
     const filePart = parts.find((p) => p.type === 'file');
     expect(filePart).toBeDefined();
-    expect(filePart?.mimeType).toBe('application/pdf');
+    expect(filePart?.mediaType).toBe('application/pdf');
     // The base64 prefix must be stripped — the AI SDK wants the raw base64 string.
     expect(typeof filePart?.data).toBe('string');
     // The user text is the only text part (no PDF placeholder when routing native).
@@ -125,8 +125,8 @@ describe('convertMessages — PDF routing', () => {
     const out = convertMessages(messages, { targetModalities: ['text', 'image', 'pdf'] });
 
     const parts = asParts(out[0].content);
-    expect(parts.find((p) => p.type === 'image' && p.mimeType === 'image/jpeg')).toBeDefined();
-    expect(parts.find((p) => p.type === 'file' && p.mimeType === 'application/pdf')).toBeDefined();
+    expect(parts.find((p) => p.type === 'file' && p.mediaType === 'image/jpeg')).toBeDefined();
+    expect(parts.find((p) => p.type === 'file' && p.mediaType === 'application/pdf')).toBeDefined();
     // No PDF text placeholder — the file part is enough.
     const joinedText = parts.map((p) => p.text ?? '').join('');
     expect(joinedText).not.toContain('informe.pdf');
@@ -155,5 +155,26 @@ describe('convertMessages — PDF routing', () => {
     // The legacy text placeholder was used.
     const joinedText = parts.map((p) => p.text ?? '').join('');
     expect(joinedText).toContain('[File: informe.pdf (application/pdf)]');
+  });
+});
+
+describe('splitInstructions', () => {
+  it('hoists every system message into ordered instructions', () => {
+    const out = splitInstructions(
+      convertMessages([
+        { role: 'system', content: 'persona' },
+        { role: 'system', content: 'date' },
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'hello' },
+      ])
+    );
+    expect(out.instructions).toBe('persona\n\ndate');
+    expect(out.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('omits instructions when there is no system message', () => {
+    const out = splitInstructions(convertMessages([{ role: 'user', content: 'hi' }]));
+    expect(out.instructions).toBeUndefined();
+    expect(out.messages).toHaveLength(1);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WasiSandboxRunner } from './wasi-sandbox-runner';
 
@@ -40,6 +41,27 @@ describe.skipIf(!hasWasm)('WasiSandboxRunner (integration — real python.wasm)'
     });
     expect(res.timedOut).toBe(true);
     expect(res.error).toMatch(/timed out/i);
+  }, 10_000);
+
+  it('stops code that floods its output and leaves no scratch files behind', async () => {
+    const before = new Set(readdirSync(tmpdir()).filter((f) => f.startsWith('pysbx-')));
+    const res = await runner.run('while True:\n    print("x" * 100000)', {
+      timeoutMs: 8_000,
+      maxOutputChars: 50_000,
+    });
+    expect(res.error).toMatch(/too much|timed out/i);
+    // Cleanup runs right after terminate().
+    await new Promise((r) => setTimeout(r, 500));
+    const left = readdirSync(tmpdir()).filter((f) => f.startsWith('pysbx-') && !before.has(f));
+    expect(left).toEqual([]);
+  }, 20_000);
+
+  it('removes the scratch dir after a timeout', async () => {
+    const before = new Set(readdirSync(tmpdir()).filter((f) => f.startsWith('pysbx-')));
+    await runner.run('while True:\n    pass', { timeoutMs: 1_500, maxOutputChars: 50_000 });
+    await new Promise((r) => setTimeout(r, 500));
+    const left = readdirSync(tmpdir()).filter((f) => f.startsWith('pysbx-') && !before.has(f));
+    expect(left).toEqual([]);
   }, 10_000);
 
   it('surfaces a Python traceback as a soft error', async () => {
