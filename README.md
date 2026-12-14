@@ -48,6 +48,12 @@ DATABASE_URL='postgresql://user@localhost:5432/roundtable?schema=public' pnpm de
 
 Docker keeps the legacy default database name `chatia` unless `POSTGRES_DB` is set. That preserves existing local volumes after the Roundtable rebrand; fresh installs can set `POSTGRES_DB=roundtable`.
 
+### Lazycat MicroServer
+
+Lazycat LPK V2 packaging lives under `lazycat/`. It includes passwordless Lazycat OIDC sign-in with gateway-header fallback, persistent `/lzcapp/var` mappings, the file chooser injection script required for uploads, and dev/release build configs.
+
+See `lazycat/README.md` for the migration notes and release checklist.
+
 ## Features
 
 | Feature | Status |

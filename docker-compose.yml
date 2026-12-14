@@ -127,7 +127,15 @@ services:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
       - searxng_data:/var/cache/searxng
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:8080/healthz']
+      test:
+        [
+          'CMD',
+          'wget',
+          '-qO-',
+          '--header=X-Forwarded-For: 127.0.0.1',
+          '--header=X-Real-IP: 127.0.0.1',
+          'http://localhost:8080/healthz',
+        ]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -2,6 +2,8 @@
 **/node_modules/**
 **/.turbo/**
 **/coverage/**
+**/.lzc-cli-cache/**
 pnpm-lock.yaml
 packages/db/prisma/migrations/**
 *.md
+lazycat/pkg/content/lazycat-injects/lzc-file-chooser-inject.js

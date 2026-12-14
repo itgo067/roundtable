@@ -14,8 +14,15 @@ FROM node:24-slim AS builder
 # Install pnpm globally (matches packageManager field in root package.json)
 RUN npm install -g pnpm@9.0.0
 
-# Install OpenSSL and other dependencies required by Prisma
-RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Install OpenSSL for Prisma plus node-gyp fallback dependencies for runtime
+# native packages such as bcrypt.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssl \
+    ca-certificates \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -36,9 +43,12 @@ COPY packages/router/package.json packages/router/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/tsconfig/package.json packages/tsconfig/
 
-# Install dependencies for the entire workspace
-# --frozen-lockfile ensures reproducible builds
-RUN pnpm install --frozen-lockfile
+# Install dependencies for the entire workspace. Lifecycle scripts are skipped
+# so optional peers such as @napi-rs/canvas do not download/unpack platform
+# binaries; rebuild only the native packages needed by the API/runtime.
+# bcrypt 6 ships prebuilt node-gyp-build binaries, so it needs no rebuild.
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+    && pnpm rebuild esbuild --pending
 
 # Copy the rest of the source code
 COPY . .
@@ -100,8 +110,12 @@ COPY --from=builder /app/pnpm-lock.yaml ./
 
 # Reinstall ONLY production dependencies in the production image.
 # --prod installs only dependencies (not devDependencies) for all workspace
-# packages. The lockfile guarantees versions match the builder stage.
-RUN pnpm install --prod --frozen-lockfile
+# packages. Lifecycle scripts are skipped so optional peers such as
+# @napi-rs/canvas do not try to download platform binaries again in this
+# slimmer runtime stage, where build tools are intentionally absent. bcrypt 6
+# ships prebuilt node-gyp-build binaries for glibc/musl inside the package, so
+# it needs no rebuild step nor a bind-mount from the builder.
+RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 
 # Copy the entrypoint script and make it executable
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh

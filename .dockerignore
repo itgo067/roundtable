@@ -6,10 +6,12 @@ node_modules
 dist
 **/dist
 
-# Vendored sandbox runtime — fetched (with checksum) inside the image build,
-# never shipped via context. Keeps the build lean and the download path honest
-# (identical local/CI). See apps/api/scripts/fetch-python-wasm.mjs.
+# Vendored sandbox runtime is ignored by default, but python.wasm is allowed so
+# restricted Docker builders can reuse a locally prefetched, checksum-verified
+# copy instead of downloading it from GitHub during image build.
 **/vendor
+!apps/api/vendor/
+!apps/api/vendor/python.wasm
 
 # Version control
 .git

@@ -13,8 +13,14 @@ FROM node:24-slim AS builder
 # Install pnpm globally
 RUN npm install -g pnpm@9.0.0
 
-# Install OpenSSL and ca-certificates for Prisma and other native deps
-RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# Install OpenSSL for Prisma plus basic node-gyp fallback dependencies.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssl \
+    ca-certificates \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -33,8 +39,11 @@ COPY packages/router/package.json packages/router/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/tsconfig/package.json packages/tsconfig/
 
-# Install all dependencies (including devDeps needed for the Vite build)
-RUN pnpm install --frozen-lockfile
+# Install all dependencies (including devDeps needed for the Vite build).
+# Lifecycle scripts are skipped so test-only optional peers such as canvas do
+# not download/unpack large GitHub binaries; rebuild esbuild explicitly.
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+    && pnpm rebuild esbuild --pending
 
 # Copy the rest of the source code
 COPY . .

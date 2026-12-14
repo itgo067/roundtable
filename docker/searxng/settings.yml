@@ -177,7 +177,7 @@ preferences:
 #
 outgoing:
   # default timeout in seconds, can be override by engine
-  request_timeout: 3.0
+  request_timeout: 5.0
   # the maximum timeout in seconds
   # max_request_timeout: 10.0
   # suffix of searxng_useragent, could contain information like an email address
@@ -495,7 +495,7 @@ engines:
     categories: [general]
     engine: baidu
     shortcut: bd
-    disabled: true
+    disabled: false
 
   - name: baidu images
     baidu_category: images
@@ -517,6 +517,7 @@ engines:
     # add "list" to the array to get results in the results list
     display_type: ['infobox']
     categories: [general]
+    disabled: true
 
   - name: bilibili
     engine: bilibili
@@ -526,8 +527,8 @@ engines:
   - name: bing
     engine: bing
     shortcut: bi
-    disabled: true
-    # base_url: https://cn.bing.com  # for instances hosted in China
+    disabled: false
+    base_url: https://cn.bing.com # for instances hosted in China
 
   - name: bing images
     engine: bing_images
@@ -799,10 +800,12 @@ engines:
     # add "list" to the array to get results in the results list
     display_type: ['infobox']
     categories: [general]
+    disabled: true
 
   - name: duckduckgo
     engine: duckduckgo
     shortcut: ddg
+    disabled: true
 
   - name: duckduckgo images
     engine: duckduckgo_extra
@@ -1061,6 +1064,7 @@ engines:
   - name: google
     engine: google
     shortcut: go
+    disabled: true
 
   - name: google images
     engine: google_images
@@ -1779,7 +1783,7 @@ engines:
     categories: [general]
     engine: quark
     shortcut: qk
-    disabled: true
+    disabled: false
 
   - name: quark images
     quark_category: images
@@ -1905,7 +1909,7 @@ engines:
   - name: sogou
     engine: sogou
     shortcut: sogou
-    disabled: true
+    disabled: false
 
   - name: sogou images
     engine: sogou_images
@@ -2016,6 +2020,7 @@ engines:
     shortcut: sp
     startpage_categ: web
     categories: [general, web]
+    disabled: true
 
   - name: startpage news
     engine: startpage
@@ -2679,6 +2684,7 @@ engines:
     categories: [general, web]
     brave_category: search
     # brave_spellcheck: true
+    disabled: true
 
   - name: brave.images
     engine: brave
