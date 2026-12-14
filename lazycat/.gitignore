@@ -1,0 +1,4 @@
+# 本地打包产物与 lzc-cli 缓存（体积大，不入库）
+*.lpk
+.lzc-cli-cache/
+.lzc-cli-*/
