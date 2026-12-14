@@ -63,6 +63,10 @@ ENV VITE_GITHUB_ENABLED=${VITE_GITHUB_ENABLED}
 # only works on the user's own machine). Set VITE_CODEX_ENABLED=false to hide.
 ARG VITE_CODEX_ENABLED
 ENV VITE_CODEX_ENABLED=${VITE_CODEX_ENABLED}
+
+# Lazycat builds bake the passwordless sign-in entry into the login page.
+ARG VITE_LAZYCAT_AUTH_ENABLED=true
+ENV VITE_LAZYCAT_AUTH_ENABLED=${VITE_LAZYCAT_AUTH_ENABLED}
 # Imagine (4th mode) is hidden unless true; the API needs IMAGINE_ENABLED=true too.
 ARG VITE_IMAGINE_ENABLED
 ENV VITE_IMAGINE_ENABLED=${VITE_IMAGINE_ENABLED}

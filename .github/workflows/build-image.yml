@@ -24,9 +24,11 @@ jobs:
       matrix:
         include:
           - image: roundtable-api
-            file: docker/Dockerfile.api.lazycat
+            file: docker/Dockerfile.api
+            build_args: ''
           - image: roundtable-web
-            file: docker/Dockerfile.web.lazycat
+            file: docker/Dockerfile.web
+            build_args: VITE_LAZYCAT_AUTH_ENABLED=true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -60,6 +62,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.file }}
+          build-args: ${{ matrix.build_args }}
           platforms: linux/amd64
           push: true
           tags: |
