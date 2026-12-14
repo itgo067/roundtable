@@ -15,7 +15,7 @@ import {
  * memoized datasets the presentational components render.
  */
 export function useUsageData() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState('all');
   const [data, setData] = useState<UsageResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +29,11 @@ export function useUsageData() {
       setLoading(true);
       setError(null);
       try {
-        const response = await apiGet<UsageResponse>(`/usage?period=${selectedPeriod}`);
+        const params = new URLSearchParams({
+          period: selectedPeriod,
+          lang: resolveUsageLanguage(i18n.resolvedLanguage ?? i18n.language),
+        });
+        const response = await apiGet<UsageResponse>(`/usage?${params.toString()}`);
         setData(response);
       } catch {
         setError(t('chat.errors.loadUsageDataFailed'));
@@ -37,7 +41,7 @@ export function useUsageData() {
         setLoading(false);
       }
     },
-    [t]
+    [i18n.language, i18n.resolvedLanguage, t]
   );
 
   useEffect(() => {
@@ -148,4 +152,12 @@ export function useUsageData() {
     tokensPerRequest,
     hasEstimatedCosts,
   };
+}
+
+function resolveUsageLanguage(language?: string): 'zh' | 'en' | 'es' {
+  const normalized = language?.toLowerCase();
+  if (normalized === 'zh' || normalized?.startsWith('zh-')) return 'zh';
+  if (normalized === 'en' || normalized?.startsWith('en-')) return 'en';
+  if (normalized === 'es' || normalized?.startsWith('es-')) return 'es';
+  return 'zh';
 }

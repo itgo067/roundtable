@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import zh from './zh.json';
 import en from './en.json';
 import es from './es.json';
 
@@ -31,6 +32,12 @@ const REQUIRED_KEYS: ReadonlyArray<string> = [
   'chat.errors.allCandidatesExhausted',
 ];
 
+const LOCALES = [
+  ['zh.json', zh],
+  ['en.json', en],
+  ['es.json', es],
+] as const;
+
 function read(obj: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((acc, segment) => {
     if (acc && typeof acc === 'object' && segment in (acc as Record<string, unknown>)) {
@@ -41,33 +48,47 @@ function read(obj: unknown, path: string): unknown {
 }
 
 describe('i18n locales — completeness', () => {
-  it.each(REQUIRED_KEYS)('en.json has key %s', (key) => {
-    const value = read(en, key);
-    expect(value).toBeTypeOf('string');
-    expect((value as string).length).toBeGreaterThan(0);
+  it.each(LOCALES)('%s has required keys', (_fileName, locale) => {
+    for (const key of REQUIRED_KEYS) {
+      const value = read(locale, key);
+      expect(value, key).toBeTypeOf('string');
+      expect((value as string).length, key).toBeGreaterThan(0);
+    }
   });
 
-  it.each(REQUIRED_KEYS)('es.json has key %s', (key) => {
-    const value = read(es, key);
-    expect(value).toBeTypeOf('string');
-    expect((value as string).length).toBeGreaterThan(0);
-  });
-
-  it('search namespace has the same keys in English and Spanish', () => {
+  it('search namespace has the same keys in every locale', () => {
     const enKeys = Object.keys(en.search).sort();
-    const esKeys = Object.keys(es.search).sort();
-    expect(esKeys).toEqual(enKeys);
+    for (const [fileName, locale] of LOCALES) {
+      expect(Object.keys(locale.search).sort(), fileName).toEqual(enKeys);
+    }
+  });
+
+  it('all locales expose the same translation key paths', () => {
+    const enPaths = collectKeyPaths(en);
+    for (const [fileName, locale] of LOCALES) {
+      expect(collectKeyPaths(locale), fileName).toEqual(enPaths);
+    }
   });
 
   it('locale JSON files do not contain duplicate keys at the same object level', () => {
     const localeDir = path.resolve(__dirname);
-    for (const fileName of ['en.json', 'es.json']) {
+    for (const [fileName] of LOCALES) {
       const raw = fs.readFileSync(path.join(localeDir, fileName), 'utf8');
       const duplicates = findDuplicateJsonKeys(raw);
       expect(duplicates, `${fileName} duplicate keys`).toEqual([]);
     }
   });
 });
+
+function collectKeyPaths(obj: unknown, prefix = ''): string[] {
+  if (!obj || typeof obj !== 'object') return [prefix];
+  const paths: string[] = [];
+  for (const key of Object.keys(obj as Record<string, unknown>).sort()) {
+    const nextPrefix = prefix ? `${prefix}.${key}` : key;
+    paths.push(...collectKeyPaths((obj as Record<string, unknown>)[key], nextPrefix));
+  }
+  return paths;
+}
 
 function findDuplicateJsonKeys(raw: string): string[] {
   const duplicates: string[] = [];

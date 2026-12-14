@@ -5,6 +5,7 @@ import { buildPrefs, resolveRequestConversationId, useChatActions } from './useC
 
 afterEach(() => {
   storage.remove('memoryEnabled');
+  localStorage.removeItem('roundtable:lang');
   vi.restoreAllMocks();
 });
 
@@ -52,6 +53,12 @@ describe('useChatActions memory request contract', () => {
     storage.set('memoryEnabled', 'false');
 
     expect(buildPrefs(baseArgs).memoryEnabled).toBe(false);
+  });
+
+  it('includes the current interface language for backend language fallback', () => {
+    localStorage.setItem('roundtable:lang', 'en');
+
+    expect(buildPrefs(baseArgs).interfaceLanguage).toBe('en');
   });
 });
 

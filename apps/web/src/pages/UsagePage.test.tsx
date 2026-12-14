@@ -125,7 +125,7 @@ describe('UsagePage', () => {
     fireEvent.click(screen.getByText('30 days'));
 
     await waitFor(() => {
-      expect(mockApiGet).toHaveBeenCalledWith('/usage?period=30d');
+      expect(mockApiGet).toHaveBeenCalledWith('/usage?period=30d&lang=en');
     });
   });
 

@@ -1,7 +1,8 @@
 import { Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { storage } from './lib/storage';
+import { apiGet, apiPost } from './lib/api-client';
 import Layout from './components/Layout';
 import ChatPage from './pages/ChatPage';
 
@@ -9,6 +10,101 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+
+function LoadingScreen() {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="min-h-dvh flex items-center justify-center"
+      style={{ backgroundColor: 'var(--bg-app)', color: 'var(--text-4)', fontSize: 13 }}
+    >
+      {t('shell.loading')}
+    </div>
+  );
+}
+
+function LazycatCallback() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<'loading' | 'failed'>('loading');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const token = params.get('token');
+    if (token) {
+      storage.set('token', token);
+      window.history.replaceState(null, '', '/lazycat-callback');
+      window.location.replace('/');
+      return;
+    }
+    setState('failed');
+  }, []);
+
+  if (state === 'failed') {
+    return (
+      <div
+        className="min-h-dvh flex items-center justify-center px-4"
+        style={{ backgroundColor: 'var(--bg-app)' }}
+      >
+        <div className="auth-card w-full max-w-md text-center">
+          <p className="text-sm text-red-400">{t('auth.login.errors.failed')}</p>
+        </div>
+      </div>
+    );
+  }
+  return <LoadingScreen />;
+}
+
+function LazycatSignIn() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<'loading' | 'failed'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    const signIn = async () => {
+      try {
+        const oidc = await apiGet<{ enabled?: boolean }>('/auth/lazycat/oidc/config').catch(() => ({
+          enabled: false,
+        }));
+        if (cancelled) return;
+        if (oidc.enabled) {
+          window.location.replace('/api/auth/lazycat/oidc/start');
+          return;
+        }
+
+        const data = await apiPost<{ token?: string }>('/auth/lazycat', {});
+        if (cancelled) return;
+        if (data.token) {
+          storage.set('token', data.token);
+          window.location.replace('/');
+          return;
+        }
+        setState('failed');
+      } catch {
+        if (!cancelled) setState('failed');
+      }
+    };
+    void signIn();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (state === 'failed') {
+    return (
+      <div
+        className="min-h-dvh flex items-center justify-center px-4"
+        style={{ backgroundColor: 'var(--bg-app)' }}
+      >
+        <div className="auth-card w-full max-w-md text-center">
+          <p className="text-sm text-red-400">{t('auth.login.errors.failed')}</p>
+        </div>
+      </div>
+    );
+  }
+  return <LoadingScreen />;
+}
 
 /**
  * Gate for the authenticated app. Without a token there is nothing functional
@@ -84,6 +180,8 @@ function RouteFallback() {
 function App() {
   return (
     <Routes>
+      <Route path="/lazycat-signin" element={<LazycatSignIn />} />
+      <Route path="/lazycat-callback" element={<LazycatCallback />} />
       {/* Public auth routes — rendered without the chat layout. A logged-in
           user is redirected to the app instead of seeing the auth forms.
           The auth pages are lazy-loaded so the Google SDK only downloads

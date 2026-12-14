@@ -5,6 +5,7 @@
 
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { storage } from '../lib/storage';
 import { parseSelectedModel } from '../lib/chat-format';
 import type { ChatMessage, CouncilInfo, EffortSpec, MultiInfo } from '../types/chat';
@@ -46,6 +47,7 @@ export function buildPrefs(args: {
     mixinMode: args.mixinMode,
     incognito: args.incognito,
     memoryEnabled: storage.get('memoryEnabled') !== 'false',
+    interfaceLanguage: resolveInterfaceLanguage(),
   };
   // Forward the browser timezone so the API can give the model the user's
   // current date/local time, and use the zone as a privacy-free location
@@ -69,6 +71,25 @@ export function buildPrefs(args: {
     prefs.effort = args.selectedEffort;
   }
   return prefs;
+}
+
+function resolveInterfaceLanguage(): 'zh' | 'en' | 'es' {
+  const candidates = [
+    i18n.resolvedLanguage,
+    i18n.language,
+    storage.get('roundtable:lang'),
+    typeof navigator !== 'undefined' ? navigator.language : undefined,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const normalized = candidate.toLowerCase();
+    if (normalized === 'zh' || normalized.startsWith('zh-')) return 'zh';
+    if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
+    if (normalized === 'es' || normalized.startsWith('es-')) return 'es';
+  }
+
+  return 'zh';
 }
 
 export function resolveRequestConversationId(

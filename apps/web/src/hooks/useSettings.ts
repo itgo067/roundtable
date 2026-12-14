@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { UserProvider } from '@chat/sdk';
 import { apiGet, apiPost, apiDelete } from '../lib/api-client';
 import { clearIsNewFlag } from '../lib/onboarding-helpers';
-import { emitProvidersChanged } from '../lib/provider-events';
+import { emitProvidersChanged, PROVIDERS_CHANGED_EVENT } from '../lib/provider-events';
 
 export interface UseSettingsReturn {
   userProviders: UserProvider[];
@@ -16,7 +16,7 @@ export interface UseSettingsReturn {
   codexConnecting: boolean;
   codexNotice: { text: string; type: 'success' | 'error' } | null;
   pendingDisconnect: { providerId: string; name: string } | null;
-  fetchUserProviders: () => void;
+  fetchUserProviders: () => Promise<void>;
   testConnection: (providerId: string, apiKey: string) => Promise<void>;
   handleConnect: (
     providerId: string,
@@ -66,20 +66,34 @@ export function useSettings(): UseSettingsReturn {
     return map;
   }, [userProviders]);
 
-  const fetchUserProviders = useCallback(() => {
+  const fetchUserProviders = useCallback(async () => {
     if (!token) {
       setUserProvidersLoading(false);
       return;
     }
     setUserProvidersLoading(true);
-    apiGet<UserProvider[]>('/providers')
-      .then((data) => setUserProviders(data ?? []))
-      .catch(() => setUserProviders([]))
-      .finally(() => setUserProvidersLoading(false));
+    try {
+      const data = await apiGet<UserProvider[]>('/providers');
+      setUserProviders(data ?? []);
+    } catch {
+      setUserProviders([]);
+    } finally {
+      setUserProvidersLoading(false);
+    }
   }, [token]);
 
   useEffect(() => {
-    fetchUserProviders();
+    void fetchUserProviders();
+  }, [fetchUserProviders]);
+
+  useEffect(() => {
+    const handler = () => {
+      void fetchUserProviders();
+    };
+    window.addEventListener(PROVIDERS_CHANGED_EVENT, handler);
+    return () => {
+      window.removeEventListener(PROVIDERS_CHANGED_EVENT, handler);
+    };
   }, [fetchUserProviders]);
 
   // Codex OAuth callback parsing
@@ -168,7 +182,7 @@ export function useSettings(): UseSettingsReturn {
           ...prev,
           [providerId]: { text: t('chat.errors.connectedSuccessfully'), type: 'success' },
         }));
-        fetchUserProviders();
+        await fetchUserProviders();
         // Onboarding Fase 2.1 (2026-06-14): notify useModels subscribers to refetch.
         emitProvidersChanged();
       } catch (err) {
@@ -179,6 +193,7 @@ export function useSettings(): UseSettingsReturn {
             type: 'error',
           },
         }));
+        throw err;
       } finally {
         setSaving((prev) => ({ ...prev, [providerId]: false }));
         setTimeout(() => {
@@ -215,7 +230,7 @@ export function useSettings(): UseSettingsReturn {
     try {
       await apiDelete(`/providers/${up.id}`);
       setPendingDisconnect(null);
-      fetchUserProviders();
+      await fetchUserProviders();
       // Onboarding Fase 2.1 (2026-06-14): notify useModels subscribers to refetch.
       emitProvidersChanged();
     } catch {

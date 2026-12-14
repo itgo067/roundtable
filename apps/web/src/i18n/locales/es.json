@@ -21,6 +21,8 @@
       "createAccount": "Crear cuenta",
       "errors": {
         "noToken": "No se recibió un token",
+        "googleNoCredential": "No se recibió una credencial de Google",
+        "googleFailed": "Error al iniciar sesión con Google",
         "failed": "Error al iniciar sesión"
       }
     },
@@ -50,7 +52,8 @@
       "oauthFailed": "OAuth falló",
       "oauthTimeout": "OAuth expiró. Inténtalo de nuevo."
     },
-    "continueWithGithub": "Continuar con GitHub"
+    "continueWithGithub": "Continuar con GitHub",
+    "continueWithLazycat": "Continuar con cuenta Lazycat"
   },
   "shell": {
     "newChat": "Nuevo chat",
@@ -558,6 +561,7 @@
       "step4Title": "Elige tu modelo por defecto",
       "step1Body": "Elige un proveedor para empezar. Después puedes agregar más en Configuración.",
       "step1Loading": "Cargando…",
+      "step1Empty": "No hay proveedores populares disponibles ahora mismo.",
       "step1Badge": "OAuth",
       "step1ModelCount": "{{count}} modelos · {{kind}}",
       "step1Popular": "Popular",
@@ -764,6 +768,7 @@
     "notDetected": "No detectado",
     "language": "Idioma",
     "languageHelp": "Elige tu idioma preferido.",
+    "langZH": "中文",
     "langEN": "English",
     "langES": "Español",
     "sessions": "Sesiones Activas",

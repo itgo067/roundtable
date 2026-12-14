@@ -18,7 +18,7 @@ interface OnboardingWizardProps {
    * The parent typically sets the selected model in state + localStorage
    * and dismisses the wizard.
    */
-  onCompleted: (providerId: string, modelId: string) => void;
+  onCompleted: (providerId: string, modelId: string) => void | Promise<void>;
 }
 
 /**
@@ -39,7 +39,7 @@ interface OnboardingWizardProps {
  */
 export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizardProps) {
   const { t } = useTranslation();
-  const { popularProviders, loading: providersLoading } = useProviders();
+  const { popularProviders, loading: providersLoading, error: providersError } = useProviders();
   const { handleConnect, handleCodexStart, testConnection, codexConnecting } = useSettings();
   const { models, loading: modelsLoading, refetch: refetchModels } = useModels();
 
@@ -174,7 +174,7 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
         apiKey.trim(),
         Object.keys(options).length > 0 ? options : undefined
       );
-      refetchModels();
+      await refetchModels();
       setCurrentStep(4);
     } catch (err) {
       setSubmitError(
@@ -195,7 +195,7 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
       // Connection was already done in `handleAdvanceFromValidate`
       // (step 3 → 4 transition). All that's left is to lock in the
       // default model and close the wizard.
-      onCompleted(selectedProvider, defaultModelId);
+      await onCompleted(selectedProvider, defaultModelId);
       onClose();
     } finally {
       setSubmitting(false);
@@ -223,6 +223,11 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
         return t('onboarding.wizard.step4Title');
     }
   })();
+
+  const nextDisabled =
+    (currentStep === 1 && !selectedProvider) ||
+    (currentStep === 2 && !isOAuthProvider && !apiKey.trim()) ||
+    (currentStep === 3 && (validationResult !== 'success' || connecting));
 
   // ── Render ──────────────────────────────────────────────────────────────
 
@@ -311,7 +316,27 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
                   {t('onboarding.wizard.step1Loading')}
                 </p>
               )}
-              {!providersLoading && popularProviders.length > 0 && (
+              {providersError && !providersLoading && (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 'var(--r-sm)',
+                    border: '1px solid rgba(208,119,160,0.3)',
+                    backgroundColor: 'rgba(208,119,160,0.06)',
+                    color: 'var(--m-rose)',
+                    fontSize: 13,
+                  }}
+                >
+                  {providersError}
+                </div>
+              )}
+              {!providersLoading && !providersError && popularProviders.length === 0 && (
+                <p style={{ fontSize: 13, color: 'var(--text-3)' }}>
+                  {t('onboarding.wizard.step1Empty')}
+                </p>
+              )}
+              {!providersLoading && !providersError && popularProviders.length > 0 && (
                 <div className="grid grid-cols-1 gap-2">
                   {popularProviders.map((p) => {
                     const isSel = p.id === selectedProvider;
@@ -769,11 +794,7 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
               type="button"
               onClick={currentStep === 3 ? handleAdvanceFromValidate : goNext}
               data-testid="wizard-next"
-              disabled={
-                (currentStep === 1 && !selectedProvider) ||
-                (currentStep === 2 && !isOAuthProvider && !apiKey.trim()) ||
-                (currentStep === 3 && (validationResult !== 'success' || connecting))
-              }
+              disabled={nextDisabled}
               style={{
                 fontSize: 13,
                 fontWeight: 600,
@@ -782,8 +803,8 @@ export function OnboardingWizard({ open, onClose, onCompleted }: OnboardingWizar
                 border: 'none',
                 backgroundColor: 'var(--accent)',
                 color: '#fff',
-                opacity: 1,
-                cursor: currentStep === 3 && connecting ? 'default' : 'pointer',
+                opacity: nextDisabled ? 0.5 : 1,
+                cursor: nextDisabled ? 'default' : 'pointer',
               }}
             >
               {currentStep === 3 && connecting

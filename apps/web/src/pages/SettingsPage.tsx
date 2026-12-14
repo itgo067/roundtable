@@ -152,7 +152,13 @@ export default function SettingsPage() {
       saving={saving[provider.id] || false}
       message={saveMessages[provider.id] || null}
       onConnect={() =>
-        handleConnect(provider.id, apiKeys[provider.id]?.trim() || '', providerOptions[provider.id])
+        void handleConnect(
+          provider.id,
+          apiKeys[provider.id]?.trim() || '',
+          providerOptions[provider.id]
+        ).catch(() => {
+          // useSettings has already rendered the row-level error message.
+        })
       }
       onRequestDisconnect={() => requestDisconnect(provider.id)}
       onTestConnection={() => {

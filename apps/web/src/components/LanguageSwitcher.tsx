@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
 
-const LABELS: Record<Language, string> = { en: 'EN', es: 'ES' };
+const LABELS: Record<Language, string> = { zh: '中', en: 'EN', es: 'ES' };
 
 /**
- * Compact EN/ES toggle. Persists the choice via i18next's localStorage detector,
- * so the selection survives reloads and propagates to every `useTranslation`
- * consumer through the shared i18n instance.
+ * Compact language toggle. Persists the choice via i18next's localStorage
+ * detector, so the selection survives reloads and propagates to every
+ * `useTranslation` consumer through the shared i18n instance.
  */
 export default function LanguageSwitcher({ className = '' }: { className?: string }) {
   const { i18n, t } = useTranslation();
   const resolved = i18n.resolvedLanguage as Language | undefined;
-  const current: Language = resolved && SUPPORTED_LANGUAGES.includes(resolved) ? resolved : 'en';
+  const current: Language = resolved && SUPPORTED_LANGUAGES.includes(resolved) ? resolved : 'zh';
 
   return (
     <div

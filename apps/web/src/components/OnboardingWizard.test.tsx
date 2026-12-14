@@ -4,6 +4,15 @@ import { OnboardingWizard } from './OnboardingWizard';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 
+interface MockUseProvidersReturn {
+  providers: typeof POPULAR_PROVIDERS;
+  popularProviders: typeof POPULAR_PROVIDERS;
+  otherProviders: typeof POPULAR_PROVIDERS;
+  loading: boolean;
+  error: string | null;
+  refetch: ReturnType<typeof vi.fn>;
+}
+
 const POPULAR_PROVIDERS = [
   {
     id: 'openai',
@@ -67,7 +76,7 @@ const SAMPLE_MODELS = [
 ];
 
 const mockUseProviders = vi.hoisted(() =>
-  vi.fn(() => ({
+  vi.fn<[], MockUseProvidersReturn>(() => ({
     providers: POPULAR_PROVIDERS,
     popularProviders: POPULAR_PROVIDERS,
     otherProviders: [],
@@ -119,7 +128,12 @@ vi.mock('../hooks/useModels', () => ({ useModels: mockUseModels }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function renderWizard(opts: { open?: boolean; onCompleted?: ReturnType<typeof vi.fn> } = {}) {
+function renderWizard(
+  opts: {
+    open?: boolean;
+    onCompleted?: (providerId: string, modelId: string) => void | Promise<void>;
+  } = {}
+) {
   const onClose = vi.fn();
   const onCompleted = opts.onCompleted ?? vi.fn();
   const result = render(
@@ -199,6 +213,36 @@ describe('OnboardingWizard', () => {
     renderWizard();
     const openai = screen.getByTestId('provider-card-openai');
     expect(openai.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('step 1 shows provider load errors and disables Next', () => {
+    mockUseProviders.mockReturnValue({
+      providers: [],
+      popularProviders: [],
+      otherProviders: [],
+      loading: false,
+      error: 'Provider list unavailable',
+      refetch: vi.fn(),
+    });
+    renderWizard();
+    expect(screen.getByRole('alert')).toHaveTextContent('Provider list unavailable');
+    const next = screen.getByTestId('wizard-next') as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    expect(next.style.opacity).toBe('0.5');
+  });
+
+  it('step 1 shows an empty state when no popular providers are available', () => {
+    mockUseProviders.mockReturnValue({
+      providers: [],
+      popularProviders: [],
+      otherProviders: [],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderWizard();
+    expect(screen.getByText(/no popular providers are available/i)).toBeInTheDocument();
+    expect(screen.getByTestId('wizard-next')).toBeDisabled();
   });
 
   it('clicking a card selects it (aria-pressed=true)', () => {

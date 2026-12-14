@@ -241,6 +241,7 @@ export function ProfileForm() {
         <div className="mt-4 flex gap-2">
           {(
             [
+              { key: 'zh', label: t('profile.langZH') },
               { key: 'en', label: t('profile.langEN') },
               { key: 'es', label: t('profile.langES') },
             ] as const

@@ -62,11 +62,15 @@ export function formatConversationTime(dateStr: string, groupKey: string): strin
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return '';
 
-  const locale = i18n.language === 'es' ? 'es-ES' : 'en-US';
+  const locale = i18n.language.startsWith('zh')
+    ? 'zh-CN'
+    : i18n.language === 'es'
+      ? 'es-ES'
+      : 'en-US';
   const timeOptions: Intl.DateTimeFormatOptions = {
     hour: 'numeric',
     minute: '2-digit',
-    hour12: i18n.language !== 'es',
+    hour12: i18n.language === 'en',
   };
   const shortDateOptions: Intl.DateTimeFormatOptions = {
     weekday: 'short',

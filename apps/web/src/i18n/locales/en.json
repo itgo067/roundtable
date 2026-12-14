@@ -52,7 +52,8 @@
       "oauthFailed": "OAuth failed",
       "oauthTimeout": "OAuth timed out. Please try again."
     },
-    "continueWithGithub": "Continue with GitHub"
+    "continueWithGithub": "Continue with GitHub",
+    "continueWithLazycat": "Continue with Lazycat account"
   },
   "shell": {
     "newChat": "New chat",
@@ -556,6 +557,7 @@
       "step4Title": "Choose your default model",
       "step1Body": "Pick a provider to get started. You can add more in Settings later.",
       "step1Loading": "Loading…",
+      "step1Empty": "No popular providers are available right now.",
       "step1Badge": "OAuth",
       "step1ModelCount": "{{count}} models · {{kind}}",
       "step1Popular": "Popular",
@@ -762,6 +764,7 @@
     "notDetected": "Not detected",
     "language": "Language",
     "languageHelp": "Choose your preferred language.",
+    "langZH": "中文",
     "langEN": "English",
     "langES": "Español",
     "sessions": "Active Sessions",

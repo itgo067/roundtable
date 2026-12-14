@@ -106,9 +106,11 @@ describe('useSettings.handleConnect — onboarding flag clearing', () => {
     expect(storeRef.get(IS_NEW_KEY)).toBe('1');
 
     // Act: attempt connection that fails
-    await act(async () => {
-      await result.current.handleConnect('openai', 'sk-bad');
-    });
+    await expect(
+      act(async () => {
+        await result.current.handleConnect('openai', 'sk-bad');
+      })
+    ).rejects.toThrow('Network error');
 
     // Assert: flag is still present
     expect(storeRef.get(IS_NEW_KEY)).toBe('1');
@@ -171,9 +173,11 @@ describe('useSettings — providers-changed event emission', () => {
     const { result } = renderHook(() => useSettings());
     await act(async () => {});
 
-    await act(async () => {
-      await result.current.handleConnect('openai', 'sk-bad');
-    });
+    await expect(
+      act(async () => {
+        await result.current.handleConnect('openai', 'sk-bad');
+      })
+    ).rejects.toThrow('Network error');
 
     expect(providersChangedCalls()).toHaveLength(0);
   });

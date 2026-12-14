@@ -33,8 +33,8 @@ await (async () => {
   });
 })();
 
-// Force English so jsdom's navigator.language detection doesn't push us to
-// a fallback where the assertion string would be Spanish.
+// Force English for legacy assertions that check English UI copy; production
+// defaults to Chinese unless the user chooses another language.
 await i18n.changeLanguage('en');
 
 // Unmount React trees after every test so the DOM doesn't leak between cases.

@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const lazycatEnabled = import.meta.env.VITE_LAZYCAT_AUTH_ENABLED === 'true';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +60,16 @@ export default function LoginPage() {
           </h1>
           <p className="text-sm text-gray-500 mt-2">{t('auth.login.subtitle')}</p>
         </div>
+
+        {lazycatEnabled && (
+          <button
+            type="button"
+            onClick={() => navigate('/lazycat-signin')}
+            className="mb-5 w-full flex items-center justify-center rounded-full border border-gray-700/60 bg-[var(--bg-elevated)] hover:bg-[var(--hover)] text-gray-200 hover:text-white text-sm font-medium py-2.5 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          >
+            {t('auth.continueWithLazycat')}
+          </button>
+        )}
 
         {error && (
           <div className="card-dark border-red-500/30 bg-red-900/5 mb-6">

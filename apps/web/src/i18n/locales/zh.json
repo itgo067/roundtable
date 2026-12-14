@@ -1,0 +1,783 @@
+{
+  "common": {
+    "email": "邮箱",
+    "password": "密码",
+    "emailPlaceholder": "you@example.com",
+    "or": "或",
+    "language": "语言",
+    "code": {
+      "copy": "复制代码",
+      "copied": "已复制！"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "欢迎回来",
+      "subtitle": "登录以继续使用 Roundtable",
+      "passwordPlaceholder": "输入密码",
+      "submit": "登录",
+      "submitting": "正在登录…",
+      "noAccount": "还没有账号？",
+      "createAccount": "创建账号",
+      "errors": {
+        "noToken": "未收到令牌",
+        "googleNoCredential": "未收到 Google 凭据",
+        "googleFailed": "Google 登录失败",
+        "failed": "登录失败"
+      }
+    },
+    "register": {
+      "title": "创建账号",
+      "subtitle": "开始使用 Roundtable",
+      "passwordPlaceholder": "至少 8 个字符",
+      "confirmPassword": "确认密码",
+      "confirmPlaceholder": "再次输入密码",
+      "submit": "创建账号",
+      "submitting": "正在创建账号…",
+      "haveAccount": "已有账号？",
+      "signIn": "登录",
+      "errors": {
+        "mismatch": "两次输入的密码不一致",
+        "tooShort": "密码至少需要 8 个字符",
+        "failed": "注册失败"
+      }
+    },
+    "errors": {
+      "noGoogleCredential": "未收到 Google 凭据",
+      "googleSignInFailed": "Google 登录失败",
+      "pleaseLogin": "请先登录再发送消息。",
+      "popupBlocked": "弹窗被拦截。请允许本站弹窗。",
+      "oauthNoToken": "OAuth 成功，但未返回令牌",
+      "oauthInvalidToken": "收到无效令牌",
+      "oauthFailed": "OAuth 失败",
+      "oauthTimeout": "OAuth 超时，请重试。"
+    },
+    "continueWithGithub": "使用 GitHub 继续",
+    "continueWithLazycat": "使用懒猫账户登录"
+  },
+  "shell": {
+    "newChat": "新聊天",
+    "loading": "加载中…",
+    "brandSubtitle": "编排器",
+    "collapseSidebar": "收起侧边栏",
+    "closeSidebar": "关闭侧边栏",
+    "openSidebar": "打开侧边栏",
+    "search": "搜索",
+    "searchPlaceholder": "搜索会话…",
+    "searchAria": "搜索会话",
+    "closeSearch": "关闭搜索",
+    "incognitoDim": {
+      "notice": "隐身模式已开启，这些聊天不受影响",
+      "noticeInChat": "隐身模式，此聊天不会保存"
+    },
+    "userMenu": {
+      "open": "打开用户菜单",
+      "settings": "设置",
+      "admin": "管理面板",
+      "logout": "退出登录"
+    },
+    "userFallback": "用户",
+    "logout": "退出登录",
+    "adminLink": "管理",
+    "conversationCount_one": "{{count}} 个会话",
+    "conversationCount_other": "{{count}} 个会话",
+    "emptyConversations": "还没有会话。",
+    "noResults": "没有找到“{{query}}”的结果。",
+    "lastModel": "上次模型：{{label}}",
+    "renameConversation": "重命名会话 {{title}}",
+    "deleteConversation": "删除会话 {{title}}",
+    "providerLabelDefault": "模型",
+    "providerLabelCouncil": "委员会（多个模型）",
+    "history": {
+      "recent": "最近",
+      "empty": "还没有会话",
+      "justNow": "刚刚",
+      "minutes": "{{count}} 分钟",
+      "hours": "{{count}} 小时",
+      "days": "{{count}} 天",
+      "today": "今天",
+      "yesterday": "昨天",
+      "thisWeek": "本周",
+      "thisMonth": "本月",
+      "older": "更早"
+    }
+  },
+  "search": {
+    "aria": "搜索会话",
+    "placeholder": "搜索标题和消息…",
+    "typeToSearch": "输入内容搜索你的会话。",
+    "loading": "搜索中…",
+    "noResults": "没有找到“{{query}}”的结果。",
+    "kbdHint": "按 {{shortcut}} 搜索",
+    "resultCount_one": "{{count}} 个结果",
+    "resultCount_other": "{{count}} 个结果"
+  },
+  "chat": {
+    "auto": "自动",
+    "incognitoChip": "隐身 · 不保存",
+    "incognitoBar": {
+      "label": "隐身聊天",
+      "exit": "退出隐身模式",
+      "iconAlt": "隐身模式已开启"
+    },
+    "incognito": {
+      "moreInfoLink": "更多信息",
+      "explainer": {
+        "title": "关于隐身模式",
+        "p1": "此会话中的聊天不会保存到历史记录。退出隐身模式后，会话会消失。",
+        "p2": "我们不会使用你在这里输入的内容改进模型，也不会保存对话、记忆或附件。",
+        "p3": "这些数据不会用于模型训练、个性化或产品分析。系统只记录匿名使用指标（token 数、请求次数），用于计费和防滥用。",
+        "dismiss": "关闭",
+        "close": "关闭"
+      }
+    },
+    "councilChip_one": "委员会 · {{count}} 个模型",
+    "councilChip_other": "委员会 · {{count}} 个模型",
+    "mixinChip_one": "混合 · {{count}} 个模型",
+    "mixinChip_other": "混合 · {{count}} 个模型",
+    "disclaimer": "可能会出错。",
+    "connectHere": "在这里连接",
+    "rejectedOne": "不支持“{{names}}”。只允许图片和 PDF。",
+    "rejectedMany": "{{count}} 个不支持的文件（{{names}}）。只允许图片和 PDF。",
+    "greeting": {
+      "morning": "早上好",
+      "afternoon": "下午好",
+      "evening": "晚上好"
+    },
+    "welcome": {
+      "titlePrivate": "想私下探索什么？",
+      "titleCouncil": "什么问题值得共同推敲？",
+      "titleMixin": "想比较什么？",
+      "titleDefault": "想解决什么问题？",
+      "councilSubtitle_one": "<accent>{{count}} 个模型</accent>将参与讨论并收敛答案。",
+      "councilSubtitle_other": "<accent>{{count}} 个模型</accent>将参与讨论并收敛答案。",
+      "singleSubtitle": "开启 <accent>委员会</accent>，让多个模型一起推敲。"
+    },
+    "councilWarning": "至少连接 2 个提供商才能使用委员会",
+    "goToProviders": "前往提供商 →",
+    "input": {
+      "placeholder": {
+        "incognito": "不保存地输入…",
+        "council": "询问委员会…",
+        "mixin": "让模型一起回答…",
+        "reply": "回复…",
+        "default": "输入消息…"
+      },
+      "dropHint": "拖放以附加",
+      "removeFile": "移除文件",
+      "attachFile": "添加文件",
+      "modeGroup": "聊天模式",
+      "singleMode": "单模型",
+      "councilMode": "委员会",
+      "mixinMode": "混合",
+      "incognitoMode": "隐身",
+      "incognitoActivate": "开启隐身模式",
+      "incognitoDeactivate": "关闭隐身模式",
+      "incognitoNotice": "不会保存。只记录使用指标。",
+      "autoManaged": "自动管理",
+      "modeContext": {
+        "singleTitle": "一个模型，直接回答",
+        "singleDescription": "选择一个模型，或让自动模式为本次请求选择。",
+        "mixinTitle": "{{count}} 个模型，一个答案",
+        "mixinDescriptionAll": "你的 {{count}} 个活动模型会并行参与。",
+        "mixinDescriptionCapped": "你的 {{count}} 个活动模型中会有 8 个并行参与。",
+        "mixinNote": "更深入，也会花更多时间和 token。",
+        "councilTitle": "{{count}} 个模型共同推敲",
+        "councilDescription": "它们会提出方案、相互质询并收敛后再回答。"
+      },
+      "modelSelectorTitle": {
+        "council": "委员会模式下自动选择模型",
+        "mixin": "混合模式下自动选择模型",
+        "single": "选择模型"
+      },
+      "modelSearchPlaceholder": "搜索模型…",
+      "autoDescription": "为你的消息选择最合适的可用模型",
+      "modelLoading": "加载中…",
+      "modelEmpty": "在设置中连接提供商",
+      "effortTitle": "模型变体",
+      "effortVariant": "变体",
+      "effortSelectHeader": "选择变体",
+      "effortSelectSub": "本次请求的模型选项",
+      "effortSearchPlaceholder": "搜索变体…",
+      "effortEmpty": "变体：{{variant}}",
+      "sendTitle": "发送消息",
+      "sendBlocked": {
+        "noProviders": "连接一个提供商以开始",
+        "councilNeeds2": "委员会至少需要 2 个提供商",
+        "loading": "模型加载中…",
+        "noModels": "没有可用模型"
+      },
+      "stopTitle": "停止生成"
+    },
+    "deliberation": {
+      "propose": "提出方案",
+      "debate": "辩论",
+      "vote": "投票",
+      "synthesize": "综合"
+    },
+    "quickActions": {
+      "write": "写作",
+      "search": "搜索",
+      "ideas": "灵感"
+    },
+    "quickActionPrefixes": {
+      "write": "帮我写 ",
+      "search": "搜索关于 ",
+      "ideas": "一起头脑风暴 "
+    },
+    "banner": {
+      "councilConvening": "Roundtable：正在召集委员会"
+    },
+    "message": {
+      "copy": "复制",
+      "copyButton": "复制消息",
+      "copiedShort": "已复制！",
+      "copied": "已复制到剪贴板",
+      "regenerate": "重新生成",
+      "regenerateAria": "重新生成回复",
+      "thumbsUp": "标记为有帮助",
+      "thumbsUpTitle": "有帮助",
+      "thumbsDown": "标记为无帮助",
+      "thumbsDownTitle": "无帮助",
+      "thinking": "思考中…",
+      "responding": "回复中…",
+      "reasoning": "推理",
+      "webSearch": {
+        "one": "我搜索了网页",
+        "other": "我搜索了网页（{{count}} 次查询）",
+        "sources_one": "{{count}} 个来源",
+        "sources_other": "{{count}} 个来源"
+      },
+      "pythonRun": {
+        "one": "我运行了 Python",
+        "other": "我运行了 Python（{{count}} 次）"
+      },
+      "pythonCode": "代码",
+      "pythonError": "错误",
+      "pythonOutput": "输出",
+      "pythonEmpty": "（无输出）",
+      "pythonTimeout": "执行超时。",
+      "pythonTruncated": "输出已截断。",
+      "imageAlt": "已附加图片",
+      "pdfFallback": "document.pdf",
+      "fileFallback": "文件",
+      "pageCount_one": "页",
+      "pageCount_other": "页",
+      "placeholder": "分析这个：",
+      "councilStarting": "正在启动真实委员会…",
+      "councilWaitingProposals": "正在等待已连接模型的真实提案。"
+    },
+    "council": {
+      "badge_one": "委员会 · {{count}} 个模型",
+      "badge_other": "委员会 · {{count}} 个模型",
+      "badgeBase": "委员会",
+      "consensusByVote": "共识选中",
+      "consensusByMajority": "多数选中",
+      "proposalsCollecting": "正在收集提案",
+      "debateInProgress": "辩论进行中",
+      "votingInProgress": "投票进行中",
+      "synthesizing": "正在起草最终综合",
+      "tally": "{{for}} / {{total}} 票",
+      "tallyEmpty": "{{votes}} / {{total}} 个提案",
+      "answerEyebrow": "共识答案",
+      "synthesizingAria": "起草中…",
+      "generatingProposals": "模型正在生成提案…",
+      "debating": "委员会正在比较不同方法…",
+      "voting": "模型正在投票选择最佳提案…",
+      "synthesizingFull": "胜出模型正在起草最终回复…",
+      "explorerToggle": "查看委员会如何逐步推敲",
+      "tab": {
+        "proposals": "提案",
+        "debate": "辩论",
+        "vote": "投票"
+      },
+      "tabHint": {
+        "proposals": "每个模型提出自己的方法",
+        "debate": "它们比较优点和不足",
+        "vote": "它们选出最适合作为共识基础的方案"
+      },
+      "lockedHint": "此步骤尚未开始",
+      "chip": {
+        "winner": "胜出提案",
+        "pending": "提案已就绪",
+        "for": "赞成票",
+        "changed": "改票",
+        "against": "反对票"
+      },
+      "summary": {
+        "debateEvaluated": "评估每个提案并提出共同基础",
+        "debateMissing": "此会话未记录辩论详情",
+        "voteMissing": "已投票"
+      },
+      "tier": {
+        "strong": "强模型",
+        "light": "轻模型"
+      },
+      "angle": {
+        "pragmatic": "务实",
+        "robust": "稳健",
+        "economic": "经济",
+        "innovative": "创新",
+        "secure": "安全",
+        "user-centric": "用户中心"
+      },
+      "angleTitle": "分配视角：{{angle}}",
+      "confidence": {
+        "high": "高置信度",
+        "medium": "中等置信度",
+        "low": "低置信度"
+      },
+      "riskLabel": "风险：",
+      "improvementLabel": "请求改进：",
+      "sourcesLabel": "已验证来源",
+      "thinkingRow": "正在处理此步骤…",
+      "thinkingAria": "处理中",
+      "explorerAria": "推敲步骤",
+      "empty": {
+        "debate": "此会话未保存辩论详情。",
+        "generic": "此步骤暂无数据。"
+      }
+    },
+    "errors": {
+      "noProvidersConnected": "发送前请先在设置中连接一个提供商。",
+      "councilNeedsProviders": "委员会至少需要 2 个已连接的提供商。",
+      "loadConversationFailed": "加载会话失败",
+      "loadCouncilConfigFailed": "加载委员会配置失败",
+      "loadModelsFailed": "加载模型失败",
+      "loadProvidersFailed": "加载提供商失败",
+      "loadActiveModelsFailed": "加载活动模型失败",
+      "loadMemoriesFailed": "加载记忆失败",
+      "saveMemoryFailed": "保存记忆失败",
+      "updateMemoryFailed": "更新记忆失败",
+      "deleteMemoryFailed": "删除记忆失败",
+      "updateCouncilConfigFailed": "更新委员会配置失败",
+      "deleteCouncilConfigFailed": "删除委员会配置失败",
+      "loadAdminMetricsFailed": "加载管理指标失败",
+      "connectedSuccessfully": "连接成功！",
+      "failedToConnect": "连接失败",
+      "connectionSuccessful": "连接成功！",
+      "connectionFailed": "连接失败",
+      "networkErrorDuringTest": "测试期间发生网络错误",
+      "openAiConnected": "已连接 OpenAI，可使用 ChatGPT Plus/Pro。",
+      "openAiLoginFailed": "OpenAI Codex 登录失败，请重试。",
+      "loadUsageDataFailed": "加载使用数据失败",
+      "councilVoiceError": "无法完成此次参与：{{message}}",
+      "rateLimitExceeded": "已尝试的 {{count}} 个模型都遇到配额或频率限制。请稍后重试，或切换提供商。",
+      "allCandidatesExhausted": "你连接的提供商已达频率限制或配额不足。请在设置中检查计费，或连接其他提供商。"
+    },
+    "confirmLeaveStreaming": "回复仍在生成中。现在离开会丢失你刚发送的最后一条消息。仍要离开吗？"
+  },
+  "settings": {
+    "title": "设置",
+    "sectionsAria": "设置分区",
+    "tabs": {
+      "profile": "个人资料",
+      "providers": "提供商",
+      "usage": "用量",
+      "council": "委员会",
+      "memory": "记忆"
+    },
+    "dismissNotice": "关闭通知",
+    "connectedCount_one": "已连接 {{count}} 个",
+    "connectedCount_other": "已连接 {{count}} 个",
+    "ofTotalCouncil": "共 {{total}} 个 · 参与委员会",
+    "searchProviders": "搜索提供商...",
+    "noProvidersConnected": "没有已连接的提供商。请在设置中连接。",
+    "noModelsMatchSearch": "没有匹配的模型。",
+    "filter": { "all": "全部", "connected": "已连接", "popular": "热门" },
+    "empty": {
+      "title": "没有已连接的提供商",
+      "body": "至少连接一个提供商才能开始聊天。已连接的提供商可参与委员会模式。"
+    },
+    "group": {
+      "connected": "已连接",
+      "popular": "热门",
+      "results": "结果",
+      "all": "全部提供商"
+    },
+    "showAll": "显示全部提供商（{{count}}）",
+    "council": {
+      "membersTitle": "委员会成员",
+      "membersDesc": "多个模型会提出方案、辩论并投票，收敛成一个答案。",
+      "manualBadge_one": "手动 · {{count}} 个模型",
+      "manualBadge_other": "手动 · {{count}} 个模型",
+      "auto": "自动",
+      "participatingNow": "当前参与",
+      "autoSelection": "<accent>自动选择</accent> — 委员会会从每个已连接提供商中选择一个强模型和一个轻模型。",
+      "membersButton": "委员会成员",
+      "needTwo": "至少连接 2 个提供商才能配置委员会。",
+      "resetAuto": "重置为自动"
+    },
+    "disconnect": {
+      "title": "断开提供商",
+      "message": "确定要断开 <strong>{{name}}</strong> 吗？已保存的 API key 和相关配置都会被删除。",
+      "confirm": "断开",
+      "cancel": "取消"
+    },
+    "providerRow": {
+      "connected": "已连接",
+      "chatGptOAuth": "ChatGPT OAuth",
+      "modelCount_one": "{{count}} 个模型",
+      "modelCount_other": "{{count}} 个模型",
+      "docs": "文档",
+      "disconnectAria": "断开提供商",
+      "disconnect": "断开",
+      "credential": "凭据",
+      "customConfig": "自定义配置",
+      "activeModels": "活动模型",
+      "codexTitle": "ChatGPT Plus/Pro",
+      "codexBody": "登录 OpenAI 后，无需 API key 即可使用 Codex 支持的模型。",
+      "codexConnecting": "正在打开...",
+      "codexConnect": "使用 OpenAI 登录",
+      "apiKeyPlaceholder": "粘贴你的 {{env}}...",
+      "apiKeyPlaceholderGeneric": "粘贴你的 API key...",
+      "hideKey": "隐藏 key",
+      "showKey": "显示 key",
+      "connecting": "连接中...",
+      "connect": "连接",
+      "testing": "测试中...",
+      "test": "测试",
+      "advancedHide": "隐藏高级选项",
+      "advancedShow": "高级选项",
+      "advancedSection": "提供商配置",
+      "package": "包",
+      "defaultEndpoint": "默认端点",
+      "standardEndpoint": "标准提供商端点",
+      "customBaseUrl": "自定义 base URL",
+      "customEndpointPath": "自定义端点路径",
+      "customHeadersJson": "自定义 headers JSON",
+      "health": {
+        "checking": "正在检查提供商状态",
+        "checkingTitle": "正在检查状态…",
+        "operational": "提供商运行正常",
+        "unavailable": "提供商不可用：{{error}}",
+        "unknownError": "未知错误"
+      }
+    },
+    "providerSelector": {
+      "selectModel": "选择模型",
+      "search": "搜索模型...",
+      "loading": "加载中...",
+      "empty": "没有已连接的提供商。请在设置中连接。",
+      "noMatch": "没有匹配的模型。"
+    },
+    "memory": {
+      "title": "使用记忆",
+      "subtitle": "允许在未来聊天中使用这些数据作为上下文。此偏好会保存在当前浏览器中。",
+      "listTitle": "已保存记忆",
+      "listSub": "你可以修改或删除任何条目。",
+      "add": "添加记忆",
+      "content": "记忆内容",
+      "tags": "标签",
+      "tagsPlaceholder": "项目、偏好",
+      "save": "保存记忆",
+      "saveChanges": "保存更改",
+      "saving": "保存中…",
+      "cancel": "取消",
+      "empty": "还没有保存的记忆",
+      "emptySub": "可以手动添加，也可以让 Roundtable 在正常对话中学习。",
+      "loading": "加载记忆中…",
+      "retry": "重试",
+      "editAria": "编辑记忆",
+      "deleteAria": "删除记忆",
+      "edit": "编辑",
+      "delete": "删除",
+      "deleting": "删除中…"
+    },
+    "activeModels": {
+      "title": "活动模型 · {{provider}}",
+      "aria": "{{provider}} 的活动模型",
+      "body": "选择系统中要显示的模型。全选时会显示所有模型。",
+      "loading": "加载中…",
+      "empty": "此提供商没有可用模型。",
+      "all": "全选",
+      "none": "全不选",
+      "cancel": "取消",
+      "save": "保存",
+      "saving": "保存中…",
+      "saveErrorFallback": "无法保存"
+    },
+    "councilMembers": {
+      "title": "委员会成员",
+      "aria": "委员会成员",
+      "closeAria": "关闭",
+      "selectedCount_one": "已选 {{count}} 个 · 至少 2 个 · 最多 8 个",
+      "selectedCount_other": "已选 {{count}} 个 · 至少 2 个 · 最多 8 个",
+      "autoLabel": "使用自动选择",
+      "autoBody": "模型会从已连接的提供商中自动选择。",
+      "tier": {
+        "strong": "强模型",
+        "light": "轻模型"
+      },
+      "empty": "没有可用的文本模型。",
+      "cancel": "取消",
+      "save": "保存",
+      "saving": "保存中…",
+      "errors": {
+        "lessThan2": "至少选择 2 个模型",
+        "moreThan8": "最多允许 8 个模型",
+        "lessThan2Providers": "需要至少 2 个不同提供商"
+      },
+      "saveErrorFallback": "无法保存配置"
+    }
+  },
+  "modal": {
+    "confirm": {
+      "processing": "处理中…",
+      "cancel": "取消",
+      "confirm": "确认"
+    },
+    "delete": {
+      "title": "删除会话",
+      "aria": "删除会话",
+      "body": "确定要删除“{{title}}”吗？它将不再出现在历史记录中。",
+      "cancel": "取消",
+      "confirm": "删除",
+      "deleting": "删除中…"
+    },
+    "rename": {
+      "title": "重命名会话",
+      "aria": "重命名会话",
+      "regenerateTitle": "根据会话用 AI 生成标题",
+      "regenerating": "生成中…",
+      "regenerateWithAi": "用 AI 生成",
+      "cancel": "取消",
+      "save": "保存",
+      "saving": "保存中…"
+    }
+  },
+  "onboarding": {
+    "wizard": {
+      "aria": "入门向导",
+      "stepAria": "第 {{current}} 步，共 4 步",
+      "stepLabel": "第 {{current}} 步，共 4 步",
+      "step1Title": "选择第一个提供商",
+      "step2Title": "连接账号",
+      "step3Title": "验证连接",
+      "step4Title": "选择默认模型",
+      "step1Body": "先选择一个提供商开始。之后可以在设置中添加更多。",
+      "step1Loading": "加载中…",
+      "step1Empty": "目前没有可用的热门提供商。",
+      "step1Badge": "OAuth",
+      "step1ModelCount": "{{count}} 个模型 · {{kind}}",
+      "step1Popular": "热门",
+      "step1Support": "支持",
+      "step2PasteKey": "粘贴 <accent>{{name}}</accent> 的 API key。保存前会先加密。",
+      "step2CodexTitle": "<accent>Codex 使用 ChatGPT Plus 认证。</accent>",
+      "step2CodexBody": "我们会带你前往设置连接 OpenAI 账号。回来后会有一个模型可直接聊天。",
+      "step2CodexButton": "连接 ChatGPT Plus",
+      "step2CodexButtonLoading": "连接中…",
+      "step2ShowKey": "显示 API key",
+      "step2HideKey": "隐藏 API key",
+      "step2AdvancedShow": "高级选项（baseURL、headers）",
+      "step2AdvancedHide": "隐藏高级选项",
+      "step2AdvancedBaseUrl": "Base URL（可选）",
+      "step2AdvancedHeaders": "Headers JSON（可选，例如 {\"X-Custom\": \"value\"}）",
+      "step3Body": "我们会用最小调用验证你的 key，避免第一次聊天才发现问题。",
+      "step3Validate": "验证连接",
+      "step3Skip": "跳过（降级）",
+      "step3Validating": "验证中…",
+      "step3Success": "连接成功",
+      "step3ErrorFallback": "无法验证连接",
+      "step3Retry": "重试",
+      "step4Body": "选择你想开始使用的模型。之后可以在聊天选择器里更改。",
+      "step4Loading": "模型加载中…",
+      "step4NoModels": "{{name}} 没有活动模型。前往<link>设置</link>启用。",
+      "back": "返回",
+      "cancel": "取消",
+      "next": "下一步",
+      "nextConnecting": "连接中…",
+      "start": "开始聊天",
+      "startConnecting": "连接中…",
+      "connectErrorFallback": "无法连接"
+    },
+    "connect": {
+      "title": "连接提供商",
+      "aria": "连接提供商",
+      "body": "粘贴 API key 即可开始。高级选项（Codex OAuth、自定义 baseURL）请前往设置。",
+      "providerLabel": "提供商",
+      "loading": "加载中…",
+      "errorSuffix": "前往<link>设置</link>",
+      "empty": "没有可用的热门提供商。<link>查看全部</link>",
+      "apiKeyLabel": "API key",
+      "apiKeyOf": "{{name}} 的 API key",
+      "showKey": "显示 API key",
+      "hideKey": "隐藏 API key",
+      "cancel": "取消",
+      "submit": "连接",
+      "submitLoading": "连接中…",
+      "errorEmpty": "粘贴 API key 后继续。",
+      "errorFallback": "无法连接"
+    },
+    "copy": {
+      "new": {
+        "title": "连接第一个提供商以开始",
+        "body": "Roundtable 需要 API key 才能调用模型。请在提供商中添加后开始使用。",
+        "cta": "前往提供商 →"
+      },
+      "returning": {
+        "title": "你还没有连接任何提供商",
+        "body": "没有活动提供商就无法发送消息。现在连接，随后即可使用。",
+        "cta": "前往提供商 →"
+      }
+    }
+  },
+  "usage": {
+    "title": "AI 用量",
+    "heatmap": {
+      "title": "用量热力图",
+      "loading": "加载热力图中…",
+      "error": "热力图失败：{{error}}",
+      "periodLabel": "最近 {{period}}",
+      "less": "少",
+      "more": "多",
+      "totalLabel": "总 token（周期内）",
+      "peakLabel": "峰值日",
+      "activeDaysLabel": "活跃天数"
+    },
+    "summary": "{{period}} · {{modelsCount}} 个{{modelsLabel}} · {{providersCount}} 个{{providersLabel}}",
+    "summaryAll": "全部时间",
+    "summary30d": "最近 30 天",
+    "summaryModel_one": "模型",
+    "summaryModel_other": "模型",
+    "summaryProvider_one": "提供商",
+    "summaryProvider_other": "提供商",
+    "periodToggle": {
+      "total": "全部",
+      "days30": "30 天"
+    },
+    "retry": "重试",
+    "empty": {
+      "title": "没有用量数据",
+      "body": "开始聊天后即可看到指标"
+    },
+    "kpi": {
+      "estimatedCost": "估算费用",
+      "estimatedCostDetail": "包含估算值",
+      "totalTokens": "总 token",
+      "tokensInOut": "{{in}} 输入 / {{out}} 输出",
+      "requests": "请求数",
+      "tokensPerReq": "约 {{count}} token/请求",
+      "avgLatency": "平均延迟",
+      "latencySlow": "慢",
+      "latencyFast": "快"
+    },
+    "charts": {
+      "tokensByProvider": "按提供商统计 token",
+      "costDistribution": "费用分布",
+      "latencyVsTokens": "延迟与 token（点大小 = 请求数）",
+      "scatterLatency": "延迟",
+      "scatterTokens": "Token",
+      "input": "输入",
+      "output": "输出",
+      "scatterTooltip": {
+        "latency": "延迟：",
+        "tokens": "Token：",
+        "requests": "请求："
+      }
+    },
+    "table": {
+      "title": "按模型明细",
+      "estimatedBadge": "估算",
+      "estimatedTooltip": "由于缺少输入/输出拆分，部分费用为估算值",
+      "estimatedCellTooltip": "估算费用（无输入/输出拆分）",
+      "modelCount_one": "{{count}} 个模型",
+      "modelCount_other": "{{count}} 个模型",
+      "headers": {
+        "provider": "提供商",
+        "model": "模型",
+        "input": "输入",
+        "output": "输出",
+        "total": "总计",
+        "reqs": "请求",
+        "cost": "费用",
+        "latency": "延迟"
+      }
+    },
+    "insights": {
+      "title": "洞察"
+    }
+  },
+  "admin": {
+    "title": "管理仪表盘",
+    "subtitle": "聚合平台指标",
+    "kpi": {
+      "totalUsers": "总用户",
+      "activeToday": "今日活跃",
+      "totalTokens": "总 token",
+      "totalRequests": "总请求",
+      "registeredToday": "今日新增",
+      "activationRate": "激活率 %",
+      "providerConnectionRate": "提供商 %",
+      "councilAdoption": "委员会 %",
+      "averageTime": "平均时间",
+      "medianTime": "中位时间",
+      "usersWithChat": "用户",
+      "activeLastWeek": "上周活跃",
+      "activeThisWeek": "本周活跃",
+      "retentionRate": "留存"
+    },
+    "chart": {
+      "registrations": "每日注册",
+      "activeUsers": "每日活跃用户",
+      "tokensByProvider": "按提供商统计 token",
+      "tokens": "Token",
+      "modes": "单模型 vs 委员会",
+      "latency": "按提供商统计平均延迟",
+      "avgLatency": "平均延迟",
+      "costs": "按模型估算费用",
+      "estimatedCost": "估算费用",
+      "tokenRatio": "输入/输出 token 比例",
+      "inputOutputRatio": "输入/输出比例",
+      "timeToFirstChat": "首次聊天耗时",
+      "retention": "7 日留存",
+      "demographics": "用户分布",
+      "countries": "国家/地区",
+      "timezones": "时区"
+    },
+    "table": {
+      "provider": "提供商",
+      "model": "模型",
+      "tokens": "Token",
+      "requests": "请求",
+      "cost": "估算费用",
+      "empty": "还没有用量数据"
+    },
+    "period": {
+      "days30": "30 天",
+      "days90": "90 天",
+      "total": "全部时间"
+    },
+    "error": {
+      "retry": "重试"
+    },
+    "empty": "暂无可用数据，用户与平台交互后会显示指标。"
+  },
+  "profile": {
+    "title": "个人资料",
+    "subtitle": "个性化你的体验",
+    "displayName": "显示名称",
+    "displayNamePlaceholder": "希望我们怎么称呼你？",
+    "displayNameHelp": "这个名称会显示在个人资料和聊天中。",
+    "country": "国家/地区",
+    "timezone": "时区",
+    "notDetected": "未检测到",
+    "language": "语言",
+    "languageHelp": "选择你的首选语言。",
+    "langZH": "中文",
+    "langEN": "English",
+    "langES": "Español",
+    "sessions": "活跃会话",
+    "sessionsHelp": "你的账号当前登录的设备。",
+    "noSessions": "没有活跃会话。",
+    "revokeSession": "撤销",
+    "browserUnknown": "未知",
+    "justNow": "刚刚",
+    "minutesAgo": "{{count}} 分钟前",
+    "hoursAgo": "{{hours}} 小时前",
+    "daysAgo": "{{days}} 天前",
+    "save": "保存",
+    "saving": "保存中…",
+    "saved": "已保存！"
+  }
+}

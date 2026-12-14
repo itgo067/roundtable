@@ -58,6 +58,7 @@ function renderLoginPage() {
 describe('LoginPage — auth-ui visual polish', () => {
   beforeEach(() => {
     mockNavigate.mockReset();
+    vi.unstubAllEnvs();
   });
 
   afterEach(() => {
@@ -199,6 +200,27 @@ describe('LoginPage — auth-ui visual polish', () => {
       const link = screen.getByRole('link');
       expect(link.className).not.toContain('text-blue-400');
       expect(link.className).not.toContain('text-blue-300');
+    });
+  });
+
+  describe('Lazycat sign-in', () => {
+    it('shows the Lazycat account button only when Lazycat auth is enabled', () => {
+      vi.stubEnv('VITE_LAZYCAT_AUTH_ENABLED', 'true');
+      renderLoginPage();
+      expect(screen.getByRole('button', { name: /lazycat account/i })).toBeInTheDocument();
+    });
+
+    it('does not automatically start Lazycat auth before the user clicks', () => {
+      vi.stubEnv('VITE_LAZYCAT_AUTH_ENABLED', 'true');
+      renderLoginPage();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('navigates to Lazycat sign-in when the Lazycat account button is clicked', async () => {
+      vi.stubEnv('VITE_LAZYCAT_AUTH_ENABLED', 'true');
+      renderLoginPage();
+      screen.getByRole('button', { name: /lazycat account/i }).click();
+      expect(mockNavigate).toHaveBeenCalledWith('/lazycat-signin');
     });
   });
 });

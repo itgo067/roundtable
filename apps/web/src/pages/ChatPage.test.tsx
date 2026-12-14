@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import ChatPage from './ChatPage';
 import type { OnboardingState } from '../lib/onboarding-helpers';
@@ -58,7 +58,7 @@ const mockUseModels = vi.hoisted(() =>
       loading: false,
       error: null,
       searchModels: vi.fn(() => []),
-      refetch: vi.fn(),
+      refetch: vi.fn(async () => undefined),
     })
   )
 );
@@ -78,7 +78,7 @@ const mockUseSettings = vi.hoisted(() =>
       codexConnecting: false,
       codexNotice: null,
       pendingDisconnect: null,
-      fetchUserProviders: vi.fn(),
+      fetchUserProviders: vi.fn(async () => undefined),
       testConnection: vi.fn(),
       handleConnect: vi.fn(),
       requestDisconnect: vi.fn(),
@@ -600,6 +600,44 @@ describe('ChatPage — onboarding wizard (Fase 2.3)', () => {
     // The mock received open=true
     const lastCallProps = mockOnboardingWizard.mock.calls.at(-1)?.[0];
     expect(lastCallProps?.open).toBe(true);
+  });
+
+  it('completion refreshes providers and models so chat is usable without reload', async () => {
+    const fetchUserProviders = vi.fn(async () => undefined);
+    const refetchModels = vi.fn(async () => undefined);
+
+    mockUseSettings.mockReturnValue({
+      userProviders: [],
+      userProvidersLoading: false,
+      fetchUserProviders,
+    });
+    mockUseModels.mockReturnValue({
+      models: [],
+      loading: false,
+      error: null,
+      refetch: refetchModels,
+    });
+    mockUseOnboarding.mockReturnValue({
+      onboarding: {
+        kind: 'new' as const,
+        titleKey: 'onboarding.copy.new.title' as const,
+        bodyKey: 'onboarding.copy.new.body' as const,
+        ctaKey: 'onboarding.copy.new.cta' as const,
+      },
+      clearIsNew: vi.fn(),
+    });
+
+    renderChatPage();
+    fireEvent.click(screen.getByRole('button', { name: /connect here/i }));
+
+    const lastCallProps = mockOnboardingWizard.mock.calls.at(-1)?.[0];
+    await act(async () => {
+      await lastCallProps?.onCompleted('deepseek', 'deepseek-chat');
+    });
+
+    expect(localStorage.getItem('selectedModel')).toBe('deepseek:deepseek-chat');
+    expect(fetchUserProviders).toHaveBeenCalledTimes(1);
+    expect(refetchModels).toHaveBeenCalledTimes(1);
   });
 });
 

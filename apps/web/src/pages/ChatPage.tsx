@@ -78,8 +78,8 @@ export default function ChatPage() {
   const effortDropdownRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const { models, loading: modelsLoading } = useModels();
-  const { userProviders, userProvidersLoading } = useSettings();
+  const { models, loading: modelsLoading, refetch: refetchModels } = useModels();
+  const { userProviders, userProvidersLoading, fetchUserProviders } = useSettings();
   const { onboarding } = useOnboarding({ userProviders, userProvidersLoading, modelsLoading });
   const { config: councilConfig } = useCouncilConfig();
 
@@ -278,10 +278,11 @@ export default function ChatPage() {
 
   // Onboarding wizard (Fase 2.3) — called when the user finishes the
   // 4-step wizard. Sets the selected model so the chat is ready to send.
-  const handleWizardCompleted = (providerId: string, modelId: string) => {
+  const handleWizardCompleted = async (providerId: string, modelId: string) => {
     const key = `${providerId}:${modelId}`;
     setSelectedModel(key);
     storage.set('selectedModel', key);
+    await Promise.all([fetchUserProviders(), refetchModels()]);
   };
 
   const setSelectedEffortPersist = (effort: string) => {

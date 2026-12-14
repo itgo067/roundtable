@@ -10,7 +10,7 @@ export interface UseModelsReturn {
   loading: boolean;
   error: string | null;
   searchModels: (query: string) => ModelInfo[];
-  refetch: () => void;
+  refetch: () => Promise<void>;
 }
 
 export function useModels(): UseModelsReturn {
@@ -19,7 +19,7 @@ export function useModels(): UseModelsReturn {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchModels = useCallback(() => {
+  const fetchModels = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -30,26 +30,29 @@ export function useModels(): UseModelsReturn {
       return;
     }
 
-    apiGet<{ models: ModelInfo[] }>('/providers/connected')
-      .then((data) => {
-        setModels(data.models ?? []);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : t('chat.errors.loadModelsFailed'));
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    try {
+      const data = await apiGet<{ models: ModelInfo[] }>('/providers/connected');
+      setModels(data.models ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('chat.errors.loadModelsFailed'));
+    } finally {
+      setLoading(false);
+    }
   }, [t]);
 
   useEffect(() => {
-    fetchModels();
+    void fetchModels();
   }, [fetchModels]);
 
   // Keep an open tab current after the server refreshes Models.dev. A provider
   // can ship a model without the user reconnecting or manually refreshing.
   useEffect(() => {
-    const timer = window.setInterval(fetchModels, 15 * 60 * 1000);
+    const timer = window.setInterval(
+      () => {
+        void fetchModels();
+      },
+      15 * 60 * 1000
+    );
     return () => window.clearInterval(timer);
   }, [fetchModels]);
 
@@ -58,7 +61,7 @@ export function useModels(): UseModelsReturn {
   // Listener is added once per mount and removed on unmount.
   useEffect(() => {
     const handler = () => {
-      fetchModels();
+      void fetchModels();
     };
     window.addEventListener(PROVIDERS_CHANGED_EVENT, handler);
     return () => {
