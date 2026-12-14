@@ -13,6 +13,8 @@ import { getDailyUsageHeatmap } from '../lib/usage-heatmap';
 
 const router = Router();
 
+type InterfaceLanguage = 'zh' | 'en' | 'es';
+
 interface UsageRow {
   providerId: string;
   modelId: string;
@@ -35,7 +37,21 @@ interface UsageTotals {
   avgLatencyMs: number;
 }
 
-function computeInsights(rows: UsageRow[], totals: UsageTotals): string[] {
+function resolveInterfaceLanguage(value: unknown): InterfaceLanguage {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw !== 'string') return 'zh';
+  const normalized = raw.toLowerCase();
+  if (normalized === 'zh' || normalized.startsWith('zh-')) return 'zh';
+  if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
+  if (normalized === 'es' || normalized.startsWith('es-')) return 'es';
+  return 'zh';
+}
+
+function computeInsights(
+  rows: UsageRow[],
+  totals: UsageTotals,
+  interfaceLanguage: InterfaceLanguage = 'zh'
+): string[] {
   if (rows.length === 0) return [];
 
   const insights: string[] = [];
@@ -44,7 +60,13 @@ function computeInsights(rows: UsageRow[], totals: UsageTotals): string[] {
   const topModel = rows.reduce((max, row) => (row.totalTokens > max.totalTokens ? row : max));
   const topModelPct =
     totals.totalTokens > 0 ? Math.round((topModel.totalTokens / totals.totalTokens) * 100) : 0;
-  insights.push(`${topModel.modelId} es tu modelo más usado (${topModelPct}% de los tokens)`);
+  insights.push(
+    interfaceLanguage === 'zh'
+      ? `${topModel.modelId} 是你最常使用的模型（占 ${topModelPct}% token）`
+      : interfaceLanguage === 'es'
+        ? `${topModel.modelId} es tu modelo más usado (${topModelPct}% de los tokens)`
+        : `${topModel.modelId} is your most-used model (${topModelPct}% of tokens)`
+  );
 
   // Best cost/request ratio
   const bestRatio = rows
@@ -59,13 +81,23 @@ function computeInsights(rows: UsageRow[], totals: UsageTotals): string[] {
 
   if (bestRatio.ratio < Infinity) {
     insights.push(
-      `${bestRatio.provider} tiene la mejor relación costo/request ($${bestRatio.ratio.toFixed(4)}/req)`
+      interfaceLanguage === 'zh'
+        ? `${bestRatio.provider} 的单次请求成本最低（$${bestRatio.ratio.toFixed(4)}/次）`
+        : interfaceLanguage === 'es'
+          ? `${bestRatio.provider} tiene la mejor relación costo/request ($${bestRatio.ratio.toFixed(4)}/req)`
+          : `${bestRatio.provider} has the best cost/request ratio ($${bestRatio.ratio.toFixed(4)}/req)`
     );
   }
 
   // Model count
   if (rows.length >= 3) {
-    insights.push(`Usaste ${rows.length} modelos distintos este período`);
+    insights.push(
+      interfaceLanguage === 'zh'
+        ? `这个周期内你使用了 ${rows.length} 个不同模型`
+        : interfaceLanguage === 'es'
+          ? `Usaste ${rows.length} modelos distintos este período`
+          : `You used ${rows.length} different models this period`
+    );
   }
 
   // Input/output ratio
@@ -73,12 +105,30 @@ function computeInsights(rows: UsageRow[], totals: UsageTotals): string[] {
     const ratio = totals.inputTokens / totals.outputTokens;
     const ratioStr = ratio.toFixed(1);
     const advice =
-      ratio < 0.5
-        ? 'tus respuestas son muy largas'
-        : ratio > 2
-          ? 'haces muchas preguntas detalladas'
-          : 'balanceado';
-    insights.push(`Tu ratio input/output es ${ratioStr}:1 — ${advice}`);
+      interfaceLanguage === 'zh'
+        ? ratio < 0.5
+          ? '回复偏长'
+          : ratio > 2
+            ? '问题通常更详细'
+            : '输入输出比较均衡'
+        : interfaceLanguage === 'es'
+          ? ratio < 0.5
+            ? 'tus respuestas son muy largas'
+            : ratio > 2
+              ? 'haces muchas preguntas detalladas'
+              : 'balanceado'
+          : ratio < 0.5
+            ? 'your responses are relatively long'
+            : ratio > 2
+              ? 'you ask many detailed questions'
+              : 'balanced';
+    insights.push(
+      interfaceLanguage === 'zh'
+        ? `输入/输出比例为 ${ratioStr}:1 - ${advice}`
+        : interfaceLanguage === 'es'
+          ? `Tu ratio input/output es ${ratioStr}:1 - ${advice}`
+          : `Your input/output ratio is ${ratioStr}:1 - ${advice}`
+    );
   }
 
   return insights;
@@ -159,7 +209,11 @@ router.get('/', authMiddleware, async (req: AuthenticatedRequest, res) => {
     };
 
     // Generate insights
-    const insights = computeInsights(rows, totals);
+    const insights = computeInsights(
+      rows,
+      totals,
+      resolveInterfaceLanguage(req.query.lang ?? req.query.interfaceLanguage ?? req.query.language)
+    );
 
     res.json({
       period,

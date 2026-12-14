@@ -27,12 +27,18 @@ interface SearXngRawResponse {
   results?: SearXngRawResult[];
 }
 
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 8000;
 // 8 (not 5) so the model gets enough context in ONE call to answer without
 // firing follow-up searches. Thin result sets were the main driver of the
 // "10 consultas" over-search loop: the model kept retrying because each
 // search returned too few usable hits.
 const DEFAULT_LIMIT = 8;
+const SEARXNG_REQUEST_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'Roundtable/1.0',
+  'X-Forwarded-For': '127.0.0.1',
+  'X-Real-IP': '127.0.0.1',
+};
 
 /**
  * Calls the configured SearXNG instance and returns a normalized result.
@@ -54,7 +60,7 @@ export async function webSearch(
   try {
     const res = await fetch(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: SEARXNG_REQUEST_HEADERS,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {

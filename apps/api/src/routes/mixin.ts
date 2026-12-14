@@ -98,6 +98,7 @@ function maybeExtractMixinMemories({
       userId,
       conversationId,
       messages,
+      interfaceLanguage: preferences.interfaceLanguage,
     });
     await persistExtractedMemories({
       repository: mixinMemoryRepository,

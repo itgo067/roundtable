@@ -66,6 +66,15 @@ describe('getDailyUsageHeatmap', () => {
     expect(callArgs).toContain('user-42');
   });
 
+  it('queries through the end of today so same-day usage appears immediately', async () => {
+    const prisma = makePrisma([]);
+    await getDailyUsageHeatmap({ prismaClient: prisma as never, periodDays: 1 });
+
+    const callArgs = prisma.$queryRawUnsafe.mock.calls[0] ?? [];
+    expect(callArgs[1]).toEqual(new Date('2026-06-17T00:00:00.000Z'));
+    expect(callArgs[2]).toEqual(new Date('2026-06-18T00:00:00.000Z'));
+  });
+
   it('does NOT include a userId clause when the heatmap is global', async () => {
     const prisma = makePrisma([]);
     await getDailyUsageHeatmap({ prismaClient: prisma as never, periodDays: 1 });

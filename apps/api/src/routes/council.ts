@@ -93,6 +93,7 @@ function maybeExtractCouncilMemories(ctx: CouncilExtractContext): void {
       userId: ctx.userId,
       conversationId: ctx.conversationId,
       messages: ctx.messages,
+      interfaceLanguage: ctx.preferences.interfaceLanguage,
     });
 
     await persistExtractedMemories({

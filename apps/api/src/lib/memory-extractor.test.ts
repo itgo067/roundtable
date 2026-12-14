@@ -55,6 +55,52 @@ describe('extractMemoriesFromExchange', () => {
     expect(result.memories).toEqual(['Trabaja en el proyecto Roundtable']);
   });
 
+  it('asks the extractor for Chinese memories by default', async () => {
+    const provider = plugin({
+      object: { memories: ['用户正在构建 Roundtable'] },
+      provider: 'mock',
+      model: 'm',
+    });
+
+    await extractMemoriesFromExchange(input({ provider }));
+
+    expect(provider.chatStructured).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({
+            content: expect.stringContaining('所有 "memories" 字符串必须使用中文'),
+          }),
+        ],
+      }),
+      expect.anything(),
+      'key',
+      undefined
+    );
+  });
+
+  it('keeps Spanish memory extraction when explicitly requested', async () => {
+    const provider = plugin({
+      object: { memories: ['Trabaja en el proyecto Roundtable'] },
+      provider: 'mock',
+      model: 'm',
+    });
+
+    await extractMemoriesFromExchange(input({ provider, interfaceLanguage: 'es' }));
+
+    expect(provider.chatStructured).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({
+            content: expect.stringContaining('Escribe todos los textos de "memories" en español'),
+          }),
+        ],
+      }),
+      expect.anything(),
+      'key',
+      undefined
+    );
+  });
+
   it('falls back to text parsing when structured output fails', async () => {
     const provider = plugin(new Error('unsupported'), '{"memories": ["Prefiere café"]}');
     const result = await extractMemoriesFromExchange(input({ provider }));

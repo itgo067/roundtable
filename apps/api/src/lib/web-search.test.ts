@@ -65,7 +65,7 @@ describe('webSearch', () => {
     expect(result.took_ms).toBeGreaterThanOrEqual(0);
   });
 
-  it('requests SearXNG with format=json + safesearch=0 and caps results at 8', async () => {
+  it('requests SearXNG with JSON params, proxy headers, and caps results at 8', async () => {
     const manyResults = Array.from({ length: 12 }, (_, i) => ({
       title: `Result ${i}`,
       url: `https://example.com/${i}`,
@@ -77,9 +77,15 @@ describe('webSearch', () => {
 
     const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[][] } };
     const calledUrl = String(fetchMock.mock.calls[0]?.[0]);
+    const requestInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(calledUrl).toContain('format=json');
     expect(calledUrl).toContain('safesearch=0');
     expect(calledUrl).toContain(encodeURIComponent('noticias ecuador'));
+    expect(requestInit?.headers).toMatchObject({
+      Accept: 'application/json',
+      'X-Forwarded-For': '127.0.0.1',
+      'X-Real-IP': '127.0.0.1',
+    });
     // 12 hits returned by SearXNG → tool caps at the 8-result default.
     expect(result.results).toHaveLength(8);
   });

@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const optionalString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().optional()
+);
+const optionalUrl = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().url().optional()
+);
+
 /**
  * Single source of truth for environment configuration. Validated ONCE at
  * startup so a missing/short secret aborts the process with a clear message
@@ -24,6 +33,17 @@ const EnvSchema = z.object({
   REFRESH_COOKIE_PATH: z.string().optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
   FRONTEND_URL: z.string().url().optional(),
+  // Enables trust in Lazycat MicroServer's authenticated gateway headers.
+  // Keep disabled by default so ordinary reverse proxies cannot spoof users.
+  LAZYCAT_AUTH_ENABLED: z.coerce.boolean().default(false),
+  // Optional: enables Lazycat MicroServer OIDC passwordless sign-in. Lazycat
+  // injects these only when application.oidc_redirect_path is present.
+  LAZYCAT_AUTH_OIDC_CLIENT_ID: optionalString,
+  LAZYCAT_AUTH_OIDC_CLIENT_SECRET: optionalString,
+  LAZYCAT_AUTH_OIDC_AUTH_URI: optionalUrl,
+  LAZYCAT_AUTH_OIDC_TOKEN_URI: optionalUrl,
+  LAZYCAT_AUTH_OIDC_USERINFO_URI: optionalUrl,
+  LAZYCAT_AUTH_OIDC_ISSUER_URI: optionalUrl,
   // Optional: enables Google sign-in. The /auth/google route returns 503 if unset.
   GOOGLE_CLIENT_ID: z.string().optional(),
   // Optional: enables GitHub sign-in. Both the public id and the secret must

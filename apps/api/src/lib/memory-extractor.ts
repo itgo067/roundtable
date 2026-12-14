@@ -3,6 +3,8 @@ import type { Message, ProviderPlugin } from '@chat/sdk';
 import { isUseCaseEligible } from '@chat/router';
 import { storeMemory, type MemoryRepository } from './memory';
 
+type InterfaceLanguage = 'zh' | 'en' | 'es';
+
 /**
  * Schema for the memory extractor's structured output. Keeping it narrow makes
  * parsing reliable and avoids bloating the context window with long memories.
@@ -12,7 +14,7 @@ export const ExtractedMemoriesSchema = z.object({
     .array(z.string().trim().min(1).max(500))
     .max(5)
     .describe(
-      'Lista corta de hechos atómicos sobre el usuario: preferencias, proyectos, contexto personal/profesional o restricciones. Vacía si no hay nada digno de recordar.'
+      'Short list of atomic user facts: preferences, projects, personal/professional context, constraints, or recurring tools. Empty when nothing is worth remembering. Use the requested output language.'
     ),
 });
 
@@ -25,6 +27,7 @@ export interface ExtractMemoriesInput {
   userId: string;
   conversationId?: string;
   messages: readonly Message[];
+  interfaceLanguage?: unknown;
   signal?: AbortSignal;
 }
 
@@ -52,10 +55,11 @@ export async function extractMemoriesFromExchange(
     return { memories: [] };
   }
 
-  const exchange = buildExchangeSnapshot(input.messages);
+  const interfaceLanguage = resolveInterfaceLanguage(input.interfaceLanguage);
+  const exchange = buildExchangeSnapshot(input.messages, interfaceLanguage);
   if (!exchange) return { memories: [] };
 
-  const prompt = buildExtractionPrompt(exchange);
+  const prompt = buildExtractionPrompt(exchange, interfaceLanguage);
 
   try {
     const structured = await input.provider.chatStructured(
@@ -131,17 +135,33 @@ export async function persistExtractedMemories(input: PersistMemoriesInput): Pro
   input.logger.info({ userId: input.userId, count: stored }, 'memories extracted');
 }
 
-function buildExchangeSnapshot(messages: readonly Message[]): string | null {
+function resolveInterfaceLanguage(value: unknown): InterfaceLanguage {
+  if (typeof value !== 'string') return 'zh';
+  const normalized = value.toLowerCase();
+  if (normalized === 'zh' || normalized.startsWith('zh-')) return 'zh';
+  if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
+  if (normalized === 'es' || normalized.startsWith('es-')) return 'es';
+  return 'zh';
+}
+
+function buildExchangeSnapshot(
+  messages: readonly Message[],
+  interfaceLanguage: InterfaceLanguage
+): string | null {
   const lastUser = findLastMessage(messages, 'user');
   const lastAssistant = findLastMessage(messages, 'assistant');
 
   if (!lastUser) return null;
 
+  const userLabel =
+    interfaceLanguage === 'zh' ? '用户' : interfaceLanguage === 'es' ? 'Usuario' : 'User';
+  const assistantLabel =
+    interfaceLanguage === 'zh' ? '助手' : interfaceLanguage === 'es' ? 'Asistente' : 'Assistant';
   const parts: string[] = [];
-  parts.push(`Usuario: ${truncate(lastUser.content, MAX_CONTENT_LENGTH)}`);
+  parts.push(`${userLabel}: ${truncate(lastUser.content, MAX_CONTENT_LENGTH)}`);
 
   if (lastAssistant) {
-    parts.push(`Asistente: ${truncate(lastAssistant.content, MAX_CONTENT_LENGTH)}`);
+    parts.push(`${assistantLabel}: ${truncate(lastAssistant.content, MAX_CONTENT_LENGTH)}`);
   }
 
   return parts.join('\n\n');
@@ -155,17 +175,52 @@ function findLastMessage(messages: readonly Message[], role: Message['role']): M
   return undefined;
 }
 
-function buildExtractionPrompt(exchange: string): string {
+function buildExtractionPrompt(exchange: string, interfaceLanguage: InterfaceLanguage): string {
+  if (interfaceLanguage === 'es') {
+    return [
+      'Eres un extractor de memoria a largo plazo. Analiza este intercambio de chat y extrae hechos concretos sobre el usuario que serían útiles recordar en conversaciones futuras.',
+      '',
+      'Reglas:',
+      '- Extrae solo datos del usuario: preferencias, proyectos, contexto personal/profesional, restricciones, herramientas frecuentes.',
+      '- Cada hecho debe ser atómico (una sola idea) y conciso (máximo ~200 caracteres).',
+      '- Escribe todos los textos de "memories" en español, salvo nombres propios, código o nombres de productos que deban conservarse.',
+      '- NO incluyas información sensible como contraseñas, tokens, números de tarjeta o datos de salud detallados.',
+      '- NO repitas hechos obvios ("el usuario está chateando").',
+      '- Si no hay nada digno de recordar, devuelve un array vacío.',
+      '- Responde SOLO con JSON válido de esta forma: {"memories": ["hecho 1", "hecho 2"]}',
+      '',
+      exchange,
+    ].join('\n');
+  }
+
+  if (interfaceLanguage === 'en') {
+    return [
+      'You are a long-term memory extractor. Analyze this chat exchange and extract concrete facts about the user that would be useful to remember in future conversations.',
+      '',
+      'Rules:',
+      '- Extract only user facts: preferences, projects, personal/professional context, constraints, or recurring tools.',
+      '- Each fact must be atomic (one idea) and concise (maximum ~200 characters).',
+      '- Write every "memories" string in English, except proper nouns, code, or product names that should stay as-is.',
+      '- Do NOT include sensitive information such as passwords, tokens, card numbers, or detailed health data.',
+      '- Do NOT repeat obvious facts ("the user is chatting").',
+      '- If nothing is worth remembering, return an empty array.',
+      '- Respond ONLY with valid JSON in this shape: {"memories": ["fact 1", "fact 2"]}',
+      '',
+      exchange,
+    ].join('\n');
+  }
+
   return [
-    'Eres un extractor de memoria a largo plazo. Analiza este intercambio de chat y extrae hechos concretos sobre el usuario que serían útiles recordar en conversaciones futuras.',
+    '你是长期记忆提取器。分析下面这轮聊天，提取未来对话中值得记住的用户事实。',
     '',
-    'Reglas:',
-    '- Extrae solo datos del usuario: preferencias, proyectos, contexto personal/profesional, restricciones, herramientas frecuentes.',
-    '- Cada hecho debe ser atómico (una sola idea) y conciso (máximo ~200 caracteres).',
-    '- NO incluyas información sensible como contraseñas, tokens, números de tarjeta o datos de salud detallados.',
-    '- NO repitas hechos obvios ("el usuario está chateando").',
-    '- Si no hay nada digno de recordar, devuelve un array vacío.',
-    '- Responde SOLO con JSON válido de esta forma: {"memories": ["hecho 1", "hecho 2"]}',
+    '规则：',
+    '- 只提取用户相关事实：偏好、项目、个人/职业背景、限制条件、常用工具。',
+    '- 每条事实必须是原子的（一条只表达一个意思），并且简洁（最多约 200 个字符）。',
+    '- 所有 "memories" 字符串必须使用中文；专有名词、代码或产品名可以保留原文。',
+    '- 不要包含敏感信息，例如密码、token、银行卡号或详细健康信息。',
+    '- 不要记录显而易见的事实（例如“用户正在聊天”）。',
+    '- 如果没有值得记住的内容，返回空数组。',
+    '- 只返回合法 JSON，格式如下：{"memories": ["事实 1", "事实 2"]}',
     '',
     exchange,
   ].join('\n');

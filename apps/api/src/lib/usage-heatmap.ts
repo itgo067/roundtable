@@ -52,11 +52,13 @@ export async function getDailyUsageHeatmap({
   const today = startOfDayUTC(new Date());
   const start = new Date(today);
   start.setUTCDate(start.getUTCDate() - (periodDays - 1));
+  const endExclusive = new Date(today);
+  endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
 
   // The user filter is parameterized — no string interpolation of user input
   // (only a `1` or `2` index placeholder), so $queryRawUnsafe is safe here.
-  // DATE_TRUNC + SUM(inputTokens + outputTokens) over the inclusive [start, end+1d) window.
-  const params: unknown[] = [start, today];
+  // DATE_TRUNC + SUM(inputTokens + outputTokens) over the inclusive date range.
+  const params: unknown[] = [start, endExclusive];
   let sql =
     `SELECT ` +
     `  DATE_TRUNC('day', "createdAt")::date AS day, ` +

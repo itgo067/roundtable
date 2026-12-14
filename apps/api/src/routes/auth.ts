@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcrypt';
 import { OAuth2Client } from 'google-auth-library';
 import { RegisterSchema, LoginSchema, GoogleAuthSchema } from '@chat/sdk';
+import { createHash } from 'node:crypto';
 import { prisma } from '../lib/db';
 import { signToken, authMiddleware } from '../middleware/auth';
 import type { AuthenticatedRequest } from '../middleware/auth';
@@ -42,12 +43,53 @@ async function issueRefreshCookie(res: Response, userId: string, req?: Request):
   setRefreshCookie(res, raw);
 }
 
+function firstHeaderValue(value: Request['headers'][string]): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+function lazycatHeader(req: Request, name: string): string | undefined {
+  const value = firstHeaderValue(req.headers[name.toLowerCase()]);
+  const trimmed = value?.trim();
+  return trimmed || undefined;
+}
+
+function lazycatUid(req: Request): string | undefined {
+  return (
+    lazycatHeader(req, 'x-hc-user-id') ??
+    lazycatHeader(req, 'safe_uid') ??
+    lazycatHeader(req, 'safe-uid')
+  );
+}
+
+function lazycatRole(req: Request): string | undefined {
+  return (
+    lazycatHeader(req, 'x-hc-user-role') ??
+    lazycatHeader(req, 'safe_user_groups') ??
+    lazycatHeader(req, 'safe-user-groups')
+  );
+}
+
+function lazycatSyntheticEmail(uid: string): string {
+  const slug = uid
+    .toLowerCase()
+    .replace(/[^a-z0-9._%+-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  const digest = createHash('sha256').update(uid).digest('hex').slice(0, 16);
+  return `lazycat-${slug || 'user'}-${digest}@lazycat.local`;
+}
+
 // ─── GitHub OAuth state cookie ──────────────────────────────────────────────
 // Short-lived, httpOnly, SameSite=Lax. Holds the CSRF `state` value the
 // authorize step set; the callback compares it with `req.query.state` to
 // prevent forged callbacks. 10 minutes is the GitHub-recommended window.
 const GITHUB_STATE_COOKIE = 'github_oauth_state';
 const GITHUB_STATE_MAX_AGE_MS = 10 * 60 * 1000;
+const LAZYCAT_OIDC_STATE_COOKIE = 'lazycat_oidc_state';
+const LAZYCAT_OIDC_CALLBACK_PATH = '/api/auth/lazycat/oidc/callback';
+const LAZYCAT_OIDC_SCOPES = 'openid email profile groups';
+const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
 
 function setGitHubStateCookie(res: Response, state: string): void {
   res.cookie(GITHUB_STATE_COOKIE, state, {
@@ -61,6 +103,138 @@ function setGitHubStateCookie(res: Response, state: string): void {
 
 function clearGitHubStateCookie(res: Response): void {
   res.clearCookie(GITHUB_STATE_COOKIE, { path: refreshCookiePath() });
+}
+
+interface LazycatOidcConfig {
+  clientId: string;
+  clientSecret: string;
+  authUri: string;
+  tokenUri: string;
+  userinfoUri: string;
+}
+
+interface LazycatOidcUserInfo {
+  sub?: unknown;
+  email?: unknown;
+  email_verified?: unknown;
+  name?: unknown;
+  preferred_username?: unknown;
+  groups?: unknown;
+  locale?: unknown;
+}
+
+function lazycatOidcConfig(): LazycatOidcConfig | null {
+  const clientId = process.env.LAZYCAT_AUTH_OIDC_CLIENT_ID;
+  const clientSecret = process.env.LAZYCAT_AUTH_OIDC_CLIENT_SECRET;
+  const authUri = process.env.LAZYCAT_AUTH_OIDC_AUTH_URI;
+  const tokenUri = process.env.LAZYCAT_AUTH_OIDC_TOKEN_URI;
+  const userinfoUri = process.env.LAZYCAT_AUTH_OIDC_USERINFO_URI;
+  if (!clientId || !clientSecret || !authUri || !tokenUri || !userinfoUri) return null;
+  return { clientId, clientSecret, authUri, tokenUri, userinfoUri };
+}
+
+function lazycatOidcEnabled(): boolean {
+  return process.env.LAZYCAT_AUTH_ENABLED === 'true' && lazycatOidcConfig() !== null;
+}
+
+function forwardedHost(req: Request): string {
+  return lazycatHeader(req, 'x-forwarded-host') ?? req.get('host') ?? 'localhost';
+}
+
+function forwardedProto(req: Request): string {
+  return lazycatHeader(req, 'x-forwarded-proto') ?? req.protocol ?? 'http';
+}
+
+function buildLazycatOidcRedirectUri(req: Request): string {
+  const publicWebUrl = process.env.FRONTEND_URL ?? process.env.WEB_URL;
+  if (publicWebUrl) return `${publicWebUrl.replace(/\/$/, '')}${LAZYCAT_OIDC_CALLBACK_PATH}`;
+  return `${forwardedProto(req)}://${forwardedHost(req)}${LAZYCAT_OIDC_CALLBACK_PATH}`;
+}
+
+function setLazycatOidcStateCookie(res: Response, state: string): void {
+  res.cookie(LAZYCAT_OIDC_STATE_COOKIE, state, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: refreshCookiePath(),
+    maxAge: OAUTH_STATE_MAX_AGE_MS,
+  });
+}
+
+function clearLazycatOidcStateCookie(res: Response): void {
+  res.clearCookie(LAZYCAT_OIDC_STATE_COOKIE, { path: refreshCookiePath() });
+}
+
+function stringClaim(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function lazycatOidcEmail(userInfo: LazycatOidcUserInfo, sub: string): string {
+  const email = stringClaim(userInfo.email)?.toLowerCase();
+  if (email) return email;
+  return lazycatSyntheticEmail(`oidc:${sub}`);
+}
+
+function lazycatOidcDisplayName(userInfo: LazycatOidcUserInfo, sub: string): string {
+  return stringClaim(userInfo.name) ?? stringClaim(userInfo.preferred_username) ?? sub;
+}
+
+function lazycatOidcRole(userInfo: LazycatOidcUserInfo): string | undefined {
+  if (typeof userInfo.groups === 'string') return userInfo.groups;
+  if (Array.isArray(userInfo.groups)) {
+    return userInfo.groups.map((group) => String(group)).join(',');
+  }
+  return undefined;
+}
+
+async function exchangeLazycatOidcCode(
+  code: string,
+  redirectUri: string,
+  config: LazycatOidcConfig
+): Promise<string> {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+  });
+
+  const basic = Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64');
+  const res = await fetch(config.tokenUri, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${basic}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body,
+  });
+
+  if (!res.ok) throw new Error(`Lazycat OIDC token exchange failed: HTTP ${res.status}`);
+  const data = (await res.json()) as { access_token?: unknown };
+  const accessToken = stringClaim(data.access_token);
+  if (!accessToken) throw new Error('Lazycat OIDC token response did not include access_token');
+  return accessToken;
+}
+
+async function fetchLazycatOidcUserInfo(
+  accessToken: string,
+  config: LazycatOidcConfig
+): Promise<LazycatOidcUserInfo> {
+  const res = await fetch(config.userinfoUri, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) throw new Error(`Lazycat OIDC userinfo failed: HTTP ${res.status}`);
+  return (await res.json()) as LazycatOidcUserInfo;
+}
+
+function lazycatOidcCallbackRedirect(token?: string, error?: string): string {
+  const hash = new URLSearchParams();
+  if (token) hash.set('token', token);
+  if (error) hash.set('error', error);
+  return `/lazycat-callback#${hash.toString()}`;
 }
 
 /**
@@ -130,6 +304,169 @@ router.post('/login', validateBody(LoginSchema), async (req, res) => {
   } catch (err) {
     req.log.error({ err }, 'login failed');
     res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// Lazycat MicroServer passwordless sign-in. The Lazycat gateway authenticates
+// the browser first and forwards the user's identity as headers; this endpoint
+// exchanges that trusted gateway identity for the app's normal JWT/session pair.
+router.post('/lazycat', async (req, res) => {
+  try {
+    if (process.env.LAZYCAT_AUTH_ENABLED !== 'true') {
+      res.status(404).json({ error: 'Lazycat sign-in is not enabled' });
+      return;
+    }
+
+    const uid = lazycatUid(req);
+    if (!uid) {
+      res.status(401).json({ error: 'Missing Lazycat user header' });
+      return;
+    }
+
+    const email = lazycatSyntheticEmail(uid);
+    const role = lazycatRole(req);
+    const displayName = uid;
+    let created = false;
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          name: displayName,
+          displayName,
+        },
+      });
+      created = true;
+    } else if (!user.name || !user.displayName) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(user.name ? {} : { name: displayName }),
+          ...(user.displayName ? {} : { displayName }),
+        },
+      });
+    }
+
+    const token = signToken(user.id, user.email);
+    await issueRefreshCookie(res, user.id, req);
+    res.json({
+      token,
+      user: { id: user.id, email: user.email, name: user.name, displayName: user.displayName },
+      created,
+      lazycat: { uid, role },
+    });
+  } catch (err) {
+    req.log.error({ err }, 'lazycat authentication failed');
+    res.status(500).json({ error: 'Lazycat authentication failed' });
+  }
+});
+
+router.get('/lazycat/oidc/config', (_req, res) => {
+  res.json({ enabled: lazycatOidcEnabled() });
+});
+
+router.get('/lazycat/oidc/start', (req: Request, res: Response) => {
+  const config = lazycatOidcConfig();
+  if (process.env.LAZYCAT_AUTH_ENABLED !== 'true') {
+    res.status(404).json({ error: 'Lazycat sign-in is not enabled' });
+    return;
+  }
+  if (!config) {
+    res.status(503).json({ error: 'Lazycat OIDC sign-in is not configured' });
+    return;
+  }
+
+  const state = generateState();
+  const redirectUri = buildLazycatOidcRedirectUri(req);
+  const url = new URL(config.authUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('client_id', config.clientId);
+  url.searchParams.set('redirect_uri', redirectUri);
+  url.searchParams.set('scope', LAZYCAT_OIDC_SCOPES);
+  url.searchParams.set('state', state);
+
+  setLazycatOidcStateCookie(res, state);
+  res.redirect(url.toString());
+});
+
+router.get('/lazycat/oidc/callback', async (req: Request, res: Response) => {
+  try {
+    const config = lazycatOidcConfig();
+    if (process.env.LAZYCAT_AUTH_ENABLED !== 'true' || !config) {
+      clearLazycatOidcStateCookie(res);
+      res.redirect(
+        303,
+        lazycatOidcCallbackRedirect(undefined, 'Lazycat OIDC sign-in is not configured')
+      );
+      return;
+    }
+
+    const error = typeof req.query.error === 'string' ? req.query.error : '';
+    if (error) {
+      clearLazycatOidcStateCookie(res);
+      res.redirect(303, lazycatOidcCallbackRedirect(undefined, `Lazycat OIDC error: ${error}`));
+      return;
+    }
+
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const stateParam = typeof req.query.state === 'string' ? req.query.state : '';
+    if (!code) {
+      clearLazycatOidcStateCookie(res);
+      res.redirect(303, lazycatOidcCallbackRedirect(undefined, 'Missing authorization code'));
+      return;
+    }
+
+    const stateCookie = req.cookies?.[LAZYCAT_OIDC_STATE_COOKIE];
+    if (!stateCookie || stateCookie !== stateParam) {
+      clearLazycatOidcStateCookie(res);
+      res.redirect(303, lazycatOidcCallbackRedirect(undefined, 'Invalid OIDC state'));
+      return;
+    }
+    clearLazycatOidcStateCookie(res);
+
+    const redirectUri = buildLazycatOidcRedirectUri(req);
+    const accessToken = await exchangeLazycatOidcCode(code, redirectUri, config);
+    const userInfo = await fetchLazycatOidcUserInfo(accessToken, config);
+    const sub = stringClaim(userInfo.sub);
+    if (!sub) {
+      res.redirect(
+        303,
+        lazycatOidcCallbackRedirect(undefined, 'Lazycat account is missing sub claim')
+      );
+      return;
+    }
+
+    const email = lazycatOidcEmail(userInfo, sub);
+    const displayName = lazycatOidcDisplayName(userInfo, sub);
+    const role = lazycatOidcRole(userInfo);
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          name: displayName,
+          displayName,
+          language: 'zh',
+        },
+      });
+    } else if (!user.name || !user.displayName || !user.language) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(user.name ? {} : { name: displayName }),
+          ...(user.displayName ? {} : { displayName }),
+          ...(user.language ? {} : { language: 'zh' }),
+        },
+      });
+    }
+
+    const token = signToken(user.id, user.email);
+    await issueRefreshCookie(res, user.id, req);
+    res.redirect(303, lazycatOidcCallbackRedirect(token));
+    req.log.info({ lazycatUid: sub, lazycatRole: role }, 'lazycat oidc authentication succeeded');
+  } catch (err) {
+    req.log.error({ err }, 'lazycat oidc authentication failed');
+    res.redirect(303, lazycatOidcCallbackRedirect(undefined, 'Lazycat OIDC authentication failed'));
   }
 });
 

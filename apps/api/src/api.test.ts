@@ -367,6 +367,219 @@ describe('API Integration', () => {
     expect(bcrypt.compare).toHaveBeenCalledTimes(1);
   });
 
+  describe('POST /auth/lazycat', () => {
+    beforeEach(() => {
+      delete process.env.LAZYCAT_AUTH_ENABLED;
+      mockPrisma.refreshToken.create.mockResolvedValue({ id: 'rt-lazycat' });
+    });
+
+    it('is disabled unless LAZYCAT_AUTH_ENABLED=true', async () => {
+      const res = await request(app).post('/auth/lazycat').set('X-HC-User-ID', 'mint');
+
+      expect(res.status).toBe(404);
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('returns 401 when enabled but Lazycat user headers are missing', async () => {
+      process.env.LAZYCAT_AUTH_ENABLED = 'true';
+
+      const res = await request(app).post('/auth/lazycat');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Missing Lazycat user header');
+    });
+
+    it('creates a local user from the Lazycat gateway identity and returns a token', async () => {
+      process.env.LAZYCAT_AUTH_ENABLED = 'true';
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.user.create.mockResolvedValue({
+        id: 'lazycat-user-1',
+        email: 'lazycat-hash@lazycat.local',
+        name: 'mint',
+        displayName: 'mint',
+      });
+
+      const res = await request(app)
+        .post('/auth/lazycat')
+        .set('X-HC-User-ID', 'mint')
+        .set('X-HC-User-Role', 'ADMIN');
+
+      expect(res.status).toBe(200);
+      expect(res.body.token).toBeDefined();
+      expect(res.body.created).toBe(true);
+      expect(res.body.lazycat).toEqual({ uid: 'mint', role: 'ADMIN' });
+      expect(mockPrisma.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: expect.stringMatching(/^lazycat-mint-[a-f0-9]{16}@lazycat\.local$/),
+            name: 'mint',
+            displayName: 'mint',
+          }),
+        })
+      );
+    });
+
+    it('accepts SAFE_UID headers and reuses an existing local user', async () => {
+      process.env.LAZYCAT_AUTH_ENABLED = 'true';
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'lazycat-user-1',
+        email: 'lazycat-existing@lazycat.local',
+        name: 'mint',
+        displayName: 'mint',
+      });
+
+      const res = await request(app)
+        .post('/auth/lazycat')
+        .set('SAFE_UID', 'mint')
+        .set('SAFE_USER_GROUPS', 'NORMAL');
+
+      expect(res.status).toBe(200);
+      expect(res.body.created).toBe(false);
+      expect(res.body.lazycat).toEqual({ uid: 'mint', role: 'NORMAL' });
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Lazycat OIDC sign-in', () => {
+    const originalEnv = {
+      LAZYCAT_AUTH_ENABLED: process.env.LAZYCAT_AUTH_ENABLED,
+      LAZYCAT_AUTH_OIDC_CLIENT_ID: process.env.LAZYCAT_AUTH_OIDC_CLIENT_ID,
+      LAZYCAT_AUTH_OIDC_CLIENT_SECRET: process.env.LAZYCAT_AUTH_OIDC_CLIENT_SECRET,
+      LAZYCAT_AUTH_OIDC_AUTH_URI: process.env.LAZYCAT_AUTH_OIDC_AUTH_URI,
+      LAZYCAT_AUTH_OIDC_TOKEN_URI: process.env.LAZYCAT_AUTH_OIDC_TOKEN_URI,
+      LAZYCAT_AUTH_OIDC_USERINFO_URI: process.env.LAZYCAT_AUTH_OIDC_USERINFO_URI,
+      WEB_URL: process.env.WEB_URL,
+      FRONTEND_URL: process.env.FRONTEND_URL,
+      REFRESH_COOKIE_PATH: process.env.REFRESH_COOKIE_PATH,
+    };
+
+    beforeEach(() => {
+      process.env.LAZYCAT_AUTH_ENABLED = 'true';
+      process.env.LAZYCAT_AUTH_OIDC_CLIENT_ID = 'lazycat-client-id';
+      process.env.LAZYCAT_AUTH_OIDC_CLIENT_SECRET = 'lazycat-client-secret';
+      process.env.LAZYCAT_AUTH_OIDC_AUTH_URI = 'https://box.example/sys/oauth/auth';
+      process.env.LAZYCAT_AUTH_OIDC_TOKEN_URI = 'https://box.example/sys/oauth/token';
+      process.env.LAZYCAT_AUTH_OIDC_USERINFO_URI = 'https://box.example/sys/oauth/userinfo';
+      process.env.WEB_URL = 'https://roundtable.example';
+      delete process.env.FRONTEND_URL;
+      delete process.env.REFRESH_COOKIE_PATH;
+      mockPrisma.refreshToken.create.mockResolvedValue({ id: 'rt-lazycat-oidc' });
+    });
+
+    afterEach(() => {
+      for (const [key, value] of Object.entries(originalEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+
+    it('reports OIDC as available only when Lazycat and OIDC env vars are configured', async () => {
+      const enabled = await request(app).get('/auth/lazycat/oidc/config');
+      expect(enabled.status).toBe(200);
+      expect(enabled.body).toEqual({ enabled: true });
+
+      delete process.env.LAZYCAT_AUTH_OIDC_CLIENT_SECRET;
+      const disabled = await request(app).get('/auth/lazycat/oidc/config');
+      expect(disabled.status).toBe(200);
+      expect(disabled.body).toEqual({ enabled: false });
+    });
+
+    it('redirects to Lazycat authorize endpoint with a state cookie', async () => {
+      process.env.REFRESH_COOKIE_PATH = '/api/auth';
+      const res = await request(app).get('/auth/lazycat/oidc/start');
+
+      expect(res.status).toBe(302);
+      const redirect = new URL(res.headers.location);
+      expect(`${redirect.origin}${redirect.pathname}`).toBe('https://box.example/sys/oauth/auth');
+      expect(redirect.searchParams.get('response_type')).toBe('code');
+      expect(redirect.searchParams.get('client_id')).toBe('lazycat-client-id');
+      expect(redirect.searchParams.get('redirect_uri')).toBe(
+        'https://roundtable.example/api/auth/lazycat/oidc/callback'
+      );
+      expect(redirect.searchParams.get('scope')).toBe('openid email profile groups');
+      const cookies = Array.isArray(res.headers['set-cookie'])
+        ? res.headers['set-cookie']
+        : [res.headers['set-cookie']];
+      const stateCookie = cookies.find((c: string) => c.startsWith('lazycat_oidc_state='));
+      expect(stateCookie).toBeDefined();
+      expect(stateCookie).toMatch(/HttpOnly/);
+      expect(stateCookie).toMatch(/Path=\/api\/auth/);
+      expect(redirect.searchParams.get('state')).toBe(stateCookie!.split(';')[0].split('=')[1]);
+    });
+
+    it('exchanges the callback code, creates a Chinese-default local user, and redirects with the app token', async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url === 'https://box.example/sys/oauth/token') {
+          return new Response(JSON.stringify({ access_token: 'lazycat-access-token' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url === 'https://box.example/sys/oauth/userinfo') {
+          return new Response(
+            JSON.stringify({
+              sub: 'mint',
+              preferred_username: 'mint',
+              name: 'Mint User',
+              groups: ['ADMIN'],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 404 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.user.create.mockResolvedValue({
+        id: 'lazycat-oidc-user-1',
+        email: 'lazycat-oidc-mint@example.local',
+        name: 'Mint User',
+        displayName: 'Mint User',
+        language: 'zh',
+      });
+
+      const res = await request(app)
+        .get('/auth/lazycat/oidc/callback?code=valid-code&state=mystate')
+        .set('Cookie', 'lazycat_oidc_state=mystate');
+
+      expect(res.status).toBe(303);
+      expect(res.headers.location).toMatch(
+        /^\/lazycat-callback#token=eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://box.example/sys/oauth/token',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: expect.stringMatching(/^Basic /),
+            'Content-Type': 'application/x-www-form-urlencoded',
+          }),
+          body: expect.any(URLSearchParams),
+        })
+      );
+      expect(mockPrisma.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: expect.stringMatching(/^lazycat-oidc-mint-[a-f0-9]{16}@lazycat\.local$/),
+            name: 'Mint User',
+            displayName: 'Mint User',
+            language: 'zh',
+          }),
+        })
+      );
+    });
+
+    it('rejects callbacks with an invalid state', async () => {
+      const res = await request(app)
+        .get('/auth/lazycat/oidc/callback?code=valid-code&state=other')
+        .set('Cookie', 'lazycat_oidc_state=mystate');
+
+      expect(res.status).toBe(303);
+      expect(res.headers.location).toBe('/lazycat-callback#error=Invalid+OIDC+state');
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+  });
+
   // ─── Multipart Image Upload Tests ───────────────────────────────────────
 
   describe('POST /chat (multipart)', () => {
@@ -3015,6 +3228,7 @@ describe('GET /usage', () => {
     });
     expect(res.body.insights).toBeInstanceOf(Array);
     expect(res.body.insights.length).toBeGreaterThanOrEqual(2);
+    expect(res.body.insights[0]).toContain('是你最常使用的模型');
     expect(mockPrisma.usageEvent.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         by: ['providerId', 'modelId'],
@@ -3024,6 +3238,25 @@ describe('GET /usage', () => {
       })
     );
     expect(mockPrisma.message.groupBy).not.toHaveBeenCalled();
+  });
+
+  it('returns Spanish usage insights only when requested', async () => {
+    mockPrisma.usageEvent.groupBy.mockResolvedValue([
+      {
+        providerId: 'openai',
+        modelId: 'gpt-4o',
+        _sum: { inputTokens: 1000, outputTokens: 2000 },
+        _count: { id: 5 },
+        _avg: { latencyMs: 250 },
+      },
+    ]);
+
+    const res = await request(app)
+      .get('/usage?lang=es')
+      .set('Authorization', `Bearer ${TEST_TOKEN}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.insights[0]).toContain('es tu modelo más usado');
   });
 
   it('returns empty result when user has no usage events', async () => {
